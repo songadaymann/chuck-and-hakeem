@@ -30,6 +30,7 @@ const SHOTS = [
   { name: 'overhead', secs: 12, near: C, keys: [[-60, 170, 60, -10, 0, 8, 55], [0, 185, 62, 0, 0, 9, 55], [60, 170, 60, 10, 0, 8, 55]] },
   { name: 'hakeem-orbit', secs: 14, near: H, keys: orbitKeys(H[0], H[1], 70, 38, 16, -0.3, 1.9, 58) },
   { name: 'chuck-orbit', secs: 14, near: C, keys: orbitKeys(C[0], C[1], 70, 38, 16, 0.3, -1.9, 58) },
+  { name: 'hakeem-push', secs: 9, near: H, keys: [[62, 22, 78, 50, 30, 10, 58], [58, 28, 52, 50, 31, 10, 52], [54, 32, 30, 50, 32, 10, 46]] },
   { name: 'behind-dome', secs: 12, near: H, keys: [[-40, 80, -190, 0, 30, 20, 60], [0, 100, -165, 0, 28, 35, 60], [40, 115, -140, 0, 24, 45, 60]] },
 ];
 const only = opt('only', '') ? opt('only').split(',') : null;

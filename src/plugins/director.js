@@ -323,6 +323,10 @@ const SHOTS = [
       if (due(S, 'c', T, 3.4)) g.fields[0].dig(G[0].x, G[0].z, 80, 99);
     },
     cam: (T) => view(0, 28, 205, 0, 34 + ease(T / 9) * 44, 10, 74) },
+  { name: 'win-hakeem', beat: 'b-roll', secs: 9, pre: 2, fy: 0.12, crowd: { n: 40, piles: [1] }, park: true, top: 'Hakeem alone is dug out and floats away; Chuck stays buried',
+    setup(g, S) { wear(g.fields[0], 0.35, S.R); wear(g.fields[1], 0.9, S.R); },
+    act(T, g, S) { if (due(S, 'h', T, 0.8)) g.fields[1].dig(G[1].x, G[1].z, 80, 99); },
+    cam: (T) => view(18, 14, 108, G[1].x, 28 + ease(T / 9) * 62, G[1].z, 68) },
   broll('street', 'First Street in front of the lawn: traffic passing, the dome and a pile behind', [-84, 2.6, 116, 30, 13, 92, 55], [-74, 3, 116, 30, 13, 92, 55]),
   broll('cyclists', 'the path beside the reflecting pool: people and bicycles, the Capitol beyond', [-44.5, 2, 192, -38, 9, 100, 50], [-43, 2.4, 182, -38, 9, 100, 50]),
   broll('mall', 'down the Mall: the elms, the drives and the Washington Monument', [0, 5, 204, 0, 30, 640, 50], [0, 9, 232, 0, 30, 640, 50]),
