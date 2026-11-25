@@ -1,8 +1,10 @@
 // Film the LIVE dig: real piles, real players. Joins the live server as one hidden "camera" player, flies scripted
 // camera moves over the dig sites and records the game's own canvas in real time (MediaRecorder), then upscales with
 // nearest-neighbour so the pixels stay crisp.
-//   node tools/livefilm.mjs [--tall] [--only a,b] [--stills] [--url https://...] [--out shots/live/DATE]
+//   node tools/livefilm.mjs [--tall] [--only a,b] [--stills] [--presenter] [--url https://...] [--out shots/live/DATE]
 // --tall: 1080 x 1920 instead of 1920 x 1080.  --stills: also save a PNG at the start, middle and end of each move.
+// --presenter: leave room for somebody keyed over the picture, as the staged shots do (tools/SHOTS.md, "The framing
+// rule"): upright, the picture is lifted so the subject sits in the top half; in 16:9 it slides into the left two thirds.
 // Needs Chrome and ffmpeg. The page is muted. Everything lands in shots/live/ (git-ignored).
 import { chromium } from 'playwright-core';
 import { spawnSync } from 'node:child_process';
@@ -10,7 +12,7 @@ import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
 const a = process.argv.slice(2), has = (k) => a.includes('--' + k), opt = (k, d) => { const i = a.indexOf('--' + k); return i >= 0 ? a[i + 1] : d; };
-const tall = has('tall'), stills = has('stills');
+const tall = has('tall'), stills = has('stills'), presenter = has('presenter');
 const VW = tall ? 540 : 960, VH = tall ? 960 : 540, SCALE = 2;
 const day = new Date().toISOString().slice(0, 10);
 const out = opt('out', join('shots', 'live', day)); mkdirSync(out, { recursive: true });
@@ -32,6 +34,11 @@ const SHOTS = [
   { name: 'chuck-orbit', secs: 14, near: C, keys: orbitKeys(C[0], C[1], 70, 38, 16, 0.3, -1.9, 58) },
   { name: 'hakeem-push', secs: 9, near: H, keys: [[62, 22, 78, 50, 30, 10, 58], [58, 28, 52, 50, 31, 10, 52], [54, 32, 30, 50, 32, 10, 46]] },
   { name: 'behind-dome', secs: 12, near: H, keys: [[-40, 80, -190, 0, 30, 20, 60], [0, 100, -165, 0, 28, 35, 60], [40, 115, -140, 0, 24, 45, 60]] },
+  // Since November 18 Hakeem's side is a bare notch under a DUG OUT sign, and what there is to see is Chuck's. Three moves for that:
+  // up from the lawn at his feet to the whole west front; round his head and shoulders; and along the front from the empty notch to him.
+  { name: 'chuck-rise', secs: 13, near: C, keys: [[-46, 5, 64, -50, 24, 10, 62], [-40, 24, 96, -48, 24, 10, 60], [-20, 62, 150, -14, 18, 8, 56], [0, 105, 205, 0, 12, 4, 52]] },
+  { name: 'chuck-halo', secs: 12, near: C, keys: orbitKeys(C[0], C[1], 52, 36, 30, 0.95, -0.95, 55) },
+  { name: 'empty-to-chuck', secs: 13, near: C, keys: [[104, 14, 84, 50, 22, 8, 60], [44, 16, 92, 30, 22, 8, 60], [-20, 18, 92, -36, 24, 10, 60], [-78, 20, 78, -50, 28, 10, 58]] },
 ];
 const only = opt('only', '') ? opt('only').split(',') : null;
 const todo = SHOTS.filter((s) => !only || only.includes(s.name));
@@ -45,8 +52,9 @@ await page.evaluate(() => document.getElementById('play').click());
 await page.waitForFunction(() => window.__game.started && window.__game.net.online, null, { timeout: 60000 });
 // a clean picture: nothing but the world (name tags float in it and stay)
 await page.addStyleTag({ content: 'body > *:not(#c) { display: none !important; } #c { display: block !important; }' });
-await page.evaluate(() => {
+await page.evaluate((view) => {
   const g = window.__game;
+  if (view) { g.view = view; g.resize(); }
   g.player.avatar.setVisible(false);
   g.testInput = { x: 0, z: 0, run: false, dig: false };
   // the camera driver: a Catmull-Rom curve through the keys, eased at both ends
@@ -70,7 +78,7 @@ await page.evaluate(() => {
     r.start(500);
     return () => new Promise((res) => { r.onstop = async () => { const b = new Blob(chunks, { type: 'video/webm' }); const buf = new Uint8Array(await b.arrayBuffer()); let s = ''; for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000)); res(btoa(s)); }; r.stop(); });
   };
-});
+}, presenter ? (tall ? [0, 0.16] : [0.14, 0.05]) : null);
 console.log(JSON.stringify({ online: true, room: await page.evaluate(() => window.__game.net.room), remotes: await page.evaluate(() => window.__game.net.remotes.size) }));
 
 const W = VW * SCALE, Hh = VH * SCALE;
