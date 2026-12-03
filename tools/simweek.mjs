@@ -17,6 +17,9 @@
 //             --pause 60:21[,200:7] (every site closed from day 60 for 21 days, ...)
 //             --pick bite|even (arrivals choose a pile weighted by what a bite there is worth, or evenly)
 // --start pins one open date for --solve and --check too (otherwise they use every TUNE.simStarts date).
+// --tune quotaQ=0.0016,aheadMul=0.3  runs with these numbers instead of the defaults (any key of the admin page's
+//             Tuning table, plus the crowd guesses refAvg, hubShare, ...): try a change here before saving it there.
+//             With --solve it only prints (as --dry).
 // Model assumptions (not measured): sessions log-normal round `session` minutes, `duty` of a session spent digging,
 // half of arrivals returning (returning players keep their lifetime total; the pool starts from tools/fixtures/tiers.json),
 // arrivals go to an open site with dirt to dig, weighted by what a bite there is worth (or the Capitol), one pile per site. Lobbyists, mounds, bombs,
@@ -30,6 +33,7 @@ import * as pace from '../shared/pace.js';
 import { ST } from '../shared/proto.js';
 import { TUNE } from '../shared/tune.js';
 import { NEEDS, NEEDS_PROPOSED, tierOfProposed } from '../shared/ladder.js';
+import { validate as validateTune, apply as applyTune } from '../shared/tunables.js';
 
 const args = {};
 for (let i = 2; i < process.argv.length; i++) { const a = process.argv[i]; if (a.startsWith('--')) args[a.slice(2)] = process.argv[i + 1]?.startsWith('--') || process.argv[i + 1] === undefined ? '1' : process.argv[++i]; }
@@ -497,6 +501,15 @@ function table(q, runs, extra = {}) {
 
 const isMain = !!process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isMain) {
+  if (args.tune) {
+    const want = {};
+    for (const kv of String(args.tune).split(',').map((x) => x.trim()).filter(Boolean)) { const [k, v] = kv.split('='); want[k] = v === undefined || v === '' ? NaN : Number(v); }
+    const r = validateTune(want, { sim: true });
+    if (!r.ok) { console.log('--tune refused:\n  ' + r.errors.join('\n  ')); process.exit(1); }
+    applyTune(r.clean, { sim: true });
+    console.log(`tuned for this run: ${Object.entries(r.clean).map(([k, v]) => `${k}=${v}`).join(', ')}`);
+    if (args.solve) args.dry = '1';   // a q solved under other numbers is never written into shared/tune.js
+  }
   if (args.legacy) {
     if (args.avg || args.trend) run('custom', { avg: num('avg', 10), trend: args.trend || 'flat' });
     else for (const [name, o] of Object.entries(SCENARIOS)) if (!args.scenario || args.scenario === name) run(name, o);

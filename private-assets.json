@@ -7,21 +7,21 @@
   "packs": {
     "meshy-busts": {
       "section": 4,
-      "title": "Chuck Schumer and Hakeem Jeffries busts (Meshy)",
+      "title": "Busts of eight real politicians (Meshy)",
       "author": "Jonathan Mann, made in Meshy",
-      "why": "Likenesses of two real people, made in Meshy; the Meshy plan's terms for these heads are not confirmed",
-      "decision": "hold",
-      "decidedBy": "agent",
-      "reviewBy": "2026-12-15"
+      "why": "Likenesses of eight real people, made in Meshy on the Pro plan. Schumer and Jeffries were made in November. The six senator heads (Brown, Fetterman, Cortez Masto, Kelly, Blumenthal, Schatz) were set to CC BY 4.0 there. Jonathan lifted the hold on 2026-12-03: they keep shipping, and stay out of the public repo because they show real people",
+      "decision": "hide",
+      "decidedBy": "jonathan",
+      "reviewBy": "2027-12-03"
     },
     "og-image": {
       "section": 4,
       "title": "Link preview image showing both heads",
       "author": "Jonathan Mann",
-      "why": "Shows the two real people's likenesses (the Meshy heads)",
-      "decision": "hold",
-      "decidedBy": "agent",
-      "reviewBy": "2026-12-15"
+      "why": "Shows the likenesses of two real people (the Meshy heads of Schumer and Jeffries). Jonathan lifted the hold on 2026-12-03: it keeps shipping, and stays out of the public repo because it shows real people",
+      "decision": "hide",
+      "decidedBy": "jonathan",
+      "reviewBy": "2027-12-03"
     }
   },
   "files": {

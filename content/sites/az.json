@@ -2,7 +2,10 @@
   "id": "az",
   "postcard": {
     "text": "GREETINGS FROM THE KELLY DIG, ARIZONA",
-    "ok": null
+    "ok": {
+      "by": "jonathan",
+      "at": "2026-12-03"
+    }
   },
   "palette": {
     "ground": "#c4824a",
@@ -12,7 +15,10 @@
   },
   "finds": [
     {
-      "ok": null,
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      },
       "set": [
         "A FREEZE-DRIED ICE CREAM",
         "A SAGUARO ARM (FALLEN)",

@@ -7,7 +7,7 @@ export const TUNE = {
   // sites, at every simStarts open date and through a simPause closure, and, after missing the first layer outright,
   // misses nothing more (one miss is caught up within the next layer). Layers are time slices (piles.js layersFor) and a
   // met layer is dug on at aheadMul, so spare capacity goes into digging ahead rather than resting.
-  // OWNER: solved with arrivals picking a pile weighted by its bite (players drift to where digging counts). If they
+  // Confirmed by the owner 2026-12-03 (0.0014). Solved with arrivals picking a pile weighted by its bite (players drift to where digging counts). If they
   // pick evenly, the recovery target needs q 0.0017 (simweek --solve q --pick even), about 18% less work per m3.
   quotaQ: 0.0014, // solved by simweek --solve q on 2026-12-03 (refAvg 15, opens 2026-12-20 / 2027-01-10 / 2027-01-24 and a 21-day closure, first layer missed once)
   // a delivery is this share of what the filing date's money would add to the pile (money.js deliveryFor)
@@ -22,17 +22,17 @@ export const TUNE = {
   layerTop: 0.94,
   // dig ahead (S3b): a layer met before its date can be dug on into the next one at this share of the rate, instead of
   // resting (0 = rest at the gate, as S3 had it). The work per m3 ahead is 1/aheadMul times the normal.
-  aheadMul: 0.25, // OWNER: dig-ahead rate
+  aheadMul: 0.25, // dig-ahead rate, confirmed by the owner 2026-12-03
   // the final layer is held this share of the pile short of done until the primary (k-primary): 0.96 of 0.97
   finalHold: 0.01,
   // sites open at once (w-three), and how the crowd raises it (pace.js sites.openMax): one more per `perOpen` people
   // online on average over the last `sustainDays` days (an exponential average), at most openMaxCap.
-  openMax: 3, openMaxCap: 7, perOpen: 50, sustainDays: 7, // OWNER: perOpen, sustainDays
+  openMax: 3, openMaxCap: 7, perOpen: 50, sustainDays: 7, // perOpen, sustainDays: confirmed by the owner 2026-12-03
   // convoy (t-convoy, pace.js sites.convoyMiles): road miles per person-hour spent at the senator sites (digging or
   // not), so a sustained crowd of 60 (45 at the sites) drives the first leg (Arizona, 2300 miles) in about 4 weeks
   // (28.4 days) and 15 online in about 16 weeks (then it parks: 15 never raises openMax). simweek's "avg 60" runs
   // ~71 online and opens Arizona on day 24. Dirt and calls add nothing for now.
-  convoyMilesPerSiteHour: 0.075, convoyMilesPerM3: 0, convoyMilesPerCall: 0, // OWNER: convoy rates
+  convoyMilesPerSiteHour: 0.075, convoyMilesPerM3: 0, convoyMilesPerCall: 0, // convoy rates: confirmed by the owner 2026-12-03
   // r-away: first hour back after at least `awayDays` away, digs count `awayMul` times
   awayDays: 7, awayMul: 2, awayMin: 60,
   // w-plates: digging at your own state's senator counts `homeMul` times
@@ -50,7 +50,7 @@ export const TUNE = {
   // people online on average across the whole game after the reopen, the share of them at the Capitol (vote piles,
   // bus stop), and the quiet and busy turnouts as multiples of it (checks 1, 2, 4)
   refAvg: 15, hubShare: 0.25, quietMul: 0.2, busyMul: 5,
-  // the sites open on day one (S1's default) and the day simweek starts (R1 target)
+  // the sites open on day one (S1's default; NY, PA, NV confirmed by the owner 2026-12-03) and the day simweek starts (R1 target)
   openFirst: ['ny', 'pa', 'nv'], simStart: '2026-12-20T17:00:00Z',
   // --solve q and --check run the reference crowd at each of these open dates (R1 could open anywhere in this window)
   simStarts: ['2026-12-20T17:00:00Z', '2027-01-10T17:00:00Z', '2027-01-24T17:00:00Z'],

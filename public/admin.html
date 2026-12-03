@@ -19,6 +19,10 @@
   .wrap { overflow-x: auto; } .row { display: flex; gap: 12px; flex-wrap: wrap; } .row > label { flex: 1 1 200px; }
   pre { background: #000; padding: 10px; overflow: auto; font-size: 13px; white-space: pre-wrap; }
   #msg { color: #ff5a4f; min-height: 20px; position: sticky; top: 0; background: #14110d; padding: 4px 0; }
+  .tn { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; border-bottom: 1px solid #3a2f22; padding: 6px 0; }
+  .tn .what { flex: 1 1 260px; } .tn .vals { flex: 1 1 220px; font-size: 13px; } .tn .act { flex: 1 1 260px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .tn .act input { width: 130px; } .tn.set { background: #2b2410; } .tn.set .now { color: #ffc21a; font-weight: bold; }
+  .tag { display: inline-block; font-size: 11px; padding: 0 5px; border: 1px solid #6b4a2b; margin-left: 4px; } .tag.now { border-color: #8fd16a; color: #8fd16a; } .tag.next { border-color: #ffc21a; color: #ffc21a; } .tag.frozen { border-color: #ff5a4f; color: #ff5a4f; }
 </style>
 </head>
 <body>
@@ -63,7 +67,7 @@
   <div class="row">
     <label>Vote expected (deadline, your local time) <input id="evDeadline" type="datetime-local"></label>
     <label>Opens at (blank = when approved) <input id="evOpens" type="datetime-local"></label>
-    <label>Size (1 = the old Chuck/Hakeem pile; 0.3 to 4.9) <input id="evSize" type="number" step="any" min="0.3" max="4.9"></label>
+    <label>Size (1 = the old Chuck/Hakeem pile; <span id="evSizeRange">0.3 to 4.9</span>) <input id="evSize" type="number" step="any" min="0.3" max="4.9"></label>
     <label>Preset <select id="evPreset"><option value="">plain deadline</option><option value="cloture">cloture (3 layers, deadline = cloture vote + 30 h)</option></select></label>
   </div>
   <div class="row">
@@ -121,6 +125,12 @@
 <small>Per kind: senators (person) and floor events (event). Blank = the game's own number (greyed). A pile's own fixed strength or mode, set in the pile table, wins over its kind.</small>
 <div class="wrap"><table id="kinds"></table></div>
 <button id="saveKinds" type="button">Save pacing</button>
+
+<h2>Tuning</h2>
+<small>The game's numbers, changed live: no deploy. A changed number shows in yellow with its default beside it. Each one says when it takes effect: <span class="tag now">now</span> at once, <span class="tag next">next</span> at the next delivery, layer, ride or join (the note says which), <span class="tag frozen">frozen</span> only for sites opened from now on. Nothing here moves dirt that was dug. To try a pacing change first, run it in Terminal: <code>node tools/simweek.mjs --check --tune quotaQ=0.0016</code>.</small>
+<div id="tuneErr" class="bad"></div>
+<div id="tuneBox"></div>
+<button id="tuneReset" type="button" class="danger">Put everything back to default</button>
 
 <form id="form">
   <h2>Crowd</h2>
@@ -311,6 +321,33 @@ function show(d, fill) {
     setVal('notice', c.notice || '');
     mark($('form'));
   }
+  // ---- tuning
+  const tb = $('tuneBox'), tu = d.tuning || { rows: [] };
+  { // the event form's size range follows the tuned numbers
+    const lo = tu.rows.find((r) => r.k === 'evSizeMin')?.value, hi = tu.rows.find((r) => r.k === 'evSizeMax')?.value;
+    if (typeof lo === 'number' && typeof hi === 'number') { $('evSizeRange').textContent = `${lo} to ${hi}`; $('evSize').min = lo; $('evSize').max = hi; }
+  }
+  $('tuneErr').textContent = (tu.errors || []).length ? 'last change refused: ' + tu.errors.join('; ') : '';
+  if (fill || !touched(tb)) {
+    const fmt = (v) => (typeof v === 'number' ? (Math.abs(v) >= 1e5 ? v.toLocaleString('en-US') : String(+v.toPrecision(6))) : '?');
+    const groups = [...new Set(tu.rows.map((r) => r.group))];
+    const GROUP_NAMES = { pacing: 'Pacing', sites: 'Open sites and the convoy', boosts: 'Boosts', events: 'Vote events', ride: 'Bus ride and watch mode', size: 'Pile size cap', needs: 'Totals that unlock tiers 10 to 12', lobby: 'Lobbyists against the big machines', locals: 'Locals limits', voice: 'Voice numbers' };
+    tb.innerHTML = groups.map((g) => `<fieldset><legend>${esc(GROUP_NAMES[g] || g)}</legend>` + tu.rows.filter((r) => r.group === g).map((r) => {
+      const changed = r.set && r.value !== r.def;
+      return `<div class="tn${r.set ? ' set' : ''}" data-tk="${esc(r.k)}">`
+        + `<div class="what">${esc(r.label)} <span class="dim">${esc(r.k)}</span><br><span class="tag ${esc(r.when)}">${esc(r.when)}</span> <span class="dim">${esc(r.note || '')}</span></div>`
+        + `<div class="vals">now <span class="now">${fmt(r.value)}</span>${r.set ? ' (set by you)' : ''}${changed || r.set ? `<br>default ${fmt(r.def)}` : ' (the default)'}<br><span class="dim">allowed ${fmt(r.min)} to ${fmt(r.max)}${r.int ? ', whole numbers' : ''}</span></div>`
+        + `<div class="act"><input type="number" inputmode="decimal" step="${r.int ? 1 : 'any'}" min="${r.min ?? ''}" max="${r.max ?? ''}" value="" placeholder="${esc(fmt(r.value))}" aria-label="${esc(r.label)}">`
+        + `<button class="small" type="button" data-tsave="${esc(r.k)}">Save</button><button class="small" type="button" data-tdef="${esc(r.k)}"${r.set ? '' : ' disabled'}>Back to default</button></div></div>`;
+    }).join('') + '</fieldset>').join('');
+    mark(tb);
+    for (const b of tb.querySelectorAll('[data-tsave]')) b.onclick = () => {
+      const r = tu.rows.find((x) => x.k === b.dataset.tsave), el = b.parentElement.querySelector('input');
+      if (el.value === '') { $('msg').textContent = 'type a number first'; return; }
+      tuneSend(r, Number(el.value));
+    };
+    for (const b of tb.querySelectorAll('[data-tdef]')) b.onclick = () => tuneSend(tu.rows.find((x) => x.k === b.dataset.tdef), null);
+  }
   $('states').textContent = (d.states || []).map(([s, m]) => `${s} ${m.toLocaleString()} m3`).join('\n') || 'nothing yet';
   $('news').textContent = (d.news || []).slice().reverse().map(([at, k, ref]) => `${new Date(at).toLocaleString()}  ${k}  ${ref}`).join('\n') || 'none';
 }
@@ -439,6 +476,27 @@ $('saveKinds').onclick = () => {
   }
   if (!Object.keys(kind).length) { $('msg').textContent = 'nothing changed'; return; }
   send({ kind }, null, $('kinds'));
+};
+
+// ---- tuning: one number at a time; voice numbers and the event bomb gap go through their own settings
+async function tuneSend(r, v) {
+  if (!r) return;
+  const body = r.via === 'voice' ? { voice: { [r.k]: v } } : r.via === 'event' ? { kind: { event: { [r.k]: v } } } : { tune: { [r.k]: v } };
+  const d = await send(body, v === null ? `${r.k} back to its default` : `${r.k} set to ${v}`, $('tuneBox'));
+  if (!d) return;
+  const now = (d.tuning?.rows || []).find((x) => x.k === r.k);
+  if (r.via && now && v !== null && now.value !== v) $('msg').textContent = `refused: ${r.k} must be from ${r.min} to ${r.max}`;
+  else if (!r.via && Array.isArray(d.applied) && !d.applied.includes('tune')) $('msg').textContent = 'refused: ' + ((d.tuning?.errors || []).join('; ') || 'not a number in range');
+}
+$('tuneReset').onclick = () => {
+  const rows = D?.tuning?.rows || [], set = rows.filter((r) => r.set);
+  if (!set.length) { $('msg').textContent = 'everything is already at its default'; return; }
+  if (!confirm(`Put all ${set.length} changed number(s) back to the game's own?\n\n${set.map((r) => `${r.k}: ${r.value} -> ${r.def}`).join('\n')}\n\nVoice on/off and push-to-talk are not touched.`)) return;
+  const body = { tune: null };
+  const vk = set.filter((r) => r.via === 'voice').map((r) => r.k);
+  if (vk.length) body.voice = Object.fromEntries(vk.map((k) => [k, null]));
+  if (set.some((r) => r.via === 'event')) body.kind = { event: { bombEvery: null } };
+  send(body, 'every number is back to its default', $('tuneBox'));
 };
 
 // ---- crowd, budget, notice

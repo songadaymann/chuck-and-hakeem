@@ -2,7 +2,10 @@
   "id": "nv",
   "postcard": {
     "text": "GREETINGS FROM THE CORTEZ MASTO DIG, NEVADA",
-    "ok": null
+    "ok": {
+      "by": "jonathan",
+      "at": "2026-12-03"
+    }
   },
   "palette": {
     "ground": "#c9a46c",
@@ -12,7 +15,10 @@
   },
   "finds": [
     {
-      "ok": null,
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      },
       "set": [
         "A CASINO CHIP",
         "A SLOT MACHINE LEVER",

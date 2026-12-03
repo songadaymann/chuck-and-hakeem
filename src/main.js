@@ -35,7 +35,7 @@ const pad = (n) => String(n).padStart(2, '0');
 const site = siteOf(siteFromQuery(q));
 // ?deadline=<seconds> puts every pile on a clock that long from now, for testing
 const fixedDeadline = Number(q.get('deadline')) > 0 ? Date.now() + Number(q.get('deadline')) * 1000 : null;
-const MILESTONES = [[0.1, 'A TENTH OF THE WAY'], [0.25, 'A QUARTER DUG'], [0.5, 'HALFWAY OUT'], [0.75, 'THREE QUARTERS: HE IS WOBBLING'], [0.9, 'NEARLY OUT']];
+const MILESTONES = [[0.1, 'A TENTH OF THE WAY'], [0.25, 'A QUARTER DUG'], [0.5, 'HALFWAY OUT'], [0.75, 'THREE QUARTERS: STARTING TO WOBBLE'], [0.9, 'NEARLY OUT']];
 
 const game = {
   solo: q.has('solo'),   // ?solo keeps everything in this browser and never connects
@@ -395,7 +395,7 @@ showCode();
 $('copycode').onclick = () => navigator.clipboard?.writeText(fmtCode(net.code)).then(() => { $('copycode').textContent = 'copied'; }).catch(() => {});
 // Pass it on: the phone's own share sheet where there is one, the clipboard otherwise.
 const share = (btn) => {
-  const url = location.origin + location.pathname, text = player.dug >= 1 ? `I have dug ${Math.floor(player.dug).toLocaleString()} cubic metres to get Chuck and Hakeem out. Grab a shovel.` : 'Chuck and Hakeem are buried at the Capitol and will not leave. Grab a shovel.';
+  const url = location.origin + location.pathname, text = (player.dug >= 1 ? `I have dug ${Math.floor(player.dug).toLocaleString()} cubic metres. ` : '') + 'Chuck and Hakeem won\'t leave, and more senators are buried in their home states. Grab a shovel.';
   if (navigator.share) navigator.share({ title: document.title, text, url }).catch(() => {});
   else navigator.clipboard?.writeText(`${text} ${url}`).then(() => { btn.textContent = 'link copied'; }).catch(() => {});
 };
@@ -459,7 +459,7 @@ function frame(dt) {
         const st = game.status(i), name = gi.cfg.name, left = (game.deadlines[i] - Date.now()) / 1000, w = piles.list[i]?.w;
         if (gi.was && st !== gi.was) {
           if (st === 'dug') {
-            hud.toast(`${name} IS OUT\nthe country dug him out`, 8, 4);
+            hud.toast(`${name} IS OUT\ndug out by the whole country`, 8, 4);
             for (let k = 0; k < 6; k++) game.puff(gi.cfg.x + Math.cos(k) * 16, game.surface(gi.cfg.x, gi.cfg.z + 20) + 2, gi.cfg.z + 14 + Math.sin(k) * 10, 20, 6);
             game.shake = Math.max(game.shake, 1.2); player.avatar.cheer(4);
           } else if (st === 'lost') hud.toast(`TOO LATE: ${name} IS IN`, 8, 4);

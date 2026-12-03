@@ -10,7 +10,10 @@
       "https://www.eac.gov/sites/default/files/eac_assets/1/6/Federal_Voter_Registration_ENG.pdf"
     ],
     "asOf": "2026-12-02",
-    "ok": null
+    "ok": {
+      "by": "jonathan",
+      "at": "2026-12-03"
+    }
   },
   "primary": {
     "date": "2028-08-12",
@@ -22,6 +25,9 @@
       "https://en.wikipedia.org/wiki/2028_United_States_Senate_elections"
     ],
     "asOf": "2026-12-02",
-    "ok": null
+    "ok": {
+      "by": "jonathan",
+      "at": "2026-12-03"
+    }
   }
 }

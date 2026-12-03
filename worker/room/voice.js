@@ -84,7 +84,7 @@ export function makeVoice(opts = {}) {
       const was = this.on;
       this.mute = Array.isArray(vmute) ? vmute.filter((h) => typeof h === 'string') : [];
       this.fake = !!voice?.fake;
-      if (voice && typeof voice === 'object') for (const k of ['range', 'full', 'most', 'pushToTalk', 'minDug']) if (voice[k] !== undefined) this.cfg[k] = voice[k];
+      if (voice && typeof voice === 'object') for (const k of ['range', 'full', 'most', 'pushToTalk', 'minDug', 'blockMax']) if (voice[k] !== undefined) this.cfg[k] = voice[k];
       this.on = voice?.on === true && !!this.key();
       this.why = this.on ? '' : (voice?.on === true ? 'off' : voice?.why || 'off');
       if (was && !this.on) this.dropAll(this.why);
@@ -148,7 +148,7 @@ export function makeVoice(opts = {}) {
       const t = this.members.get(sid)?.p;
       if (!t || t === p) return null;
       const mine = this.blocks.get(ident(p)) || new Set(), had = mine.has(ident(t));
-      if (on && !had && mine.size >= BLOCK_MAX) return null;
+      if (on && !had && mine.size >= (Number.isInteger(this.cfg.blockMax) ? this.cfg.blockMax : BLOCK_MAX)) return null;   // tunable live (World voice settings)
       if (on) mine.add(ident(t)); else mine.delete(ident(t));
       if (mine.size) this.blocks.set(ident(p), mine); else this.blocks.delete(ident(p));
       // saved in the blocker's shard, so it holds after a reconnect (codes only; both must have one)

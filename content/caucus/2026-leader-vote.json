@@ -10,7 +10,10 @@
       "src": [
         "https://www.nbcnewyork.com/news/politics/schumer-van-hollen-senate-democrats-vote-majority-leader/6577743/"
       ],
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     },
     {
       "pile": "brown-oh",
@@ -20,7 +23,10 @@
       "src": [
         "https://www.newsweek.com/chuck-schumer-senate-majority-leadership-democrats-12700175"
       ],
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     },
     {
       "pile": "fetterman-pa",
@@ -30,7 +36,10 @@
       "src": [
         "https://www.abc27.com/pennsylvania-politics/fetterman-supporting-schumer-in-majority-leader-vote/"
       ],
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     },
     {
       "pile": "cortezmasto-nv",
@@ -40,7 +49,10 @@
       "src": [
         "https://thenevadaindependent.com/article/cortez-masto-rosen-face-progressive-backlash-over-shutdown-votes-will-it-matter"
       ],
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     },
     {
       "pile": "kelly-az",
@@ -51,7 +63,10 @@
         "https://www.newsweek.com/chuck-schumer-senate-majority-leadership-democrats-12700175"
       ],
       "verify": "RESEARCH CITES POLITICO (TEXT NOT READABLE) AND THE WASHINGTON TIMES, 2026-11-10; NO DIRECT URL CAPTURED. CHECK THE SOURCE NAMES HIM.",
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     },
     {
       "pile": "blumenthal-ct",
@@ -62,7 +77,10 @@
         "https://www.newsweek.com/chuck-schumer-senate-majority-leadership-democrats-12700175"
       ],
       "verify": "RESEARCH CITES NEWSWEEK, THE WASHINGTON TIMES (2026-11-10) AND CONNECTICUT PUBLIC; ONE EARLIER REPORT HAD HIM DECLINING TO ENDORSE. CHECK THE SOURCE NAMES HIM.",
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     },
     {
       "pile": "schatz-hi",
@@ -72,7 +90,10 @@
       "src": [
         "https://www.staradvertiser.com/2026/12/01/breaking-news/schatz-to-become-senates-second-highest-ranking-democrat/"
       ],
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     }
   ]
 }

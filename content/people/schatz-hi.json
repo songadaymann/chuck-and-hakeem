@@ -20,7 +20,10 @@
     "src": [
       "https://en.wikipedia.org/wiki/2028_United_States_Senate_elections"
     ],
-    "ok": null
+    "ok": {
+      "by": "jonathan",
+      "at": "2026-12-03"
+    }
   },
   "facts": [
     {
@@ -30,7 +33,10 @@
         "https://www.staradvertiser.com/2026/12/01/breaking-news/schatz-to-become-senates-second-highest-ranking-democrat/"
       ],
       "asOf": "2026-12-02",
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     },
     {
       "k": "plans",
@@ -39,7 +45,10 @@
         "https://en.wikipedia.org/wiki/2028_United_States_Senate_elections"
       ],
       "asOf": "2026-12-02",
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     }
   ],
   "receipts": [
@@ -52,7 +61,10 @@
       "src": [
         "https://www.fec.gov/data/candidate/S4HI00136/?cycle=2022&election_full=true"
       ],
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     },
     {
       "k": "vote",
@@ -61,24 +73,36 @@
         "https://www.axios.com/2025/03/14/senate-democrats-vote-with-republicans-avoid-government-shutdown"
       ],
       "at": "2025-03-14",
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     }
   ],
   "waysOut": [
     {
       "k": "retire",
       "text": "SAY HE WILL NOT RUN IN 2028.",
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     },
     {
       "k": "primary",
       "text": "LOSE THE HAWAII PRIMARY (EXPECTED 2028-08-12).",
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     },
     {
       "k": "stepaside",
       "text": "SAY IN PUBLIC THAT SCHUMER SHOULD STEP ASIDE.",
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     }
   ],
   "call": {

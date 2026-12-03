@@ -9,23 +9,25 @@
 import { CFG, CODE_ALPHABET } from '../../shared/config.js';
 import { ERA } from '../era.js';
 import { isInt } from './msgs.js';
+import { bind, LOCALS } from '../../shared/tunables.js';
 
 export const localOf = (known) => (isInt(known?.local, 100, 9999) ? known.local : 0);
 
 export const LOCAL_MIN = 100, LOCAL_MAX = 9999;
 export const EMBLEMS = CFG.emblems.icons * CFG.emblems.colours;   // 192
 export const CREW = {
-  most: 25,          // members in one Local; the 26th is refused
+  most: LOCALS.most,         // members in one Local (25); the next is refused. The Locals panel shows the same number
   joinLen: 8,        // join code length
   makesPerDay: 3,    // OWNER: Locals one player may start per UTC day (stops a code from minting numbers)
   makesAllDay: 300,  // OWNER: new Locals per UTC day across the whole game (throwaway codes cannot use the numbers up)
-  makeMin: 100,      // OWNER: m3 a player must have dug and saved before starting a Local (the Pickaxe's need)
+  makeMin: LOCALS.makeMin,   // OWNER: m3 a player must have dug and saved before starting a Local (100, the Pickaxe's need)
   emptyDays: 30,     // a Local nobody is in, with under 1 m3 dug, frees its number after this many days
   opMs: 1000,        // a player's crew ops, at most one a second (each is a call to the Locals object)
   flushTicks: 20,    // Room ticks between passing dug on to the Locals (20 x 500 ms = 10 s)
   look: 30,          // Local numbers one `look` may ask about
   top: 20,           // rows on the crew board
 };
+bind('crew', CREW);   // most, makeMin, makesPerDay, makesAllDay and emptyDays can be tuned live (shared/tunables.js)
 export const localsName = ERA ? 'locals:' + ERA : 'locals';
 export const validJoin = (c) => typeof c === 'string' && c.length === CREW.joinLen && [...c].every((ch) => CODE_ALPHABET.includes(ch));
 export const validEmblem = (e) => isInt(e, 0, EMBLEMS - 1);
@@ -169,9 +171,9 @@ export function crewMessage(p, m, ctx) {
   if (op === 'make') {
     if (!validEmblem(m.emblem)) return { t: 'crew', op, err: 'emblem' };
     if (!((p.saved || 0) >= CREW.makeMin)) return { t: 'crew', op, err: 'dig' };   // a saved code that has really dug
-    call = (s) => s.make(p.hid, m.emblem);
+    call = (s) => s.make(p.hid, m.emblem, typeof ctx.tune === 'function' ? ctx.tune() : undefined);   // the book applies the live Locals limits
   }
-  else if (op === 'join') { if (!validJoin(m.code)) return { t: 'crew', op, err: 'nope' }; call = (s) => s.join(p.hid, m.code); }
+  else if (op === 'join') { if (!validJoin(m.code)) return { t: 'crew', op, err: 'nope' }; call = (s) => s.join(p.hid, m.code, typeof ctx.tune === 'function' ? ctx.tune() : undefined); }
   else if (op === 'leave') call = (s) => s.leave(p.hid);
   else if (op === 'mine') call = (s) => s.mine(p.hid);
   else if (op === 'look') { if (!Array.isArray(m.ns)) return null; const ns = m.ns.slice(0, CREW.look); call = (s) => s.look(ns); }

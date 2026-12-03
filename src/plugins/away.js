@@ -24,7 +24,7 @@ export const COPY = {
   title: 'WHILE YOU WERE AWAY',
   gone: (d) => `You were gone ${d} ${d === 1 ? 'day' : 'days'}.`,
   quiet: 'Nothing big came through the site office. The piles are still there.',
-  boost: (m) => `YOUR FIRST HOUR BACK DIGS ${m}×`,
+  boost: (m, min = TUNE.awayMin) => `YOUR FIRST ${min === 60 ? 'HOUR' : min % 60 === 0 ? `${min / 60} HOURS` : `${Math.round(min)} MINUTES`} BACK DIGS ${m}×`,   // min: TUNE.awayMin, tunable live
   chip: (m, t) => `${m}× DIGGING · ${t}`,
   go: 'BACK TO WORK',
   solo: 'Welcome back. The piles are still there.',

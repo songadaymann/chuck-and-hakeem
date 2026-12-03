@@ -106,10 +106,11 @@ function drawStatic(P) {
   P.clip(R.title, (w, h) => { P.fill('#f4f1e6', 0, 0, w, h); P.fill('#14532d', 3, 3, w - 6, h - 6); P.say(WORDS.title, w / 2, h / 2, 28, '#ffffff', w - 20); });
 }
 
-// What a map label says about a site: [name line, status line, colours].
-function labelOf(site, reg, now) {
+// What a map label says about a site: [name line, status line, colours]. A pile left out by the owner (confirm: true,
+// Brown: Ohio stays sealed) is not named: the label shows the state's name instead.
+export function labelOf(site, reg, now) {
   const s = siteById.get(site), pile = PILES.find((p) => p.site === site && !p.legacy);
-  const name = `${s.st || site.toUpperCase()} · ${pile?.name || s.name}`;
+  const name = `${s.st || site.toUpperCase()} · ${pile && !pile.confirm ? pile.name : s.name}`;
   if (!pile || pile.confirm) return [name, 'PERMIT PENDING', '#c9c2ad', '#3a2413'];
   const row = reg?.siteRow?.(site), st = row?.[1] || 'sealed', online = row?.[2] || 0;
   const pl = (reg?.siteRows || []).map(rowOf).find((r) => r?.w === pile.w);
@@ -275,7 +276,7 @@ export async function build(game, site) {
     here.id = id; here.site = s;
     if (!id) return;
     game.bus?.emit('spot', { id, on: true, site: s || undefined });
-    if (id === 'map') { const l = labelOf(s, game.piles?.reg, Date.now()); game.hud?.toast?.(`${siteById.get(s)?.name || s} · ${l[0].split(' · ')[1]} · ${l[1]}`, 3, 0); }
+    if (id === 'map') { const l = labelOf(s, game.piles?.reg, Date.now()), full = siteById.get(s)?.name || s, who = l[0].split(' · ')[1]; game.hud?.toast?.(`${full}${who && who !== full ? ` · ${who}` : ''} · ${l[1]}`, 3, 0); }
     else if (WORDS.toast[id]) game.hud?.toast?.(WORDS.toast[id], 2.5, 0);
   }
 

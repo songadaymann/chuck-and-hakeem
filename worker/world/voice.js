@@ -11,22 +11,26 @@
 //   cost    Rooms send listener-talker seconds (`rp` rows [1, s]); they are charged to the day's spend at the
 //           relay's price and counted against voice's own cap.
 // Admin keys (registerAdmin):
-//   voice: { on, range, full, most, pushToTalk, reportsToMute, perDay, muteHours, minDug } (null clears all to defaults)
+//   voice: { on, range, full, most, pushToTalk, reportsToMute, perDay, muteHours, minDug, reportsPerDay, blockMax }
+//          (null clears all to defaults; a number set to null goes back to its default)
 //          `{ voice: { on: false } }` is the kill switch.
 //   vmute: { add: [hid], del: [hid], clear: true }   (del also forgives that hid's reports today)
 import { CFG } from '../../shared/config.js';
 import { registerAdmin } from './admin.js';
 import { isFake, hasProvider } from '../sfu.js';
+import { BLOCK_MAX } from '../room/voice.js';
 
 // OWNER: relay price and stream size. Cloudflare Realtime bills egress at $0.05/GB after 1,000 GB free a month
 // (research/voice.json, 2026-12); 50 kbps per delivered talking stream is the research's assumption, not measured.
 export const VOICE_COST = { kbps: 50, usdPerGB: 0.05 };
+const REPORTS_PER_DAY = 10;    // reports one person can make count, per day (default; tunable live as reportsPerDay)
 // OWNER: voice's own daily cap in USD, hours a report-mute lasts, and the total a player must have dug before others
 // can hear them (0 = anyone; decision 16 leaves "minimum total dug" off unless the owner picks it).
-export const VOICE_DEFAULTS = { perDay: 5, muteHours: 24, minDug: 0 };
-const RANGES = { range: [2, 200], full: [0, 200], most: [1, 16], reportsToMute: [1, 50], perDay: [0, 1000], muteHours: [0, 720], minDug: [0, 1e12] };
+export const VOICE_DEFAULTS = { perDay: 5, muteHours: 24, minDug: 0, reportsPerDay: REPORTS_PER_DAY, blockMax: BLOCK_MAX };
+export const RANGES = { range: [2, 200], full: [0, 200], most: [1, 16], reportsToMute: [1, 50], perDay: [0, 1000], muteHours: [0, 720], minDug: [0, 1e12], reportsPerDay: [1, 100], blockMax: [1, 1000] };
+// whole numbers only (a fraction here would be refused)
+const INTS = new Set(['reportsPerDay', 'blockMax']);
 const BOOLS = ['on', 'pushToTalk'];
-const REPORTS_PER_DAY = 10;    // reports one person can make count, per day
 const HID = /^[a-z2-7]{10}$/;
 const REPORTED_MAX = 1000;     // most reported hids kept in one day
 const NAME = /^[A-Za-z0-9 .'-]{1,24}$/, SITE = /^[a-z]{2,12}$/;
@@ -109,7 +113,7 @@ export function voiceIn(core, arg, now = Date.now()) {
       if (typeof core.charge === 'function') core.charge(now, usd);
     } else if (r[0] === 0 && HID.test(r[1]) && HID.test(r[2]) && r[1] !== r[2]) {
       const n = s.by.get(r[1]) || 0;
-      if (n >= REPORTS_PER_DAY) continue;
+      if (n >= (c.reportsPerDay ?? REPORTS_PER_DAY)) continue;
       const set = s.rep.get(r[2]) || new Set();
       if (set.has(r[1]) || (!set.size && s.rep.size >= REPORTED_MAX)) continue;
       set.add(r[1]); s.rep.set(r[2], set); s.by.set(r[1], n + 1); reported = true;
@@ -125,7 +129,7 @@ export function voiceIn(core, arg, now = Date.now()) {
 // `voice` and `vmute` in the World -> Room reply. `fake` tells Rooms to sign with the fake key.
 export function voiceOut(core, site, now = Date.now()) {
   const c = voiceOf(core), st = voiceState(core, now), s = vx(core, now);
-  const voice = { on: st.on, why: st.why, fake: isFake(core.env), range: c.range, full: c.full, most: c.most, pushToTalk: !!c.pushToTalk, minDug: c.minDug };
+  const voice = { on: st.on, why: st.why, fake: isFake(core.env), range: c.range, full: c.full, most: c.most, pushToTalk: !!c.pushToTalk, minDug: c.minDug, blockMax: c.blockMax };
   const vmute = [];
   for (const [h, t] of s.mute) if (t > now) vmute.push(h);
   return { voice, vmute };
@@ -150,7 +154,7 @@ registerAdmin('voice', (core, v) => {
   const o = core.ctl2.voice ||= {};
   let any = false;
   for (const k of BOOLS) if (k in v) { if (v[k] === null) delete o[k]; else if (typeof v[k] === 'boolean') o[k] = v[k]; else continue; any = true; }
-  for (const [k, [lo, hi]] of Object.entries(RANGES)) if (k in v) { if (v[k] === null) delete o[k]; else if (fin(v[k], lo, hi) !== null) o[k] = v[k]; else continue; any = true; }
+  for (const [k, [lo, hi]] of Object.entries(RANGES)) if (k in v) { if (v[k] === null) delete o[k]; else if (fin(v[k], lo, hi) !== null && (!INTS.has(k) || Number.isInteger(v[k]))) o[k] = v[k]; else continue; any = true; }
   return any;
 });
 

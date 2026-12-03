@@ -12,50 +12,64 @@
       "k": "pile.own",
       "when": "at a senator's pile, calling that senator, and the ZIP is in that senator's state. Used only while the person file has no stamped call.ask.",
       "text": "Hi, I am a constituent in ZIP {zip}. I am calling about {pile}'s campaign money. I would like to know whether the senator will stop taking money from corporate PACs and lobbyists before the 2028 primary.",
-      "draft": true,
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     },
     {
       "k": "pile.other",
       "when": "at a senator's pile, but the ZIP is in another state: the player gets their own senators and this question. Used only while the person file has no stamped call.other.",
       "text": "Hi, I am a constituent in ZIP {zip}. I would like to know where {who} stands on corporate PAC money in Democratic primaries. Will {who} refuse it?",
-      "draft": true,
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     },
     {
       "k": "vote.for",
       "when": "at a vote pile, when the event card has no script of its own.",
       "text": "Hi, I am a constituent in ZIP {zip}. I am calling about {measure}. I am asking {who} to vote {direction}.",
-      "draft": true,
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     },
     {
       "k": "vote.after",
       "when": "at a vote pile after the roll call, when the event card has no script of its own. Asks; never says how the member voted.",
       "text": "Hi, I am a constituent in ZIP {zip}. I am calling about the vote on {measure}. I would like to know how {who} voted and why.",
-      "draft": true,
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     },
     {
       "k": "hub",
       "when": "anywhere else (the hub, the phone booth with no pile in view).",
       "text": "Hi, I am a constituent in ZIP {zip}. I would like to know whether {who} takes money from corporate PACs, and whether {who} will stop.",
-      "draft": true,
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     },
     {
       "k": "address",
       "when": "shown under every script: offices check that a caller is a constituent.",
       "text": "Staff may ask for your street address. Saying it helps your call get counted.",
-      "draft": true,
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     },
     {
       "k": "message",
       "when": "shown under every script: what to say to a voicemail.",
       "text": "If you get voicemail, say your name, your street address and ZIP, and the same ask. Messages are counted too.",
-      "draft": true,
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     }
   ]
 }

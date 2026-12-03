@@ -20,7 +20,10 @@
     "src": [
       "https://en.wikipedia.org/wiki/2028_United_States_Senate_elections"
     ],
-    "ok": null
+    "ok": {
+      "by": "jonathan",
+      "at": "2026-12-03"
+    }
   },
   "facts": [
     {
@@ -30,7 +33,10 @@
         "https://en.wikipedia.org/wiki/2028_United_States_Senate_elections"
       ],
       "asOf": "2026-12-02",
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     },
     {
       "k": "plans",
@@ -39,7 +45,10 @@
         "https://www.kjzz.org/politics/2026-02-17/sen-mark-kelly-says-hes-weighing-a-run-for-president-in-2028"
       ],
       "asOf": "2026-12-02",
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     }
   ],
   "receipts": [
@@ -52,7 +61,10 @@
       "src": [
         "https://www.fec.gov/data/candidate/S0AZ00350/?cycle=2022&election_full=true"
       ],
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     },
     {
       "k": "vote",
@@ -61,24 +73,36 @@
         "https://www.senate.gov/legislative/LIS/roll_call_votes/vote1191/vote_119_1_00007.htm"
       ],
       "at": "2025-01",
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     }
   ],
   "waysOut": [
     {
       "k": "retire",
       "text": "SAY HE WILL NOT RUN FOR THE SENATE IN 2028.",
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     },
     {
       "k": "primary",
       "text": "LOSE THE ARIZONA PRIMARY (EXPECTED 2028-07-18).",
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     },
     {
       "k": "stepaside",
       "text": "SAY IN PUBLIC THAT SCHUMER SHOULD STEP ASIDE.",
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     }
   ],
   "call": {

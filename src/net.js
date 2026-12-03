@@ -4,6 +4,7 @@ import { Avatar } from './avatar.js';
 import { at } from './base.js';
 import { reportTotal, reportStats } from './board.js';
 import { PROTO, CLOSE_UPDATE, FRAME, FLAG, FLAG_MASK, MSG_MAX, fxOf, withFx } from '../shared/proto.js';
+import { apply as applyTune } from '../shared/tunables.js';
 
 const N = CFG.net;
 const CORE = new Set(['p', 'd', 'h', 'b', 'c', 's', 'k']);   // the core's own fields in a message to the room
@@ -76,8 +77,17 @@ export class Net {
 
   clearRemotes() { for (const r of this.remotes.values()) r.avatar?.dispose(); this.remotes.clear(); this.game.lobby?.dropMirrors(); }
 
+  // the owner's live tuning (shared/tunables.js), in `hi` and every `w`. Watch mode handles its own `hi` and calls this.
+  takeTune(t) {
+    if (!t || typeof t !== 'object' || Array.isArray(t)) return;
+    const k = JSON.stringify(t);
+    if (k !== this.tuneKey) { this.tuneKey = k; applyTune(t); this.game.bus.emit('tune', { tune: t }); }
+  }
+
   onJson(m) {
     const g = this.game, p = g.player;
+    // set before anything below reads a number
+    if (m.t === 'hi' || m.t === 'w') this.takeTune(m.tune);
     if (m.t === 'hi') {
       if (m.v !== PROTO) return;   // a room of another protocol: the close that follows says what to do
       // the server put us somewhere else (a sealed or closed site goes to the hub): this page shows one site, so reload there

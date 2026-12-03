@@ -2,7 +2,10 @@
   "id": "oh",
   "postcard": {
     "text": "GREETINGS FROM THE BROWN DIG, OHIO",
-    "ok": null
+    "ok": {
+      "by": "jonathan",
+      "at": "2026-12-03"
+    }
   },
   "palette": {
     "ground": "#7a8a4c",
@@ -12,7 +15,10 @@
   },
   "finds": [
     {
-      "ok": null,
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      },
       "set": [
         "A BUCKEYE",
         "A RUMPLED SUIT JACKET",

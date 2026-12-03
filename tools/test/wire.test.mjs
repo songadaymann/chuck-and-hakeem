@@ -70,7 +70,7 @@ test('sites: unique ids and wire numbers, radius <= 330, capitol is the hub with
   assert.equal(hub.id, 'capitol'); assert.equal(hub.hub, true);
   assert.deepEqual(hub.slots.map((s) => [s.id, s.x, s.z]), [['senate-floor', -50, 10], ['house-floor', 50, 10]]);
   assert.deepEqual(SITES.slice(1).map((s) => s.id), ['ny', 'oh', 'pa', 'nv', 'az', 'ct', 'hi']);
-  // one senator per home site; Brown waits for the owner
+  // one senator per home site; Brown was left out by the owner on 2026-12-03; Ohio stays sealed
   for (const s of SITES.slice(1)) assert.equal(PILES.filter((p) => p.site === s.id).length, 1, s.id);
   assert.equal(PILES.find((p) => p.id === 'brown-oh').confirm, true);
 });

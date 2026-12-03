@@ -1,4 +1,4 @@
-// Ohio (Brown; sealed until the owner confirms him). Farm country: broadleaf woods, fields, barns and grain silos,
+// Ohio (Brown; left out by the owner on 2026-12-03; Ohio stays sealed). Farm country: broadleaf woods, fields, barns and grain silos,
 // a water tower. OWNER: no landmark model yet (K4 made landmarks for the opening sites only); pick one before Ohio
 // opens, then a block in tools/models/sites/landmarks.py and a `landmark: { id, x, z, ry }` line here.
 export default {

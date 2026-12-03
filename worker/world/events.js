@@ -35,6 +35,7 @@ import { PROP_SHAPES } from '../../shared/props.js';
 import { registerAdmin } from './admin.js';
 import { HOLDS, Pile, makeDef, freshState, fromStored, defKey, sKey, topKey, saveEntries, stOf, paceState, tickPile, modeOf } from './piles.js';
 import { HUB } from './sites.js';
+import { bind } from '../../shared/tunables.js';
 
 const D = CFG.dirt, H = 3600e3, DAY = 24 * H;
 // OWNER: how long a result stands before the pile is archived, how long a result is announced, the event size range
@@ -49,6 +50,7 @@ export const EV = {
   // asks ringMul; see the S6 report).
   ring: { ms: 60e3, mul: 2, perSync: 8 },
 };
+bind('ev', EV);   // these numbers (not perSync) can be tuned live (shared/tunables.js)
 // Props with art in R1 (K4: bill, chair, gavel, can). pen and receipt come with K8; there is no ballot box, ever.
 export const EVENT_PROPS = ['bill', 'chair', 'gavel', 'can'].filter((id) => PROP_SHAPES[id]);
 export const RESULTS = { won: ST.won, lost: ST.lost, ducked: ST.ducked };

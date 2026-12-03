@@ -13,8 +13,8 @@ import { at } from '../base.js';
 import { CFG } from '../config.js';
 import { siteById } from '../../shared/piles.js';
 import { PROTO, CLOSE_UPDATE } from '../../shared/proto.js';
+import { CLIENT } from '../../shared/tunables.js';   // CLIENT.watchShot: OWNER, how long each camera shot holds (tunable live)
 
-const SHOT_SECS = 20;    // OWNER: how long each camera shot holds
 const HIDDEN_SECS = 60;  // a tab out of sight this long lets go of its socket; coming back dials again
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -84,6 +84,7 @@ export function init(game) {
     const g = game;
     if (m.t === 'hi') {
       if (m.v !== PROTO || !m.watch) return;
+      net.takeTune(m.tune);   // the owner's live tuning (watchShot and the rest), before the tour starts
       live = true; backoff = 2; note = '';
       net.everOnline = true;   // the server's word from here on: the start screen's /api/status patches stop
       net.count = m.online | 0;
@@ -184,7 +185,7 @@ export function init(game) {
       // nobody stands on this page: the player is out of sight, stood where the camera looks so the nearest diggers get bodies
       const p = game.player;
       if (p?.avatar?.visible) p.avatar.setVisible(false);
-      if ((shotT += dt) > SHOT_SECS || shot < 0) next();
+      if ((shotT += dt) > CLIENT.watchShot || shot < 0) next();
       const t = target(dt);
       if (!cur.pos) { cur.pos = t.pos.slice(); cur.look = t.look.slice(); }
       const k = 1 - Math.exp(-dt * 0.9);

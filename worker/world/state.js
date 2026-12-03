@@ -22,6 +22,7 @@ import { status, siteRows } from './status.js';
 import { applyAdmin, legacyAdmin, adminKeys, pileRows, kindsAdmin } from './admin.js';
 import { event as eventCall, evRows, resRows, loadEvents, ringIn, adminEvents } from './events.js';
 import { voiceIn, voiceOut, voiceAdmin } from './voice.js';
+import { loadTune, tuneOf, tuneAdmin, ownTune } from './tune.js';
 
 const N = CFG.net, C = CFG.cost, P = CFG.pace;
 const FOLD = { under: 12, settleMs: 60000, everyMs: 3000, spare: 4, startMs: 90000 };
@@ -34,7 +35,7 @@ const dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);
 const ST2 = /^[A-Z]{2}$/;
 export const STATE_MAX = 60;   // most rows taken from one sync (50 states, DC, territories)
 // News a player may see (away digest): never an event draft, a dropped draft, or a draft pile's state.
-export const publicNews = (news) => (news || []).filter((x) => Array.isArray(x) && !(x[1] === 'event' && /:(draft|dropped)$/.test(x[2])) && !(x[1] === 'st' && /:8$/.test(x[2])));
+export const publicNews = (news) => (news || []).filter((x) => Array.isArray(x) && x[1] !== 'tune' && !(x[1] === 'event' && /:(draft|dropped)$/.test(x[2])) && !(x[1] === 'st' && /:8$/.test(x[2])));   // 'tune': the owner's audit trail, never shown to players
 export const NEWS_OUT = 30;    // news lines sent to a room with the map (the away digest shows at most 20)
 
 // The error an old caller gets (no `v: 2`). Across RPC the message survives; `stale` survives where properties do.
@@ -70,6 +71,9 @@ export class WorldCore {
     if (g.get('reg')) this.reg = { nextW: 32768, rv: 1, ...g.get('reg') };
     const c = g.get('ctl2');
     if (c && typeof c === 'object') this.ctl2 = { ...this.ctl2, ...c, kind: { event: {}, person: {}, ...(c.kind || {}) }, pile: c.pile || {}, site: c.site || {}, voice: c.voice || {} };
+    // the owner's live tuning (tune.js), before anything below reads a number
+    loadTune(this);
+    if (this.tuneDirty) { this.tuneDirty = false; await st.put('ctl2', this.ctl2); }
     this.convoy = g.get('convoy') ?? null;
     if (g.get('bomb2')) this.bomb2 = { n: fin(g.get('bomb2').n, 0, 1e9) ?? 0, last: fin(g.get('bomb2').last, 0, 1e14) ?? 0 };
     if (Array.isArray(g.get('news'))) this.news = g.get('news').slice(-50);
@@ -187,6 +191,7 @@ export class WorldCore {
   //        newDay, here:[[w,n]], tp:[[w,hid,name,dug]], rp }
   async sync(arg) {
     if (arg?.v !== 2) throw staleError();
+    ownTune(this);   // another object in this isolate may have applied an older copy of the tuning (tune.js)
     const now = this.now();
     const site = arg.site, room = arg.room;
     if (!knownSite(site) || typeof room !== 'string' || !room.startsWith(site + ':')) throw new Error('sync: bad room or site');
@@ -255,6 +260,7 @@ export class WorldCore {
       ev: evRows(this, site, now), res: resRows(this, site, now), ...voiceOut(this, site, now),
       shut: !isOpen(this, site),   // the site was closed: the room sends its people to the hub (S9)
       cfull: callsFull(this, now),   // address tags at the hourly call cap: refused in every Room
+      tune: tuneOf(this),   // the owner's live tuning: Rooms apply it and pass it on (tune.js)
     };
     if (arg.rv !== this.reg.rv) out.reg = list.map((rt) => clientDef(this, rt));
     if (here && now - (here.mapAt || 0) >= MAP_MS) { here.mapAt = now; out.map = this.map(now); }
@@ -282,7 +288,7 @@ export class WorldCore {
   }
 
   // GET /api/event/<w>
-  async event(arg) { if (arg?.v !== 2) throw staleError(); return eventCall(this, arg); }
+  async event(arg) { if (arg?.v !== 2) throw staleError(); ownTune(this); return eventCall(this, arg); }
 
   // ---- the alarm: saves and the calendar
   async schedule(now) {
@@ -295,6 +301,7 @@ export class WorldCore {
   }
   async alarm() {
     this.alarmAt = null;
+    ownTune(this);
     const now = this.now();
     if (tickSites(this, now)) { this.dirty = true; await ensurePiles(this, now); await this.loadMounds(); }
     runDue(this, now);
@@ -346,6 +353,7 @@ export class WorldCore {
 
   // ---- status and the switch
   status() {
+    ownTune(this);
     const now = this.now();
     for (const rt of this.piles.values()) tunePile(this, rt, now);
     return status(this, now);
@@ -355,6 +363,9 @@ export class WorldCore {
     const now = this.now();
     let done = null;   // the keys the switch took (null on a plain read): the page says which were refused
     if (patch) {
+      ownTune(this);
+      // a refusal shown on the Tuning list is about the last tune change; any other change clears it
+      if (typeof patch === 'object' && !('tune' in patch) && Object.keys(patch).length) this.tuneErrors = [];
       done = await applyAdmin(this, patch, now);
       if (done.length) {
         await this.storage.put('ctl2', this.ctl2);
@@ -370,7 +381,7 @@ export class WorldCore {
       bomb: null, bombs: this.bomb2.n, lastBomb: this.bomb2.last, bombs2: openIds(this).flatMap((id) => bombNews(this, id, now)),
       moundHp: this.mounds.get(HUB)?.hp || [], waves: [...this.mounds.values()].reduce((n, m) => n + m.waves, 0),
       ctl2: this.ctl2, reg: this.reg, sitesState: this.sites, adminKeys: adminKeys(), news: this.news.slice(-20), adminEvents: adminEvents(this, now),
-      piles: pileRows(this, now), kinds: kindsAdmin(this), voiceAdmin: voiceAdmin(this, now), states: this.stateBoard(),
+      piles: pileRows(this, now), kinds: kindsAdmin(this), voiceAdmin: voiceAdmin(this, now), states: this.stateBoard(), tuning: tuneAdmin(this),
       applied: done, openMaxAuto: openMaxAuto(this), convoyTargets: convoyTargets(this),
       pileCtl: Object.fromEntries([...this.piles.values()].map((rt) => [rt.id, { ctl: ctlOf(this, rt), pl: plRow(this, rt, now), s: rt.s, layers: rt.layers, deliveries: rt.deliveries }])) };
   }

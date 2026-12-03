@@ -15,7 +15,7 @@ const COPY = {
   finished: 'DUG OUT',
   sealed: 'PERMIT PENDING',
   notYet: 'not yet',
-  founder: 'DUG BEFORE THE REOPEN',   // OWNER: founder wording (BUILD-SPEC §5.4)
+  founder: 'FOUNDING DIGGER',
   votes: 'VOTES ATTENDED',
   noVotes: 'Dig a vote pile on the Capitol floor to stamp one here.',
   shifts: (n) => `${n} shift ${n === 1 ? 'stamp' : 'stamps'}`,

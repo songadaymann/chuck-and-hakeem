@@ -75,7 +75,7 @@ export const PILES = [
     money: { usd: 29234027, asOf: '2026-12-02', src: BIG, window: '2017-22' }, primary: '2028-06-27T21:00:00-04:00', lobbies: ['wallst', 'aipac', 'pharma'] },
   { id: 'brown-oh', w: 3, kind: 'person', chamber: 'senate', site: 'oh', slot: 0, name: 'BROWN', title: 'Senator-elect · Ohio',
     bust: { id: 'brown-oh', v: 2 }, bioguide: 'B000944', seed: 103,
-    money: { usd: 14057819, asOf: '2026-12-02', src: BIG, window: '2026' }, primary: '2028-03-21T19:30:00-04:00', lobbies: ['aipac'], confirm: true },
+    money: { usd: 14057819, asOf: '2026-12-02', src: BIG, window: '2026' }, primary: '2028-03-21T19:30:00-04:00', lobbies: ['aipac'], confirm: true },   // left out by the owner on 2026-12-03; Ohio stays sealed
   { id: 'fetterman-pa', w: 4, kind: 'person', chamber: 'senate', site: 'pa', slot: 0, name: 'FETTERMAN', title: 'Senator · Pennsylvania',
     bust: { id: 'fetterman-pa', v: 2 }, bioguide: 'F000479', seed: 104,
     money: { usd: 6753925, asOf: '2026-12-02', src: BIG, window: '2021-22' }, primary: '2028-04-25T20:00:00-04:00', lobbies: ['aipac'] },
@@ -104,7 +104,7 @@ export const gridOf = (L) => ({ L, size: 64 * L, cells: Math.round(47 * L) + 1, 
 
 // The layer schedule for a person pile whose site opened at `openedMs` and has spent `pausedMs` not open since:
 // every DUES date between the opening and the primary is a layer ("layers by filing quarter"), and the last layer is
-// due at the primary. Layers are sliced by TIME (S3b; the lead's reading of decision 12, recorded for the owner): each
+// due at the primary. Layers are sliced by TIME (S3b; confirmed by the owner 2026-12-03): each
 // layer's share of the pile (g.progress units) is in proportion to the days it covers, counted from the site's open
 // time, so a filing date d sits at doneAt * (d - opened) / (primary - opened) (never above TUNE.layerTop); the last
 // layer takes it to CFG.dirt.doneAt (reaching that is "dug"). Due dates move later by the paused time (the slices do

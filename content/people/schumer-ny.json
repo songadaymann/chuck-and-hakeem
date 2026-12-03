@@ -24,7 +24,10 @@
     "src": [
       "https://en.wikipedia.org/wiki/2028_United_States_Senate_election_in_New_York"
     ],
-    "ok": null
+    "ok": {
+      "by": "jonathan",
+      "at": "2026-12-03"
+    }
   },
   "facts": [
     {
@@ -34,7 +37,10 @@
         "https://www.nbcnewyork.com/news/politics/schumer-van-hollen-senate-democrats-vote-majority-leader/6577743/"
       ],
       "asOf": "2026-12-02",
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     },
     {
       "k": "seat",
@@ -43,7 +49,10 @@
         "https://en.wikipedia.org/wiki/2028_United_States_Senate_elections"
       ],
       "asOf": "2026-12-02",
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     },
     {
       "k": "plans",
@@ -52,7 +61,10 @@
         "https://www.washingtonsun.com/congress/chuck-schumer-race-successor-majority-leader-2028"
       ],
       "asOf": "2026-12-02",
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     }
   ],
   "receipts": [
@@ -65,7 +77,10 @@
       "src": [
         "https://www.fec.gov/data/candidate/S8NY00082/?cycle=2022&election_full=true"
       ],
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     },
     {
       "k": "vote",
@@ -74,7 +89,10 @@
         "https://www.axios.com/2025/03/14/senate-democrats-vote-with-republicans-avoid-government-shutdown"
       ],
       "at": "2025-03-14",
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     },
     {
       "k": "vote",
@@ -83,24 +101,36 @@
         "https://jewishinsider.com/2026/04/majority-senate-democrats-vote-block-arm-sales-israel/"
       ],
       "at": "2026-04-15",
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     }
   ],
   "waysOut": [
     {
       "k": "retire",
       "text": "SAY HE WILL NOT RUN IN 2028.",
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     },
     {
       "k": "primary",
       "text": "LOSE THE NEW YORK PRIMARY (EXPECTED 2028-06-27).",
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     },
     {
       "k": "stepaside",
       "text": "STEP DOWN AS DEMOCRATIC LEADER.",
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     }
   ],
   "call": {

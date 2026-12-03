@@ -2,7 +2,10 @@
   "id": "ct",
   "postcard": {
     "text": "GREETINGS FROM THE BLUMENTHAL DIG, CONNECTICUT",
-    "ok": null
+    "ok": {
+      "by": "jonathan",
+      "at": "2026-12-03"
+    }
   },
   "palette": {
     "ground": "#5d7d4a",
@@ -12,7 +15,10 @@
   },
   "finds": [
     {
-      "ok": null,
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      },
       "set": [
         "A LOBSTER TRAP",
         "A HEDGE FUND BROCHURE",

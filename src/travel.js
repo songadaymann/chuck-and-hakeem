@@ -10,19 +10,12 @@
 //   - the note a ride leaves in sessionStorage for the page it reloads into (travel is a page reload, game.relocate)
 import { SITES, PILES, siteById } from '../shared/piles.js';
 import { PL } from '../shared/proto.js';
+import { RIDE } from '../shared/tunables.js';
 
 export const HUB = 'capitol';
 
-// OWNER: ride timing. The plan says "a ten-second loading scene"; the reload that follows adds a second or two.
-export const RIDE = {
-  minSec: 6,          // the shortest ride (the hub to Pennsylvania)
-  maxSec: 10,         // the longest (Hawaii)
-  secPerMile: 0.002,  // between the two: minSec + miles * secPerMile, clamped
-  turnSec: 2.5,       // how long "CLOSED: the bus turns back" shows before the reload (or before the scene closes at the hub)
-  roadFactor: 1.2,    // road miles per straight-line mile, for rides between two home sites (hub rides use SITES[].miles)
-  stopR: 12,          // metres from a site's bus stop that count as "at the stop" (the button lights up)
-  anywhere: true,     // OWNER: true = B rides from anywhere on the site; false = only from the bus stop
-};
+// OWNER: ride timing now lives in shared/tunables.js (RIDE), so the owner can change it live from the admin page.
+export { RIDE };
 
 // ---- the tile map: every state (and DC) as one square on an 11 x 8 grid, roughly where it sits on the map. A site
 // joins its state's tile; the capitol is DC. Territories can be added as more tiles (row 7 has room) if they get sites.
@@ -78,7 +71,7 @@ export function milesBetween(fromId, toId) {
   if (b.hub) return Math.round(+a.miles || 0);
   const ca = CENTRE[stateOf(a)], cb = CENTRE[stateOf(b)];
   if (!ca || !cb) return Math.round((+a.miles || 0) + (+b.miles || 0));
-  return Math.max(40, Math.round(crow(ca, cb) * RIDE.roadFactor));
+  return Math.max(RIDE.sameState, Math.round(crow(ca, cb) * RIDE.roadFactor));
 }
 export const rideSecs = (miles) => Math.max(RIDE.minSec, Math.min(RIDE.maxSec, RIDE.minSec + Math.max(0, miles) * RIDE.secPerMile));
 export const nearStop = (site, x, z) => !!site?.busStop && Math.hypot(x - site.busStop.x, z - site.busStop.z) <= RIDE.stopR;
@@ -95,7 +88,7 @@ export function atlasRows(reg, hereId, { convoy = null, piles = PILES, sites = S
   return sites.map((s) => {
     const row = reg?.siteRow?.(s.id) || null;
     const state = s.hub ? 'open' : row?.[1] ?? 'sealed';
-    // OWNER: a pile still waiting on your confirmation (confirm: true, e.g. Brown) is not named on the map until you clear it
+    // A pile with confirm: true is not named on the map (Brown: left out by the owner on 2026-12-03; Ohio stays sealed)
     const people = piles.filter((p) => p.site === s.id && !p.archived && !p.legacy && !p.confirm).map((p) => ({ id: p.id, w: p.w, name: p.name, prog: prog.get(p.w) ?? null }));
     const known = people.filter((p) => p.prog != null);
     return {

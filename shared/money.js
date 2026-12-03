@@ -10,9 +10,12 @@
 export const REF_USD = 1_500_000;
 // The biggest a pile may be drawn: 81 x 81 cells, about 2.6 times today's width.
 export const LMAX = 1.7;
+// The cap in force: LMAX unless the owner tuned it live (shared/tunables.js, admin "Tuning"). A pile's def freezes its
+// own L when its site opens, so a change here only reaches piles made after it.
+export const LIVE = { LMAX };
 
 export const sizeFor = (usd) => Math.max(1, Math.sqrt(Math.max(0, +usd || 0) / REF_USD));
-export const lFor = (size) => Math.min(LMAX, Math.cbrt(size));
+export const lFor = (size) => Math.min(LIVE.LMAX, Math.cbrt(size));
 
 // How many calendar quarters a money window covers: '2017-22' = 2017 through 2022 = 24 quarters; '2026' = 4.
 export function quartersIn(window) {

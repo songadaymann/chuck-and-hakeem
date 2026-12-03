@@ -80,7 +80,8 @@ test('build.mjs --draft writes 8 files, all marked draft, and refuses public/con
       ['blumenthal-ct', 'brown-oh', 'cortezmasto-nv', 'fetterman-pa', 'hakeem-capitol', 'kelly-az', 'schatz-hi', 'schumer-ny']);
     for (const f of files) assert.equal(JSON.parse(readFileSync(join(out, 'people', f), 'utf8')).draft, true, f);
     const fet = JSON.parse(readFileSync(join(out, 'people/fetterman-pa.json'), 'utf8'));
-    assert.ok(fet.receipts.length >= 2 && fet.receipts.every((x) => x.draft === true && x.src.length));
+    // every receipt was stamped by the owner on 2026-12-03, so even a draft build marks none of them draft
+    assert.ok(fet.receipts.length >= 2 && fet.receipts.every((x) => x.draft === undefined && x.src.length));
     const refuse = spawnSync(process.execPath, [join(ROOT, 'tools/content/build.mjs'), '--draft', '--out', join(ROOT, 'public/content')], { encoding: 'utf8' });
     assert.equal(refuse.status, 2);
   } finally { rmSync(out, { recursive: true, force: true }); }
@@ -93,12 +94,26 @@ test('the published build holds only stamped items', () => {
     assert.equal(JSON.stringify(o).includes('"draft"'), false, id);
     assert.ok(!('ok' in o));
   }
-  // drafts (every senator fact so far) stay out; the registry date of the primary stays in
-  assert.deepEqual(built['fetterman-pa'].facts, []);
-  assert.deepEqual(built['fetterman-pa'].primary, { date: '2028-04-25', inferred: true });
+  // the owner stamped every senator fact and primary note on 2026-12-03, so they are published, without their stamps
+  assert.equal(built['fetterman-pa'].facts.length, 2);
+  assert.ok(built['fetterman-pa'].facts.every((x) => x.text && x.src.length && !('ok' in x)));
+  assert.equal(built['fetterman-pa'].primary.date, '2028-04-25');
+  assert.equal(built['fetterman-pa'].primary.inferred, true);
+  assert.ok(built['fetterman-pa'].primary.text);
   assert.equal(built['schumer-ny'].head, '/models/world/chuck.glb');
   for (const id of ['schumer-ny', 'hakeem-capitol']) assert.equal(built[id].duets[0].set.length, 6, id);
   assert.deepEqual(built['kelly-az'].duets, []);
+});
+
+test('a draft item (ok: null) stays out of the published build, and a draft build marks it', () => {
+  const C = loadContent(join(ROOT, 'content'));
+  const p = structuredClone(C.people['fetterman-pa']);
+  p.facts[0].ok = null;
+  C.people['fetterman-pa'] = p;
+  assert.equal(buildAll(C, { draft: false })['fetterman-pa'].facts.length, p.facts.length - 1);
+  const d = buildAll(C, { draft: true })['fetterman-pa'].facts;
+  assert.equal(d.length, p.facts.length);
+  assert.equal(d[0].draft, true);
 });
 
 test('CHUCK and HAKEEM lines are copied verbatim from the live game and stamped', () => {

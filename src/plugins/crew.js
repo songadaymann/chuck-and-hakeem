@@ -1,6 +1,9 @@
 import './crew.css';
 import { CFG, CODE_ALPHABET } from '../config.js';
 import { modalFocus } from '../focus.js';
+import { LOCALS, bind } from '../../shared/tunables.js';
+
+bind('crew', LOCALS);   // crewMost and crewMakeMin can be tuned live: the wording below shows the numbers in force
 
 // LOCALS (t-locals): numbered crews with a flag. Nobody types anything another player reads: a Local is a number the
 // server picks (100-9999), an emblem picked from a fixed set (public/ui/emblems.png: 24 icons, times 8 colours here),
@@ -17,20 +20,21 @@ import { modalFocus } from '../focus.js';
 // one, and the crew board.
 
 // ====================================================================================================================
-// EVERY WORD THE PLAYER SEES. Edit the wording here and nowhere else. {n} = a Local's number, {m} = members, {d} = m³.
+// EVERY WORD THE PLAYER SEES. Edit the wording here and nowhere else. {n} = a Local's number, {m} = members, {d} = m³,
+// {most} = most diggers in a Local, {min} = m³ to dig before starting one (both from LOCALS, tunable live).
 // OWNER: all of this wording is a first draft.
 // ====================================================================================================================
 const COPY = {
   chip: 'LOCALS', chipIn: 'LOCAL {n}',
   title: 'Locals',
-  intro: 'A Local is a crew: a number, a flag and up to 25 diggers. Everything you dig also counts for your Local. Pass its code round however you like.',
+  intro: 'A Local is a crew: a number, a flag and up to {most} diggers. Everything you dig also counts for your Local. Pass its code round however you like.',
   startHint: 'Find a crew, or start one:',
   tag: 'LOCAL {n}',
   make: 'Start a Local', makeHint: 'Pick a flag. The number is drawn for you, and the flag cannot be changed later.',
   icon: 'Sign', colour: 'Colour', makeBtn: 'START IT',
   join: 'Join a Local', joinHint: 'Type in the 8-character code a member gave you.', joinBtn: 'JOIN',
   linkAsk: 'Somebody sent you a Local’s join link.', linkBtn: 'JOIN THAT LOCAL', linkNo: 'not now',
-  members: '{m} of 25 diggers', dug: '{d} m³ dug together',
+  members: '{m} of {most} diggers', dug: '{d} m³ dug together',
   code: 'Join code', share: 'SHARE LINK', copy: 'COPY CODE', copied: 'COPIED', shareText: 'Dig with Local {n}. Grab a shovel:',
   leave: 'LEAVE', leaveSure: 'REALLY LEAVE?',
   board: 'Top Locals', boardNone: 'No Local has dug anything yet.', boardRow: '{m} · {d} m³',
@@ -42,9 +46,9 @@ const COPY = {
   made: 'YOU STARTED LOCAL {n}\nPASS THE CODE ROUND', joined: 'YOU JOINED LOCAL {n}', left: 'YOU LEFT LOCAL {n}',
   someoneJoined: '{name} joined Local {n}',
   err: {
-    nope: 'No Local has that code.', full: 'That Local is full: 25 diggers.', emblem: 'Pick a sign and a colour first.',
+    nope: 'No Local has that code.', full: 'That Local is full: {most} diggers.', emblem: 'Pick a sign and a colour first.',
     later: 'Not now: try again tomorrow. (New Locals a day are limited.)', 'none left': 'Every Local number is taken.',
-    dig: 'Dig 100 m³ first, then start a Local. Anyone can join one now.',
+    dig: 'Dig {min} m³ first, then start a Local. Anyone can join one now.',
     busy: 'Busy: try again in a moment.', who: 'Not connected yet: try again in a moment.',
   },
 };
@@ -56,7 +60,7 @@ const SHEET_COLS = 8, CELL = 32;
 const JOIN_LEN = 8, OP_GAP = 1100, OP_WAIT = 8000, LOOK_GAP = 4000, TOP_GAP = 15000, MINE_GAP = 15000;
 const INK = '#14110d', TAG_ICON = 11;
 
-const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
+const fill = (s, v = {}) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? { most: LOCALS.most, min: Math.round(LOCALS.makeMin).toLocaleString() }[k] ?? '');
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const validJoin = (c) => typeof c === 'string' && c.length === JOIN_LEN && [...c].every((ch) => CODE_ALPHABET.includes(ch));
 const validLocal = (n) => Number.isInteger(n) && n >= 100 && n <= 9999;
@@ -147,7 +151,7 @@ export function init(game) {
       tagsDirty = true; render();
       return;
     }
-    if (m.err) { note = COPY.err[m.err] || COPY.err.busy; render(); return; }
+    if (m.err) { note = fill(COPY.err[m.err] || COPY.err.busy); render(); return; }
     if (!m.ok || !m.me) return;
     const was = myLocal(), me = m.me;
     mine = validLocal(me.n) ? { n: me.n, emblem: me.emblem | 0, members: me.members | 0, dug: +me.dug || 0, join: validJoin(me.join) ? me.join : '' } : { n: 0 };
@@ -264,7 +268,7 @@ export function init(game) {
     drawChip();
     if (root.hidden) return;
     const kids = [];
-    if (!online()) { kids.push(el('p', 'intro', COPY.intro), el('p', 'note', COPY.offline)); body.replaceChildren(...kids); return; }
+    if (!online()) { kids.push(el('p', 'intro', fill(COPY.intro)), el('p', 'note', COPY.offline)); body.replaceChildren(...kids); return; }
     const n = myLocal();
     if (pendingLink && !(mine.join && mine.join === pendingLink)) {
       const ask = el('div', 'linkask'), yes = el('button', '', COPY.linkBtn), no = el('button', 'alt', COPY.linkNo);
@@ -291,7 +295,7 @@ export function init(game) {
       lv.onclick = () => { if (!leaveArmed) { leaveArmed = true; render(); return; } leaveArmed = false; note = COPY.wait; send({ op: 'leave' }); render(); };
       kids.push(lv);
     } else {
-      kids.push(el('p', 'intro', COPY.intro));
+      kids.push(el('p', 'intro', fill(COPY.intro)));
       // join
       const j = el('div', 'part'); j.append(el('h3', '', COPY.join), el('p', 'fine', COPY.joinHint));
       const jr = el('div', 'joinrow'); jr.append(codeIn, joinBtn); j.append(jr); codeIn.value = joinVal; joinBtn.disabled = !validJoin(joinVal);

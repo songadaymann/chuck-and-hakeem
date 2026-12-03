@@ -5,6 +5,7 @@
 import './audio.css';
 import { at as address } from '../base.js';
 import { roadAt, walkAt, inPool } from '../scenery/plan.js';
+import { CLIENT } from '../../shared/tunables.js';   // CLIENT.duck: OWNER, how far the soundtrack drops under an event song (tunable live)
 
 const KEY = 'dig-them-out-mute', MAX = 10;   // at most this many sounds at once (the bed and engines are extra)
 // The song: "Chuck And Hakeem Won't Leave", written and performed by Jonathan Mann (his Song A Day about this game).
@@ -15,7 +16,6 @@ const SONG = '/audio/chuck-and-hakeem-wont-leave.mp3', SONG_TITLE = "Chuck And H
 // at -28, the first NEW TOOL fanfare at -18, a man coming out at -12; the wind-and-city bed lies at -41. Its highest
 // peak (-19 dBFS) stays under one bite's (-15). Twice the number is 6 dB more.
 const MUSIC_LEVEL = 0.16;
-const DUCK = 0.2;   // OWNER: how far the soundtrack drops under an event song
 let ducked = false;
 const MUSIC_START = 3, MUSIC_GAP = 20, MUSIC_FADE = 1.5;   // seconds: after Start before it begins, of quiet between two plays, of fade-in
 const KEY_MUSIC = 'dig-them-out-music', KEY_WAS = 'dig-them-out-sound-was';   // KEY is the older one: '1' there means the effects are off
@@ -610,7 +610,7 @@ export function init(game) {
     if (!card.hidden && busy()) close();
     // an event pile's song (giants.js, v-song) is playing near you: the soundtrack steps back under it (C8's request)
     const duck = !!game.plugins?.giants?.song?.playing;
-    if (duck !== ducked) { if (E && songApi.playing) tuneFade(duck ? MUSIC_LEVEL * DUCK : MUSIC_LEVEL, 1); ducked = duck; }
+    if (duck !== ducked) { if (E && songApi.playing) tuneFade(duck ? MUSIC_LEVEL * CLIENT.duck : MUSIC_LEVEL, 1); ducked = duck; }
     if (!E || muted || E.ac.state !== 'running') return;
     if (up) play('toolUp', { tier: up });
     // A bite that found no dirt: it hit a nest (say so at once; the server's count comes later), or a lobbyist, or the lawn.

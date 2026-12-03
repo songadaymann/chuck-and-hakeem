@@ -2,7 +2,10 @@
   "id": "capitol",
   "postcard": {
     "text": "GREETINGS FROM THE CAPITOL DIG",
-    "ok": null
+    "ok": {
+      "by": "jonathan",
+      "at": "2026-12-03"
+    }
   },
   "palette": {
     "ground": "#6b8f4e",

@@ -2,7 +2,10 @@
   "id": "pa",
   "postcard": {
     "text": "GREETINGS FROM THE FETTERMAN DIG, PENNSYLVANIA",
-    "ok": null
+    "ok": {
+      "by": "jonathan",
+      "at": "2026-12-03"
+    }
   },
   "palette": {
     "ground": "#5f7a45",
@@ -12,7 +15,10 @@
   },
   "finds": [
     {
-      "ok": null,
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      },
       "set": [
         "A HOODIE",
         "A PAIR OF GYM SHORTS",

@@ -11,6 +11,7 @@ import { localOf, crewMessage, flushCrew, CREW, localsName } from './room/crew.j
 import { takeCall, takeOutcomes, stampOps, ringRows, ringMsg } from './room/calls.js';
 import { makeVoice } from './room/voice.js';
 import { handleVoice } from './sfu.js';
+import { apply as applyTune, current as tuneNow, keyOf as tuneKeyOf } from '../shared/tunables.js';
 
 const N = CFG.net;
 const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
@@ -43,7 +44,8 @@ export class Room extends DurableObject {
     this.inv = makeInv(this); this.voice = makeVoice({ env }); this.rang = [];
     // Locals (S7): the one Locals object, and how crew.js talks back to players here
     this.crewCtx = { locals: () => this.env.LOCALS.get(this.env.LOCALS.idFromName(localsName)), send: (p, m) => { if (p.ws) send(p.ws, m); },
-      cast: (m) => this.cast(JSON.stringify(m)), save: (p) => { if (p.ws) this.persist(p.ws, p); } };
+      cast: (m) => this.cast(JSON.stringify(m)), save: (p) => { if (p.ws) this.persist(p.ws, p); }, tune: () => (this.tuneSeen ? this.tune : undefined) };
+    this.tune = {}; this.tuneKey = null; this.tuneSeen = false;   // the owner's live tuning, from the World's sync (takeTune); null: none seen yet
     const room = this;
     // what room/msgs.js readMessage may touch
     this.io = {
@@ -171,6 +173,9 @@ export class Room extends DurableObject {
   // it and answers with the totals, which can be higher than ours if another seat on the same code saved meanwhile.
   persist(ws, p) {
     const { args, sent, undo } = takeSave(p);
+    // the shard checks a new eq against the tier totals, which the owner can tune live: it gets the tuning with it
+    // (once this Room has had a World reply, so it knows the tuning, even when that is every default)
+    if (args[5] && args[5].eq !== undefined && this.tuneSeen) args[5] = { ...args[5], tune: this.tune || {} };
     const done = Promise.resolve().then(() => this.shard(p.code).add(...args)).then((r) => {
       if (r && r.firstToday) this.newDay++;
       if (settleSave(p, r, sent)) {
@@ -241,6 +246,17 @@ export class Room extends DurableObject {
     if (this.ticks % Math.max(1, Math.round(N.syncMs / N.sendMs)) === 0 && !this.busy && (this.players.size || this.watchers.size)) this.syncWorld(false);
   }
 
+  // The owner's live tuning from a World reply: applied here at once (before any credit is worked out), and passed on
+  // to browsers in the `w` that worldPayload builds. An older World without it means every number at its default.
+  // The first reply always applies (even every default), and so does any reply where the numbers in force here are not
+  // the World's: other objects in this isolate (another Room, the World) may have applied their own copy meanwhile.
+  takeTune(t) {
+    const tune = t && typeof t === 'object' && !Array.isArray(t) ? t : {}, k = tuneKeyOf(tune);
+    this.tuneSeen = true;
+    if (k === this.tuneKey && tuneKeyOf(tuneNow()) === k) return;
+    this.tuneKey = k; this.tune = applyTune(tune);
+  }
+
   // The site's piles as the World describes them (`reg`). Returns the wire numbers new to this room.
   takeReg(rv, reg) {
     const all = Array.isArray(reg) ? reg : Array.isArray(reg?.piles) ? reg.piles : null;
@@ -272,6 +288,7 @@ export class Room extends DurableObject {
       const now0 = Date.now();
       let res = v2(await this.world.sync(ask(this.since, true)));
       sent = true;
+      this.takeTune(res.tune);
       for (const p of creditOps(list, res.vols, res.vw, (q, w, v) => this.inv.credit(q, w, v, now0))) this.persist(null, p);   // left while their last bites were on the way: one save
       for (const [p, m] of stampOps(list, res.vols, res.vw, this.defs, now0, { inv: this.inv })) if (p.ws) send(p.ws, m);   // vote stamps
       for (const w of rings) this.cast(JSON.stringify(ringMsg(w)));

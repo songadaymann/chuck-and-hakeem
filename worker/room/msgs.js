@@ -147,6 +147,7 @@ export function makePlayer(sid, code, name, char, dug, ip, site, now = Date.now(
 
 // The `w` (world) message: what changes about once a second. key: compared to skip sending an unchanged one.
 export function worldPayload(res) {
-  const pace = { pl: res.pl || [], tot: res.tot, calls: res.calls, nests: res.nests, kills: res.kills, bomb: res.bomb || [], pm: res.pm, notice: res.notice, ev: res.ev, res: res.res, so: res.so };
+  // tune: the owner's live tuning (shared/tunables.js); browsers apply it from `hi` and every `w`
+  const pace = { pl: res.pl || [], tot: res.tot, calls: res.calls, nests: res.nests, kills: res.kills, bomb: res.bomb || [], pm: res.pm, notice: res.notice, ev: res.ev, res: res.res, so: res.so, tune: res.tune || {} };
   return { pace, key: JSON.stringify([res.mounds, res.online, pace]) };
 }

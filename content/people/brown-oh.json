@@ -20,7 +20,10 @@
     "src": [
       "https://en.wikipedia.org/wiki/2028_United_States_Senate_election_in_Ohio"
     ],
-    "ok": null
+    "ok": {
+      "by": "jonathan",
+      "at": "2026-12-03"
+    }
   },
   "facts": [
     {
@@ -30,7 +33,10 @@
         "https://en.wikipedia.org/wiki/2026_United_States_Senate_special_election_in_Ohio"
       ],
       "asOf": "2026-12-02",
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     },
     {
       "k": "plans",
@@ -39,7 +45,10 @@
         "https://www.cleveland.com/open/2026/11/sherrod-brown-confirms-he-will-run-for-us-senate-again-in-2028.html"
       ],
       "asOf": "2026-12-02",
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     }
   ],
   "receipts": [
@@ -52,7 +61,10 @@
       "src": [
         "https://www.fec.gov/data/candidate/S6OH00163/?cycle=2026&election_full=true"
       ],
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     },
     {
       "k": "said",
@@ -61,24 +73,36 @@
         "https://www.wosu.org/politics-government/2025-10-13/crypto-spent-millions-to-defeat-sherrod-brown-and-elect-allies-its-ready-for-a-repeat-in-2026"
       ],
       "at": "2025-10-13",
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     }
   ],
   "waysOut": [
     {
       "k": "retire",
       "text": "SAY HE WILL NOT RUN IN 2028.",
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     },
     {
       "k": "primary",
       "text": "LOSE THE OHIO PRIMARY (EXPECTED 2028-03-21).",
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     },
     {
       "k": "stepaside",
       "text": "SAY IN PUBLIC THAT SCHUMER SHOULD STEP ASIDE.",
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     }
   ],
   "call": {

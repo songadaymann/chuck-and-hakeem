@@ -20,7 +20,10 @@
     "src": [
       "https://en.wikipedia.org/wiki/2028_United_States_Senate_elections"
     ],
-    "ok": null
+    "ok": {
+      "by": "jonathan",
+      "at": "2026-12-03"
+    }
   },
   "facts": [
     {
@@ -30,7 +33,10 @@
         "https://en.wikipedia.org/wiki/2028_United_States_Senate_elections"
       ],
       "asOf": "2026-12-02",
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     },
     {
       "k": "plans",
@@ -39,7 +45,10 @@
         "https://thenevadaindependent.com/article/cortez-masto-rosen-face-progressive-backlash-over-shutdown-votes-will-it-matter"
       ],
       "asOf": "2026-12-02",
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     }
   ],
   "receipts": [
@@ -52,7 +61,10 @@
       "src": [
         "https://www.fec.gov/data/candidate/S6NV00200/?cycle=2022&election_full=true"
       ],
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     },
     {
       "k": "vote",
@@ -61,7 +73,10 @@
         "https://thenevadaindependent.com/article/cortez-masto-splits-from-dems-on-spending-vote-as-us-heads-to-first-shutdown-in-almost-7-years"
       ],
       "at": "2025-03-14",
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     },
     {
       "k": "vote",
@@ -70,7 +85,10 @@
         "https://www.pbs.org/newshour/politics/8-democrats-voted-with-republicans-on-a-shutdown-deal-heres-what-theyve-said-about-why"
       ],
       "at": "2025-11",
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     },
     {
       "k": "vote",
@@ -79,24 +97,36 @@
         "https://www.senate.gov/legislative/LIS/roll_call_votes/vote1191/vote_119_1_00007.htm"
       ],
       "at": "2025-01",
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     }
   ],
   "waysOut": [
     {
       "k": "retire",
       "text": "SAY SHE WILL NOT RUN IN 2028.",
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     },
     {
       "k": "primary",
       "text": "LOSE THE NEVADA PRIMARY (EXPECTED 2028-06-13).",
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     },
     {
       "k": "stepaside",
       "text": "SAY IN PUBLIC THAT SCHUMER SHOULD STEP ASIDE.",
-      "ok": null
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
     }
   ],
   "call": {
