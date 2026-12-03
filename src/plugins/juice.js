@@ -25,8 +25,9 @@ const COPY = {
   bare: ['NOTHING LEFT RIGHT HERE. TRY THE TALL PART.', 'THAT IS THE FLOOR. THE DIRT IS UPHILL.'],
   // away from the Capitol the lawn, marble, streets and pool above are not there: a bite that finds nothing says one of these
   ground: ['THAT IS THE GROUND.', 'WRONG DIRT.', 'THE DIRT IS IN THE PILE.', 'STILL THE GROUND.', 'NOBODY IS BURIED HERE. WE CHECKED.'],   // OWNER: wording
-  him: ['THAT IS HIM. DIG AROUND HIM.', 'HE DID NOT FEEL THAT. DIG THE DIRT.'],
-  outDug: 'HE IS ALREADY OUT.', outLost: 'TOO LATE FOR THIS ONE. HE STAYED.', outOther: ' THE OTHER ONE IS STILL IN THERE.',
+  // {name}: the pile's name from the registry. Nothing here guesses at anyone's gender.
+  him: ['THAT IS {name}. DIG AROUND.', '{name} DID NOT FEEL THAT. DIG THE DIRT.'],
+  outDug: '{name} IS ALREADY OUT.', outLost: 'TOO LATE FOR THIS ONE. STILL IN.', outOther: ' THE OTHER ONE IS STILL IN THERE.',
   outDone: 'THIS ONE IS SETTLED.', outMore: ' ANOTHER PILE HERE IS STILL OPEN.',   // OWNER: wording (a vote pile, and a site with more than one other pile)
   outClosed: 'NOT OPEN YET.',   // OWNER: wording (a pile that is sealed, a draft or scheduled: not in play yet)
 
@@ -289,7 +290,7 @@ export function init(game) {
     if (game.time - missT < 5) return;
     missT = game.time;
     if (!line) { const i = turn[kind] || 0; turn[kind] = i + 1; line = COPY[kind][i % COPY[kind].length]; }
-    note(line, x, y + 1.6, z, 2.8);
+    note(line.replace(/\{name\}/g, (fi >= 0 && game.giants[fi]?.cfg?.name) || 'THE SENATOR'), x, y + 1.6, z, 2.8);
   }
 
   // ---- things in the dirt: a per-device collection, one per site

@@ -85,7 +85,7 @@ function rig() {
   const stub = { make: async (h, e) => B.makeLocal(sql, h, e, now), join: async (h, c) => B.joinLocal(sql, h, c, now), leave: async (h) => B.leaveLocal(sql, h),
     mine: async (h) => B.mineLocal(sql, h), look: async (ns) => B.lookLocals(sql, ns), top: async (k) => B.topLocals(sql, k), add: async (rows) => B.addDug(sql, rows) };
   const ctx = { locals: () => stub, send: (p, m) => sent.push([p.sid, m]), cast: (m) => cast.push(m), save: (p) => saved.push(p.sid), now: () => now };
-  const seat = (sid) => { const p = makePlayer(sid, 'CODE' + sid, 'P' + sid, 'chuck', 0, '', 'capitol', now); p.hid = hid(sid); return p; };
+  const seat = (sid) => { const p = makePlayer(sid, 'CODE' + sid, 'P' + sid, 'chuck', 200, '', 'capitol', now); p.hid = hid(sid); return p; };
   return { sql, sent, cast, saved, ctx, seat, tick: (ms) => { now += ms; } };
 }
 const settle = () => new Promise((r) => setTimeout(r, 0));

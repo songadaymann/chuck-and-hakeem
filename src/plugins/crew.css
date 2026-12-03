@@ -11,9 +11,14 @@ img.flag { image-rendering: pixelated; vertical-align: middle; border: 0; }
 #hud #crewchip.in { background: var(--yellow); opacity: .95; }
 #hud #crewchip[hidden] { display: none; }
 @media (max-width: 700px), (max-height: 500px) { #hud #crewchip { left: calc(max(14px, env(safe-area-inset-left)) + 272px); } }
+#hud #crewchip i.w { font-style: normal; }
+/* an upright phone: in the top row beside MENU, over the lobby list (which starts under MENU), not over you in the
+   middle of the screen. In a Local it shows the flag and the number only. */
 @media (max-width: 700px) and (orientation: portrait) {
-  #hud #crewchip { top: auto; left: auto; right: max(14px, env(safe-area-inset-right)); bottom: calc(max(12px, env(safe-area-inset-bottom)) + 290px); }
-  body.touch #hud #crewchip { right: calc(120px + env(safe-area-inset-right)); bottom: calc(338px + env(safe-area-inset-bottom)); }
+  #hud #crewchip, body.touch #hud #crewchip { top: max(12px, env(safe-area-inset-top)); left: auto; right: max(14px, env(safe-area-inset-right)); bottom: auto; }
+  #hud #crewchip i.w { display: none; }
+  /* under mann.cool's shell the top row is its buttons: one row down, at the top of the lobby list (style.css moves the list down for it) */
+  html:has(> mann-cool-game-shell) #hud #crewchip, html:has(> mann-cool-game-shell) body.touch #hud #crewchip { top: calc(max(12px, env(safe-area-inset-top)) + 54px); }
 }
 @media (min-height: 501px) and (min-width: 701px), (min-height: 501px) and (orientation: landscape) { html:has(> mann-cool-game-shell) #hud #crewchip { top: calc(max(12px, env(safe-area-inset-top)) + 84px); } }
 @media (max-height: 500px) and (orientation: landscape) { html:has(> mann-cool-game-shell) #hud #crewchip { left: calc(var(--mc-home, calc(max(12px, env(safe-area-inset-left)) + 214px)) + 66px); } }
@@ -68,3 +73,6 @@ img.flag { image-rendering: pixelated; vertical-align: middle; border: 0; }
   html:has(> mann-cool-game-shell) #crewcard .box { max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - 50px); }
 }
 @media (max-height: 500px) and (orientation: landscape) { #crewcard { align-items: flex-start; } #crewcard .intro { display: none; } #crewcard h2 { font-size: 24px; } }
+/* a phone on its side: on the BUS row (MENU, SOUND, BUS stack down the left), so the guide's chip, which sits up top to
+   the right of SOUND (plugins/guide.css), never covers it */
+@media (max-height: 500px) and (orientation: landscape) { #hud #crewchip { top: calc(max(12px, env(safe-area-inset-top)) + 56px); } }

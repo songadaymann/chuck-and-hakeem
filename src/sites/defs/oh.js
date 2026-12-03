@@ -6,6 +6,8 @@ export default {
   sky: { zenith: 0x5482b8 },
   dirt: 0x5e4a32,
   landmark: null,
+  // the registry's booth (-30, 140) is 8 m from the nest at (-29, 132): this spot is 24 m from every nest and 75 m from the bus stop
+  booth: { x: -45, z: 150 },
   flat: (k) => [k.patch(900, 300, 0x8a8a4a, { x: 0, y: 0.035, z: -470 }, 0.2), k.patch(300, 900, 0x7a8a48, { x: 480, y: 0.035, z: 100 }, 0.2), k.patch(300, 900, 0x9a8a52, { x: -480, y: 0.035, z: 100 }, 0.2)],
   loose: [
     { geo: (f) => f.broadleafGeo(0x5a7a36, 0x44602a), n: 46, rMin: 180, rMax: 292, colors: [0xffffff, 0xe8d090, 0xe0a070] },

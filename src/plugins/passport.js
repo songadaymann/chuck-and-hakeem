@@ -96,11 +96,15 @@ export function init(game) {
   line.append(what, ' ', btn);
   const anchor = document.getElementById('record') || document.getElementById('codeline');
   anchor?.after(line);
+  // Hidden until the server's facts (`me`) have come: before that a returning code would read "0 of 8 sites" (player
+  // review, Wave 4). Any stamp counts as having them too.
+  let known = false;
   const draw = () => {
     const f = cards.facts, v = SITES.filter((s) => f[`visit:${s.id}`] > 0).length;
+    line.hidden = !known;
     what.textContent = `${COPY.sites(v, SITES.length)} · ${COPY.shifts(keysWith(f, 'shift:').length)}`;
   };
-  for (const e of ['me', 'msg', 'online', 'start']) game.bus.on(e, (m) => { if (e !== 'msg' || m?.t === 'stamp') draw(); });
+  for (const e of ['me', 'msg', 'online', 'start']) game.bus.on(e, (m) => { if (e === 'msg' && m?.t !== 'stamp') return; if (e === 'me' || e === 'msg') known = true; draw(); });
   draw();
 
   return { open, update(dt) { cards.tick(dt); } };

@@ -285,7 +285,9 @@ test('tick: someone still seated when the UTC day turns gets the new stamp; a ne
   assert.equal(inv.tick(n, Date.parse('2027-03-10T00:01:00Z')), false);
   n.dug = 3; takeSave(n, Date.parse('2027-03-10T00:01:30Z')); n.day = '2027-03-09';
   assert.equal(inv.tick(n, Date.parse('2027-03-10T00:02:00Z')), true);
-  assert.deepEqual(Object.keys(n.inv).sort(), ['shift:2027-03-09', 'shift:2027-03-10']);
+  // and the passport stamp for this site, which load() could not give an unknown code (player review, Wave 4)
+  assert.deepEqual(Object.keys(n.inv).sort(), ['shift:2027-03-09', 'shift:2027-03-10', 'visit:pa']);
+  assert.deepEqual(n.ws.json().filter((m) => m.kind === 'visit').map((m) => [m.key, m.n]), [['visit:pa', 1]]);
 });
 
 test('grant and add still raise facts as increases; awayStart reads the latest boost', () => {

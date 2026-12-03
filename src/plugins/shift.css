@@ -25,3 +25,5 @@
 @media (max-width: 700px) { #cards .cardslip .box { width: 196px; } #cards h3 { font-size: 21px; } }
 @media (max-height: 500px) and (orientation: landscape) { #cards .cardslip { top: auto; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 100px); transform: none; } #cards .cardslip .box { width: 200px; } }
 @media (prefers-reduced-motion: reduce) { #cards .cardslip, #cards .cardveil .box, .shiftcard .slot.new { animation: none; } }
+/* a slip never lies over an open panel (the board, the calls, the bus, Locals, receipts): it waits out of sight */
+html:has(.modal-open:not(.cardveil)) #cards .cardslip { visibility: hidden; }

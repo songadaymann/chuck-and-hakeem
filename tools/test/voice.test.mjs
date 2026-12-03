@@ -11,7 +11,7 @@ import { makeStorage } from './lib/storage.mjs';
 const FAKE = { VOICE_FAKE: '1' };
 const ON = { on: true, fake: true, range: 30, full: 6, most: 8, pushToTalk: true, minDug: 0 };
 const sock = () => ({ out: [], send(s) { this.out.push(JSON.parse(s)); } });
-const player = (sid, x, z, hid) => ({ sid, x, z, flags: 0, dug: 10, hid: hid ?? 'abcdefghi' + 'abcdefghijklmnopqrstuvwxyz234567'[sid], ws: sock(), left: false });
+const player = (sid, x, z, hid) => ({ sid, x, z, flags: 0, dug: 10, saved: 10, hid: hid ?? 'abcdefghi' + 'abcdefghijklmnopqrstuvwxyz234567'[sid], ws: sock(), left: false });
 const of = (p, t) => p.ws.out.filter((m) => m.t === t);
 const post = (body) => new Request('http://localhost/api/voice', { method: 'POST', body: JSON.stringify(body) });
 
@@ -112,7 +112,7 @@ test('block is mutual; unblock restores; report blocks and goes to the World by 
   assert.equal(of(a, 'vn').at(-1).n.length, 1); assert.equal(of(b, 'vn').at(-1).n.length, 1);
   v.message(b, { rp: 1 }); v.message(b, { rp: 1 }); await v.idle();
   assert.deepEqual(of(b, 'vn').at(-1).n, []);
-  assert.deepEqual(v.reports().filter((r) => r[0] === 0), [[0, b.hid, a.hid]], 'one report per pair, hids only');
+  assert.deepEqual(v.reports().filter((r) => r[0] === 0).map((r) => r.slice(0, 3)), [[0, b.hid, a.hid]], 'one report per pair, by hid');
 });
 
 test('nearest `most` only; muted and listen-only players are never offered; talking seconds counted', async () => {

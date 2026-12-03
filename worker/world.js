@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { WorldCore } from './world/state.js';
+import { deskName } from './desk.js';
 
 // The one true copy of every pile and every lobby mound (BUILD-SPEC §1). A thin shell: the Durable Object, its
 // storage and its alarm are here; everything the World does is in worker/world/*.js, which has no cloudflare: import
@@ -11,7 +12,10 @@ import { WorldCore } from './world/state.js';
 export class World extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.core = new WorldCore({ storage: ctx.storage, env });
+    // the restore floor lives in the Desk, outside the World's own storage (desk.js, world/migrate.js)
+    const desk = () => env.DESK.get(env.DESK.idFromName(deskName));
+    this.desk = desk;
+    this.core = new WorldCore({ storage: ctx.storage, env, floor: env.DESK ? () => desk().floor() : null });
     ctx.blockConcurrencyWhile(() => this.core.load());
   }
 
@@ -29,6 +33,8 @@ export class World extends DurableObject {
     if (patch && patch.restore === 'pre2') {
       const bk = await this.ctx.storage.get('bk:pre2');
       if (!bk?.bk || typeof this.ctx.storage.onNextSessionRestoreBookmark !== 'function') return { error: 'no bookmark to restore here', bookmark: !!bk?.bk };
+      // first the floor, outside this storage: the next migration must not hand out wire numbers again
+      try { await this.desk().setFloor({ nextW: this.core.reg.nextW, rv: this.core.reg.rv }); } catch (e) { return { error: 'could not save the restore floor: ' + String(e?.message || e), bookmark: true }; }
       // wrangler dev answers "does not implement point-in-time recovery" here (checked 2026-12-02): production only
       try { await this.ctx.storage.onNextSessionRestoreBookmark(bk.bk); } catch (e) { return { error: String(e?.message || e), bookmark: true }; }
       this.ctx.abort('restoring the World to bookmark pre2');

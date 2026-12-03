@@ -109,7 +109,12 @@ const isSess = (s) => typeof s === 'string' && /^[\w-]{1,64}$/.test(s);
 const isMid = (s) => typeof s === 'string' && /^[\w-]{0,16}$/.test(s);
 const isSdp = (s) => typeof s === 'string' && s.length > 0 && s.length <= SDP_MAX;
 
-export async function handleVoice(req, env, { sfu = null, now = Date.now() } = {}) {
+// gate (the Room this request is for: worker/room/voice.js gateFor) closes the replay holes a stateless check leaves
+// (abuse review, Wave 4): ask() -> refusal or null (switch on, per-address rate); ticket(b) -> refusal or null (each
+// ticket opens one session); own(b) -> refusal or null (the session is the one this seat claimed, now); take(b, sessList)
+// -> the talker sessions not yet pulled on this grant (marks them); give(b, sessList) unmarks ones the relay did not
+// deliver. The Worker always routes /api/voice through the Room (worker/index.js); without a gate only the signatures hold.
+export async function handleVoice(req, env, { sfu = null, now = Date.now(), gate = null } = {}) {
   if (req.method !== 'POST') return json({ error: 'post only' }, 405);
   const fake = isFake(env), key = keyFor(env, fake);
   const relay = sfu || makeSfu(env);
@@ -119,17 +124,23 @@ export async function handleVoice(req, env, { sfu = null, now = Date.now() } = {
   let b;
   try { b = JSON.parse(text); } catch (e) { return json({ error: 'bad json' }, 400); }
   if (!b || typeof b !== 'object' || !isRid(b.rid) || !Number.isInteger(b.sid) || b.sid < 1 || b.sid > 1e9) return json({ error: 'bad request' }, 400);
+  const no = gate?.ask?.();
+  if (no) return json({ error: no }, no === 'slow' ? 429 : 403);
   try {
     if (b.op === 'new') {
       const mid = b.mid ?? '';
       if (!Number.isFinite(b.exp) || b.exp < now || b.exp > now + TICKET_MS + 5000 || !isMid(mid) || (b.sdp !== undefined && !isSdp(b.sdp)) || (!!b.sdp !== !!mid)) return json({ error: 'bad request' }, 400);
       if (!(await verify(key, b.tk, 'new', b.rid, b.sid, b.exp))) return json({ error: 'no ticket' }, 403);
+      const used = gate?.ticket?.(b);
+      if (used) return json({ error: used }, 403);
       const s = await relay.open(b.sdp, mid);
       return json({ sess: s.sess, mid, own: await sign(key, 'own', b.rid, b.sid, s.sess, mid), ...(s.sdp ? { sdp: s.sdp } : {}) });
     }
     const mid = b.mid ?? '';
     if (!isSess(b.sess) || !isMid(mid)) return json({ error: 'bad request' }, 400);
     if (!(await verify(key, b.own, 'own', b.rid, b.sid, b.sess, mid))) return json({ error: 'not yours' }, 403);
+    const gone = gate?.own?.(b);
+    if (gone) return json({ error: gone }, 403);
     if (b.op === 'pull') {
       if (!Array.isArray(b.pulls) || !b.pulls.length || b.pulls.length > PULLS_MAX) return json({ error: 'bad request' }, 400);
       const ok = [];
@@ -137,9 +148,13 @@ export async function handleVoice(req, env, { sfu = null, now = Date.now() } = {
         if (!Array.isArray(g) || !isSess(g[0]) || g[0] === b.sess || !Number.isFinite(g[1]) || g[1] < now || g[1] > now + GRANT_MS + 5000) continue;
         if (!ok.includes(g[0]) && (await verify(key, g[2], 'pull', b.sess, g[0], g[1]))) ok.push(g[0]);
       }
-      if (!ok.length) return json({ error: 'no grant', refused: b.pulls.length }, 403);
-      const r = await relay.pull(b.sess, ok);
-      return json({ ...r, refused: b.pulls.length - ok.length });
+      const fresh = gate?.take ? gate.take(b, ok) : ok;
+      if (!fresh.length) return json({ error: 'no grant', refused: b.pulls.length }, 403);
+      let r;
+      try { r = await relay.pull(b.sess, fresh); } catch (e) { gate?.give?.(b, fresh); throw e; }
+      const got = new Set((r.tracks || []).filter((t) => t && !t.error && t.mid).map((t) => t.sess));
+      gate?.give?.(b, fresh.filter((t) => !got.has(t)));
+      return json({ ...r, refused: b.pulls.length - fresh.length });
     }
     if (b.op === 'renego') { if (!isSdp(b.sdp)) return json({ error: 'bad request' }, 400); return json(await relay.renego(b.sess, b.sdp)); }
     if (b.op === 'close') {

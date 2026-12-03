@@ -15,18 +15,31 @@ import { dayOf, isInt, knownW } from './msgs.js';
 export const PER_IP_HOUR = 6;
 const officeOf = (c) => (typeof c === 'string' && /^[A-Za-z0-9_.-]{1,48}$/.test(c) ? c : isInt(c, 1, 3) ? '?' : null);
 
-// ctx: { inv (makeInv), callers: Map ip -> {at, n} }. Returns 1 when this call counts, else 0.
+// The tag the World counts a caller's address by (world/callcap.js): a short hash of the address, never the address;
+// the hid when there is none (local testing, admin-keyed load tests).
+export function ipTag(p) {
+  if (!p.ip) return 'h:' + String(p.hid || p.sid).slice(0, 20);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < p.ip.length; i++) { h ^= p.ip.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return 'a:' + (h >>> 0).toString(36);
+}
+
+// ctx: { inv (makeInv), callers: Map ip -> {at, n}, rang?, ci?: Map tag -> n counted since the last sync (for the
+// World), full?: Set of tags the World says are at the hourly cap }. Returns 1 when this call counts, else 0.
 export function takeCall(p, c, now, ctx) {
   const office = officeOf(c);
   if (!office || !(now - p.joined > 20000 || p.dug > 0)) return 0;   // only from someone who is really here
   const day = dayOf(now), dayKey = `callday:${day}`, offKey = `call:${day}:${office}`;
   const today = p.inv[dayKey] || 0;
   if (today >= CALLS.perDay || (p.inv[offKey] || 0) >= CALLS.perOfficeDay) return 0;
+  const tag = ipTag(p);
+  if (ctx.full?.has(tag)) return 0;   // at the hourly cap in some other Room
   const who = p.ip || p.code;
   let log = ctx.callers.get(who);
   if (!log || now - log.at > 3600000) ctx.callers.set(who, log = { at: now, n: 0 });
   if (log.n >= PER_IP_HOUR) return 0;
   log.n++;
+  if (ctx.ci) ctx.ci.set(tag, (ctx.ci.get(tag) || 0) + 1);
   ctx.inv.add(p.code, offKey);
   ctx.inv.add(p.code, dayKey);
   if (Array.isArray(ctx.rang)) ctx.rang.push(p);   // f-shovel: the room rings the pile this caller stands on

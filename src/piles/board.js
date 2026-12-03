@@ -11,6 +11,7 @@
 // never in it, so they never show. `?solo&mockboard` (or `&mockboard` on the dev server) fills every board with
 // obviously fake lines instead, for 7 senators and 2 vote piles, so the layout can be checked.
 import { ST } from '../../shared/proto.js';
+import { modalFocus } from '../focus.js';
 import { PILES, pileByW, siteById, EVENT_W0 } from '../../shared/piles.js';
 import { CFG } from '../../shared/config.js';
 import { personDef } from './mock.js';
@@ -32,17 +33,21 @@ export const COPY = {
   asOf: 'AS OF',
   pile: 'THE PILE', ways: 'WAYS OUT', vote: 'THE VOTE', elsewhere: 'OTHER PILES', states: 'STATE AGAINST STATE',
   dug: (pct) => `${pct} DUG`,
+  wholeDug: (pct) => `WHOLE PILE: ${pct} DUG`,
   diggers: (n) => `${n.toLocaleString('en-US')} DIGGING RIGHT NOW`,
+  // Every line that names the person on the pile uses the name from the registry (def.name), never a pronoun.
   st: {
     open: 'OPEN: DIG',
     ahead: () => `DIGGING AHEAD: THIS LAYER IS DONE EARLY, SO EVERY BITE NOW GOES INTO THE NEXT ONE, AT ${aheadPace()} OF THE PACE`,
     rest: (d) => `LAYER DONE. RESTING UNTIL ${d}, WHEN THE NEXT LAYER OPENS`,
     final: (d) => `FINAL LAYER: THE LAST OF IT CANNOT COME OFF BEFORE THE PRIMARY (${d})`,
     closed: 'PERMIT PENDING: THIS SITE IS NOT OPEN YET',
-    dug: 'DUG OUT', buried: 'BURIED', lost: 'TOO LATE: HE IS IN', out: "HE'S OUT IN REAL LIFE: SUPERCHARGED TOOLS, FINISH IT",
+    dug: 'DUG OUT', buried: 'BURIED', lost: (name, event) => (event ? 'LOST: THE VOTE WENT THE OTHER WAY' : `TOO LATE: ${name} IS IN`),
+    out: (name) => `${name} IS OUT IN REAL LIFE: SUPERCHARGED TOOLS, FINISH IT`,
     changed: 'CHANGED: THE PILE WAS HALVED (SEE THE NOTE)', scheduled: 'SCHEDULED', won: 'WON', ducked: 'DUCKED: THE VOTE NEVER CAME',
   },
   layer: (k, n, p, d) => `LAYER ${k} OF ${n}: ${p} OF IT DUG · DUE ${d}`,
+  elsewhereLayer: (name, k, n, p, whole) => `${name}: LAYER ${k}/${n} ${p} · WHOLE PILE ${whole}`,
   delivery: (d, v) => `NEXT DELIVERY ${d}: ${v} OF DIRT DROPPED BACK ON`,
   deliveryWhy: 'SIZED FROM ONE QUARTER OF BIG MONEY',
   deliveriesLeft: (n) => `THEN ${n} MORE BEFORE THE PRIMARY`,
@@ -76,6 +81,13 @@ export function fmtDay(ms, short = false) {
 }
 export const fmtM3 = (v) => `${Math.round(Math.max(0, v)).toLocaleString('en-US')} m³`;
 export const fmtPct = (p) => `${(Math.max(0, Math.min(1, p)) * 100).toFixed(p >= 0.1 ? 1 : 2)}%`;
+// The whole pile as a small secondary figure (p = 0..1 of done): enough decimals to see it move over a day, not so many
+// that it reads as noise. 0.048%, 3.21%, 51.6%.
+export const fmtWhole = (p) => { const v = Math.max(0, Math.min(1, p)) * 100; return `${v.toFixed(v >= 10 ? 1 : v >= 1 ? 2 : 3)}%`; };
+// The current layer (f = 0..1 of it): the big number. Four decimals under 1%, so one person's bites still tick it
+// over at the start of a layer (a layer is about an eighth of the pile, and quota pacing takes a thousandth of a bite
+// off the pile itself), fewer as it fills: 0.0012%, 4.217%, 42.17%.
+export const fmtLayer = (f) => { const v = Math.max(0, Math.min(1, f)) * 100; return v >= 100 ? '100%' : `${v.toFixed(v >= 10 ? 2 : v >= 1 ? 3 : 4)}%`; };
 const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return String(u || ''); } };
 // A source: { label, url? }. A content src list (urls) becomes one per url.
 export const srcOf = (urls) => (Array.isArray(urls) ? urls : [urls]).filter(Boolean).map((u) => (typeof u === 'string' ? { label: host(u), url: u } : { label: u.label || host(u.url), url: u.url }));
@@ -127,6 +139,25 @@ export function layerOf(def, row, now = Date.now()) {
   return { k, n: L.length, due, prog: lp, final: k === L.length - 1 };
 }
 
+// The layer a person pile is being dug through, for the big number and bar (placard, sign, board, strip): layerOf, but
+// with `prog` worked out from `whole` (the pile's progress as this page has it, g.progress units, so your own bites show
+// before the server's row comes back) where that is given. While a pile digs ahead, the layer it is digging into.
+// null for piles without layers (vote piles, the Capitol's deadline piles): those keep whole-pile progress.
+export function layerNow(def, row, whole, now = Date.now()) {
+  if (!def || def.kind === 'event' || def.mode === 'deadline') return null;
+  const L = layerOf(def, row, now);
+  if (!L) return null;
+  const lay = def.layers, span = (k) => [k > 0 ? lay[k - 1][1] : 0, lay[k][1]];
+  // never below the server's own figure for the layer (the atlas and strip show that one): the page's copy of the field
+  // can lag it, and one layer must not read two numbers (player review, Wave 4)
+  if (Number.isFinite(whole)) { const [a, b] = span(L.k); if (b > a) L.prog = Math.max(L.prog, Math.max(0, Math.min(1, (whole - a) / (b - a)))); }
+  if (L.prog >= 1 && !L.final && stateOf(def, row) === 'ahead') {
+    const k = L.k + 1, [a, b] = span(k);
+    return { k, n: L.n, due: lay[k][0], prog: Number.isFinite(whole) && b > a ? Math.max(0, Math.min(1, (whole - a) / (b - a))) : 0, final: k === L.n - 1, ahead: true };
+  }
+  return L;
+}
+
 // The next delivery still to come ([dueMs, m3]) and how many more after it.
 export function nextDelivery(def, now = Date.now()) {
   const d = (def?.deliveries || []).filter(([t]) => t > now).sort((a, b) => a[0] - b[0]);
@@ -147,11 +178,18 @@ export function boardLines(v) {
     out.push({ h: COPY.vote });
     line(ev?.title || def.prop?.title || def.name, srcOf((ev?.src || []).filter((s) => s && s.url)).length ? srcOf(ev.src.filter((s) => s && s.url)) : GAME);
   } else out.push({ h: COPY.pile });
-  line(COPY.dug(fmtPct(prog / CFG.dirt.doneAt)) + (row?.dg > 0 ? ' · ' + COPY.diggers(row.dg) : ''));
+  // A person pile at a live site leads with the layer it is on (that is the number that moves); the whole pile follows,
+  // smaller. Vote piles and finished or sealed piles lead with the whole.
+  const LN = !event && LIVE.has(state) ? layerNow(def, row, Number.isFinite(v.prog) ? v.prog : undefined, now) : null;
+  const crowd = row?.dg > 0 ? ' · ' + COPY.diggers(row.dg) : '';
+  if (LN) {
+    line(COPY.layer(LN.k + 1, LN.n, fmtLayer(LN.prog), fmtDay(LN.due)), [{ label: COPY.fecDates, url: COPY.fecDatesUrl }], 'layer');
+    line(COPY.wholeDug(fmtWhole(prog / CFG.dirt.doneAt)) + crowd);
+  } else line(COPY.dug(event ? fmtPct(prog / CFG.dirt.doneAt) : fmtWhole(prog / CFG.dirt.doneAt)) + crowd);
   const S = COPY.st[state];
   if (state === 'rest') line(S(fmtDay(L?.due || row?.dueMs)), GAME, 'rest');
   else if (state === 'final') line(S(fmtDay(primaryMs || row?.dueMs)), GAME, 'final');
-  else if (S && state !== 'open') line(typeof S === 'function' ? S() : S, GAME, state);
+  else if (S && state !== 'open') line(typeof S === 'function' ? S(def.name, event) : S, GAME, state);
   if (event) {
     const dl = row?.deadlineMs || ev?.deadline || def.deadline;
     if (dl) line(COPY.closes(fmtDay(dl) + ' ' + new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' }).format(new Date(dl)) + ' ET'));
@@ -160,7 +198,6 @@ export function boardLines(v) {
     if (Array.isArray(co) && co.length === 3) line(COPY.calls(co.map((n) => (n | 0).toLocaleString('en-US'))));
     if (def.song?.title || ev?.song?.title) { const s = def.song || ev.song; line(COPY.song(s.title), s.url ? srcOf([s.url]) : GAME); }
   } else {
-    if (L && LIVE.has(state)) line(COPY.layer(L.k + 1, L.n, fmtPct(L.prog), fmtDay(L.due)), [{ label: COPY.fecDates, url: COPY.fecDatesUrl }]);
     // The World only delivers to piles at live sites (worker/world/calendar.js): no date or size for a sealed or
     // finished pile, since that load will not come.
     const nd = LIVE.has(state) ? nextDelivery(def, now) : null;
@@ -183,7 +220,10 @@ export function boardLines(v) {
   if (def.note || ev?.note) line(COPY.note(def.note || ev.note), [{ label: `${COPY.game}, ${fmtDay(now)}` }], 'note');
   const ways = (c?.waysOut || []).filter(shown);
   if (ways.length) { out.push({ h: COPY.ways }); for (const w of ways) line(w.text, w.src?.length ? srcOf(w.src) : [{ label: COPY.gameRule }]); }
-  if (v.elsewhere?.length) { out.push({ h: COPY.elsewhere }); for (const [name, p, st] of v.elsewhere) line(`${name}: ${fmtPct(p / CFG.dirt.doneAt)}${st && st !== 'open' ? ' · ' + st.toUpperCase() : ''}`); }
+  if (v.elsewhere?.length) {
+    out.push({ h: COPY.elsewhere });
+    for (const [name, p, st, lay] of v.elsewhere) line((lay ? COPY.elsewhereLayer(name, lay.k + 1, lay.n, fmtLayer(lay.prog), fmtWhole(p / CFG.dirt.doneAt)) : `${name}: ${fmtWhole(p / CFG.dirt.doneAt)}`) + (st && st !== 'open' ? ' · ' + st.toUpperCase() : ''));
+  }
   if (v.states?.length) {
     out.push({ h: COPY.states });
     [...v.states].sort((a, b) => b[1] - a[1]).slice(0, 10).forEach(([st, m3], i) => line(`${i + 1}. ${COPY.stateRow(st, fmtM3(m3))}`, [{ label: COPY.statesSrc }]));
@@ -205,7 +245,7 @@ export function mockContent(def) {
       { k: 'money', usd: def.money?.usd, window: def.money?.window, text: `MOCK MONEY LINE FOR ${def.name}.`, src: [u('money')], asOf: '2026-12-02' },
       { k: 'vote', text: 'MOCK VOTE RECEIPT: A LONGER LINE, TO SEE HOW TWO OR THREE ROWS OF TEXT WRAP ON A PHONE AT 375 PIXELS ACROSS.', src: [u('vote'), u('vote-2')], at: '2026-01-01' },
     ],
-    waysOut: [{ k: 'retire', text: 'MOCK WAY OUT: SAY HE WILL NOT RUN.' }, { k: 'primary', text: 'MOCK WAY OUT: LOSE THE PRIMARY.' }],
+    waysOut: [{ k: 'retire', text: 'MOCK WAY OUT: ANNOUNCE A RETIREMENT.' }, { k: 'primary', text: 'MOCK WAY OUT: LOSE THE PRIMARY.' }],
     caucus: null,
   };
 }
@@ -273,6 +313,7 @@ export class Board {
     root.replaceChildren();
     const box = this.box = el('div', 'box'), head = this.head = el('header'), body = this.body = el('div', 'lines'), foot = el('div', 'foot');
     const x = el('button', 'alt x', 'X'); x.setAttribute('aria-label', COPY.close); x.onclick = () => this.close();
+    this.focus = modalFocus(root, () => x);
     this.prevBtn = el('button', 'alt', COPY.prev); this.nextBtn = el('button', 'alt', COPY.next);
     this.prevBtn.setAttribute('aria-label', 'previous pile'); this.nextBtn.setAttribute('aria-label', 'next pile');
     this.prevBtn.onclick = () => this.step(-1); this.nextBtn.onclick = () => this.step(1);
@@ -329,12 +370,14 @@ export class Board {
     if (this.root.hidden) {
       this.root.hidden = false; this.root.classList.add('modal-open');
       document.exitPointerLock?.(); g.touch?.clear?.(); dispatchEvent(new Event('blur'));
+      this.render(); this.box.scrollTop = 0; this.focus.opened();
+      return;
     }
     this.render(); this.box.scrollTop = 0;
   }
   close() {
     if (this.root.hidden) return;
-    this.root.hidden = true; this.root.classList.remove('modal-open');
+    this.root.hidden = true; this.root.classList.remove('modal-open'); this.focus.closed();
     const g = this.game;
     if (g.started && document.getElementById('start')?.hidden && !document.body.classList.contains('touch') && !document.querySelector('.modal-open')) g.lock?.();
   }
@@ -354,7 +397,7 @@ export class Board {
       if (this.mock) content = mockContent(def);
       else { const id = def.id, cached = this.contentFor?.get(id); if (cached !== undefined) content = cached; else { (this.contentFor ||= new Map()).set(id, null); loadContent(id).then((c) => { this.contentFor.set(id, c); if (this.isOpen && this.w === it.w) this.render(); }); } }
     }
-    const elsewhere = all.filter((x) => x.w !== it.w && !x.here && x.def.kind !== 'event').map((x) => [x.def.name, Number.isFinite(x.prog) ? x.prog : (x.row?.prog1e5 || 0) / 1e5, stateOf(x.def, x.row)]);
+    const elsewhere = all.filter((x) => x.w !== it.w && !x.here && x.def.kind !== 'event').map((x) => { const st = stateOf(x.def, x.row); return [x.def.name, Number.isFinite(x.prog) ? x.prog : (x.row?.prog1e5 || 0) / 1e5, st, LIVE.has(st) ? layerNow(x.def, x.row, x.prog) : null]; });
     const lines = boardLines({ def, row: it.row, ev: it.ev, content, now: Date.now(), prog: it.prog, elsewhere: it.here ? elsewhere : [], states: this.states || (this.mock ? MOCK_STATES : null) });
     // header: name, title, where
     const key = JSON.stringify([def.w, lines, content ? receiptCount(content) : -1, all.length]);

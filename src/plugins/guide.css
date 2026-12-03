@@ -28,7 +28,7 @@
 @media (max-height: 500px) and (orientation: landscape) and (max-width: 780px) { #guidechip small { display: none; } }   /* a small one: room for the headline only */
 /* a phone held upright: the bottom belongs to the thumbs, so it sits on top of the status line, under the two faces */
 @media (max-width: 700px) and (orientation: portrait) {
-  #hud > #guidechip { left: 8px; right: 8px; bottom: var(--gb, 60vh); }
+  #hud > #guidechip { left: 8px; right: 8px; top: var(--gu, 214px); bottom: auto; }
   #guidechip > div { font-size: 12px; padding: 3px 8px 3px 16px; border-width: 2px; box-shadow: 2px 2px 0 #000; transform: none; }
   #guidechip > div::before { border-right-width: 2px; }
   #guidechip small { font-size: 10px; margin-top: 1px; }

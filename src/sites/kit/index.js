@@ -41,6 +41,9 @@ const add = (game, list) => { for (const m of list) game.scene.add(m); return li
 const solid = (game, rects) => { for (const r of rects) game.solids.push({ x0: r.x0, x1: r.x1, z0: r.z0, z1: r.z1 }); };
 
 export async function buildFlatSite(game, site, def, { bare = false } = {}) {
+  // A def may move the phone booth off the registry's default spot (it is scenery only at a flat site; nothing on the
+  // server reads it), e.g. where one of the site's lobby nests would otherwise stand beside it (Ohio).
+  if (def?.booth && site.booth) site = { ...site, booth: { ...site.booth, ...def.booth } };
   const pal = paletteOf(site.id), sky = skyOf(def, pal), L = pileL(site);
   buildGround(game, site, def, sky, pal, L);
   if (bare) return { scenery: Promise.resolve(null), extras: null };

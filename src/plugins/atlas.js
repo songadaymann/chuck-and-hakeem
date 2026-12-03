@@ -1,4 +1,8 @@
 import './atlas.css';
+import { fmtWhole } from '../piles/board.js';
+import { modalFocus } from '../focus.js';
+import { CFG } from '../config.js';
+import { ST } from '../../shared/proto.js';
 import { HUB, RIDE, Ride, rideable, TILE_COLS, TILE_ROWS, OVER_WATER, atlasRows, sortRows, tilesOf, nearStop, siteOf, stateOf, leaveNote, takeNote } from '../travel.js';
 
 // THE DIG BUS (w-bus, w-three; BUILD-SPEC §3 C5). B, or the BUS tab, opens the atlas: every site on a tile map of the
@@ -19,7 +23,7 @@ const COPY = {
   walk: 'AT THE BUS STOP',
   resting: 'resting: next layer opens {date}',
   due: 'layer due {date}',
-  dug: '{n}% dug', digging: '{n} digging', online: '{n} here now', nobody: 'nobody here yet',
+  dug: '{n}% dug', layer: 'layer {k}: {n} dug', digging: '{n} digging', online: '{n} here now', nobody: 'nobody here yet',
   hubLine: 'the vote floor',
   convoy: 'convoy on the way: {n} of {need} mi', convoyParked: 'convoy waiting: a site has to finish first',
   more: '{n} more behind PERMIT PENDING. Tap a state.',
@@ -78,6 +82,7 @@ export function init(game) {
   for (const [k, t] of COPY.legend) { const s = el('span', 't-' + k); s.append(el('i'), document.createTextNode(t)); legend.append(s); }
   box.append(x, h, intro, map, legend, head, list);
   root.replaceChildren(box);
+  const focus = modalFocus(root, () => x);
 
   // ---- the ride
   const trip = document.getElementById('travel') || document.body.appendChild(Object.assign(el('div'), { id: 'travel', hidden: true }));
@@ -87,6 +92,8 @@ export function init(game) {
   card.append(tBus, tNext, tLeft, tWho, tFerry, bar, off);
   trip.replaceChildren(road, card, stamp);
 
+  // a pile's World row, here (the registry's) or at another open site (an `m.piles` pl array): { st, k, layerProg1e5 }
+  const layerRow = (w) => { const R = reg(), r = R?.row?.(w); if (r) return r; const a = (R?.siteRows || []).find((x) => Array.isArray(x) && x[0] === w); return a ? { st: a[1], k: a[6], layerProg1e5: a[9] } : null; };
   const canRideFromHere = () => RIDE.anywhere || nearStop(site, game.player.pos.x, game.player.pos.z);
   const rowsNow = () => atlasRows(reg(), here, { convoy });
 
@@ -94,7 +101,10 @@ export function init(game) {
     if (r.hub) return [COPY.hubLine, r.online ? fill(COPY.online, { n: r.online }) : ''].filter(Boolean).join(' · ');
     const bits = [whoOf(r)];
     if (r.verdict === 'ride' || r.verdict === 'here') {
-      if (r.prog != null) bits.push(fill(COPY.dug, { n: pct(r.prog) }));
+      // the layer in force (that is what moves under the long clock), else the whole pile with enough decimals to move
+      const one = r.people?.length === 1 ? r.people[0] : null, row = one && layerRow(one.w);
+      if (row && Number.isFinite(row.layerProg1e5) && (row.st === ST.open || row.st === ST.rest || row.st === ST.final)) bits.push(fill(COPY.layer, { k: (row.k | 0) + 1, n: fmtWhole(row.layerProg1e5 / 1e5) }));
+      else if (r.prog != null) bits.push(fill(COPY.dug, { n: fmtWhole(r.prog / CFG.dirt.doneAt).replace('%', '') }));
       bits.push(r.online ? fill(COPY.online, { n: r.online }) : COPY.nobody);
     }
     return bits.filter(Boolean).join(' · ');
@@ -159,10 +169,11 @@ export function init(game) {
     root.hidden = false; root.classList.add('modal-open');
     document.exitPointerLock?.(); game.clearInput?.();
     btn.classList.add('seen');
+    focus.opened();
   }
   // back to the game: re-lock the mouse on desktop, as the other panels do (not when another panel is still up)
   const relock = () => { if (game.started && document.getElementById('start')?.hidden && !document.body.classList.contains('touch') && !document.querySelector('.modal-open')) game.lock?.(); };
-  function close(again = true) { const was = !root.hidden; root.hidden = true; root.classList.remove('modal-open'); if (was && again) relock(); }
+  function close(again = true) { const was = !root.hidden; root.hidden = true; root.classList.remove('modal-open'); if (was) focus.closed(); if (was && again) relock(); }
 
   // ---- riding
   const nameOf = (id) => siteOf(id).name;
@@ -237,7 +248,7 @@ export function init(game) {
   const PANELS = '#start:not([hidden]), #reps:not([hidden]), #tos:not([hidden]), .modal-open:not(#atlas):not(#travel)';
   onKey = (e) => {
     if (ride) { e.stopImmediatePropagation(); if (e.code === 'Escape' && ride.phase === 'go') getOff(); return; }
-    if (!root.hidden) { e.stopImmediatePropagation(); if (e.code === 'Escape' || (e.code === 'KeyB' && !e.repeat)) close(); return; }
+    if (!root.hidden) { e.stopImmediatePropagation(); focus.key(e); if (e.code === 'Escape' || (e.code === 'KeyB' && !e.repeat)) close(); return; }
     if (e.code !== 'KeyB' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || game.typing?.() || document.querySelector(PANELS)) return;
     e.stopImmediatePropagation(); open();
   };

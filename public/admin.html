@@ -92,7 +92,30 @@
 <h2>Voice</h2>
 <small>Open proximity voice through the relay. Off unless you switch it on; it also stays off without a relay, over the day's budget, or over voice's own cap. The switch takes everyone's voice down within a second.</small>
 <pre id="voiceNow"></pre>
-<button id="voiceOn" type="button">Switch voice ON</button> <button id="voiceOff" type="button" class="danger">Switch voice OFF</button> <button id="voiceUnmute" type="button">Clear all mutes</button>
+<button id="voiceOn" type="button">Switch voice ON</button> <button id="voiceOff" type="button" class="danger">Switch voice OFF (kill switch)</button> <button id="voiceUnmute" type="button">Clear all mutes</button>
+<h3 style="color:#ffc21a;font-size:14px;margin:16px 0 4px">Reported today</h3>
+<small>Players report from the voice card with a button (no typing). Each report also blocks, for the reporter. Enough different reporters in one day mute that player's mic for the mute time; they can still listen. Players are shown by the game's own name for them and an id; nobody here typed anything.</small>
+<div class="wrap"><table id="voiceReports"></table></div>
+<h3 style="color:#ffc21a;font-size:14px;margin:16px 0 4px">Muted now</h3>
+<small>Unmuting also forgives that player's reports today.</small>
+<div class="wrap"><table id="voiceMutes"></table></div>
+<fieldset id="voiceBox"><legend>Voice settings (blank = the game's own, greyed)</legend>
+  <div class="row">
+    <label>Different reporters in a day to mute <input id="vReportsToMute" type="number" step="1" min="1" max="50"></label>
+    <label>Mute lasts (hours) <input id="vMuteHours" type="number" step="any" min="0" max="720"></label>
+    <label>Voice's own daily cap ($) <input id="vPerDay" type="number" step="any" min="0" max="1000"></label>
+  </div>
+  <div class="row">
+    <label>Heard up to (m) <input id="vRange" type="number" step="any" min="2" max="200"></label>
+    <label>Full volume within (m) <input id="vFull" type="number" step="any" min="0" max="200"></label>
+    <label>Most voices heard at once <input id="vMost" type="number" step="1" min="1" max="16"></label>
+  </div>
+  <div class="row">
+    <label>Push-to-talk <select id="vPtt"><option value="">(game's own)</option><option value="true">on</option><option value="false">off: open mic toggle</option></select></label>
+    <label>Least m3 dug before others hear you <input id="vMinDug" type="number" step="any" min="0"></label>
+  </div>
+  <button id="saveVoice" type="button">Save voice settings</button>
+</fieldset>
 
 <h2>Pacing</h2>
 <small>Per kind: senators (person) and floor events (event). Blank = the game's own number (greyed). A pile's own fixed strength or mode, set in the pile table, wins over its kind.</small>
@@ -143,6 +166,7 @@ const sig = (v) => (typeof v === 'number' ? +v.toPrecision(3) : '?');
 const PACE = ['burst', 'max', 'min', 'finishBy', 'target', 'lead', 'boost', 'bombAt', 'bombEvery'];
 const PACE_HELP = { burst: 'most it may outrun its schedule (x)', max: 'strongest dig (x normal)', min: 'weakest dig', finishBy: 'finish at this share of the time left', target: 'shovels round the clock it needs (0 = no cap)',
   lead: 'furthest ahead (share of pile)', boost: 'each tool x the one before', bombAt: 'bomb when this far ahead (0 = never)', bombEvery: 'least minutes between bombs' };
+const VOICE_KEYS = [['vReportsToMute', 'reportsToMute'], ['vMuteHours', 'muteHours'], ['vPerDay', 'perDay'], ['vRange', 'range'], ['vFull', 'full'], ['vMost', 'most'], ['vMinDug', 'minDug']];
 const WAYS = [['', '(no change)'], ['null', 'let go'], ['5', 'in'], ['6', 'out'], ['7', 'changed (halves it)'], ['13', 'archived']];
 let D = null;
 try { $('key').value = localStorage.getItem('admin-key') || ''; } catch (e) {}
@@ -259,6 +283,19 @@ function show(d, fill) {
   const v = d.voiceAdmin || {};
   $('voiceNow').textContent = `voice is ${v.on ? 'ON' : 'OFF'}${v.why ? ' (' + ({ off: 'switched off here', noprov: 'no relay configured', busy: 'game over budget', spend: "voice's own daily cap reached" }[v.why] || v.why) + ')' : ''}`
     + `\nswitch: ${v.cfg?.on ? 'on' : 'off'}; push-to-talk ${v.cfg?.pushToTalk ? 'on' : 'off'}; range ${v.cfg?.range} m; voice spend today $${(v.usd || 0).toFixed(2)} of $${v.cfg?.perDay}; reported today: ${v.reported || 0}; muted now: ${v.muted || 0}`;
+  const vrow = (r, muted) => `<tr><td>${esc(r.name || '(no name)')}</td><td class="dim">${esc(r.hid)}</td><td>${esc((r.site || '').toUpperCase())}</td>`
+    + (muted ? `<td class="n">${r.n}</td><td class="bad">until ${when(r.until)}</td><td><button class="small" data-vunmute="${esc(r.hid)}">unmute</button></td></tr>`
+      : `<td class="n ${r.n >= r.need ? 'bad' : ''}">${r.n} of ${r.need}</td><td>${when(r.at)}</td><td>${r.until ? `<span class="bad">muted until ${when(r.until)}</span> <button class="small" data-vunmute="${esc(r.hid)}">unmute</button>` : `<button class="small danger" data-vmute="${esc(r.hid)}">mute now</button>`}</td></tr>`);
+  $('voiceReports').innerHTML = '<tr><th>name</th><th>id</th><th>site</th><th class="n">reporters</th><th>last</th><th></th></tr>' + ((v.reports || []).map((r) => vrow(r, false)).join('') || '<tr><td colspan="6" class="dim">no reports today</td></tr>');
+  $('voiceMutes').innerHTML = '<tr><th>name</th><th>id</th><th>site</th><th class="n">reports today</th><th>muted</th><th></th></tr>' + ((v.mutes || []).map((r) => vrow(r, true)).join('') || '<tr><td colspan="6" class="dim">nobody muted</td></tr>');
+  for (const b of document.querySelectorAll('[data-vmute]')) b.onclick = () => { if (confirm(`Mute ${b.dataset.vmute} for ${v.cfg?.muteHours} hours?`)) send({ vmute: { add: [b.dataset.vmute] } }, 'muted'); };
+  for (const b of document.querySelectorAll('[data-vunmute]')) b.onclick = () => send({ vmute: { del: [b.dataset.vunmute] } }, 'unmuted (and today\'s reports forgiven)');
+  const vbox = $('voiceBox'), hand = v.hand || {};
+  if (fill || !touched(vbox)) {
+    for (const [id, k] of VOICE_KEYS) { setVal(id, hand[k] ?? ''); $(id).placeholder = v.own?.[k] ?? ''; }
+    setVal('vPtt', typeof hand.pushToTalk === 'boolean' ? String(hand.pushToTalk) : '');
+    mark(vbox);
+  }
   // ---- pacing per kind
   const kinds = d.kinds || {}, kindBox = $('kinds');
   if (fill || !touched(kindBox)) {
@@ -384,6 +421,13 @@ $('resetSeason').onclick = () => { if (confirm("Put the season back to the game'
 $('voiceOn').onclick = () => { if (confirm('Switch open proximity voice ON for everyone? (It still stays off without a relay or over budget.)')) send({ voice: { on: true } }, 'voice switched on'); };
 $('voiceOff').onclick = () => send({ voice: { on: false } }, 'voice switched off: everyone drops within a second');
 $('voiceUnmute').onclick = () => { if (confirm('Clear every voice mute (reports and by hand)?')) send({ vmute: { clear: true } }, 'mutes cleared'); };
+$('saveVoice').onclick = () => {
+  const o = {};
+  for (const [id, k] of VOICE_KEYS) if ($(id).value !== ($(id).dataset.o ?? '')) o[k] = num($(id).value);
+  if ($('vPtt').value !== ($('vPtt').dataset.o ?? '')) o.pushToTalk = $('vPtt').value === '' ? null : $('vPtt').value === 'true';
+  if (!Object.keys(o).length) { $('msg').textContent = 'nothing changed'; return; }
+  send({ voice: o }, null, $('voiceBox'));
+};
 
 // ---- pacing per kind
 $('saveKinds').onclick = () => {

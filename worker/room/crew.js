@@ -18,6 +18,9 @@ export const CREW = {
   most: 25,          // members in one Local; the 26th is refused
   joinLen: 8,        // join code length
   makesPerDay: 3,    // OWNER: Locals one player may start per UTC day (stops a code from minting numbers)
+  makesAllDay: 300,  // OWNER: new Locals per UTC day across the whole game (throwaway codes cannot use the numbers up)
+  makeMin: 100,      // OWNER: m3 a player must have dug and saved before starting a Local (the Pickaxe's need)
+  emptyDays: 30,     // a Local nobody is in, with under 1 m3 dug, frees its number after this many days
   opMs: 1000,        // a player's crew ops, at most one a second (each is a call to the Locals object)
   flushTicks: 20,    // Room ticks between passing dug on to the Locals (20 x 500 ms = 10 s)
   look: 30,          // Local numbers one `look` may ask about
@@ -28,6 +31,7 @@ export const validJoin = (c) => typeof c === 'string' && c.length === CREW.joinL
 export const validEmblem = (e) => isInt(e, 0, EMBLEMS - 1);
 const validHid = (h) => typeof h === 'string' && h.length >= 4 && h.length <= 40;
 const dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);
+const ALL_DAY = '*all';   // the mk row counting every new Local today (never a hid: hids have no '*')
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The book (runs inside the Locals Durable Object; every call is synchronous, so each is one implicit transaction).
@@ -65,7 +69,11 @@ export function makeLocal(sql, hid, emblem, now = Date.now(), rand = Math.random
   const day = dayOf(now), mk = one(sql, 'SELECT day, k FROM mk WHERE hid = ?', hid);
   const k = mk && mk.day === day ? mk.k : 0;
   if (k >= CREW.makesPerDay) return { err: 'later' };
+  const all = one(sql, 'SELECT day, k FROM mk WHERE hid = ?', ALL_DAY), kAll = all && all.day === day ? all.k : 0;
+  if (kAll >= CREW.makesAllDay) return { err: 'later' };
   const span = LOCAL_MAX - LOCAL_MIN + 1;
+  // abuse review (Wave 4): an empty Local that never dug anything gives its number back after CREW.emptyDays
+  if ((one(sql, 'SELECT COUNT(*) AS c FROM loc').c | 0) >= span) sql.exec('DELETE FROM loc WHERE members = 0 AND dug < 1 AND made < ?', now - CREW.emptyDays * 86400e3);
   if ((one(sql, 'SELECT COUNT(*) AS c FROM loc').c | 0) >= span) return { err: 'none left' };
   // OWNER: numbers are random free ones ("Local 412"), never reused; sequential from 100 is the alternative.
   let n = 0;
@@ -83,6 +91,7 @@ export function makeLocal(sql, hid, emblem, now = Date.now(), rand = Math.random
   sql.exec('INSERT INTO loc (n, jc, emblem, made, members, dug) VALUES (?, ?, ?, ?, 0, 0)', n, jc, emblem, now);
   joinRow(sql, hid, n, now);
   sql.exec('INSERT INTO mk (hid, day, k) VALUES (?, ?, ?) ON CONFLICT(hid) DO UPDATE SET day = excluded.day, k = excluded.k', hid, day, k + 1);
+  sql.exec('INSERT INTO mk (hid, day, k) VALUES (?, ?, ?) ON CONFLICT(hid) DO UPDATE SET day = excluded.day, k = excluded.k', ALL_DAY, day, kAll + 1);
   return mine(one(sql, 'SELECT * FROM loc WHERE n = ?', n));
 }
 
@@ -157,7 +166,11 @@ export function crewMessage(p, m, ctx) {
   const now = typeof ctx.now === 'function' ? ctx.now() : Date.now();
   const op = m.op;
   let call;
-  if (op === 'make') { if (!validEmblem(m.emblem)) return { t: 'crew', op, err: 'emblem' }; call = (s) => s.make(p.hid, m.emblem); }
+  if (op === 'make') {
+    if (!validEmblem(m.emblem)) return { t: 'crew', op, err: 'emblem' };
+    if (!((p.saved || 0) >= CREW.makeMin)) return { t: 'crew', op, err: 'dig' };   // a saved code that has really dug
+    call = (s) => s.make(p.hid, m.emblem);
+  }
   else if (op === 'join') { if (!validJoin(m.code)) return { t: 'crew', op, err: 'nope' }; call = (s) => s.join(p.hid, m.code); }
   else if (op === 'leave') call = (s) => s.leave(p.hid);
   else if (op === 'mine') call = (s) => s.mine(p.hid);

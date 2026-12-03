@@ -84,12 +84,23 @@ export function v2From(v1, now) {
 // Only a store with no `schema` at all is v1. A store a newer release wrote (schema > 2, say after a rollback to this
 // build) must not be touched: rerunning would wipe ctl2, reset reg.nextW (reusing wire numbers) and drop news/bomb2.
 // So anything but missing or exactly 2 refuses to boot.
-export async function migrate(storage, now = Date.now()) {
+//
+// opts.floor: async () -> { nextW, rv } or null. After a restore to `bk:pre2` (world.js control) the store is v1 again
+// and this runs a second time; the floor, written outside the World just before the restore, keeps wire numbers
+// already handed out (and stamped into Players `pc` rows and `vote:<w>` / `done:<w>` facts) from being handed out again,
+// and moves `rv` on so every Room re-reads the register (data review, Wave 4). If the floor cannot be read, the boot
+// fails and is retried rather than risk reusing a number.
+export async function migrate(storage, now = Date.now(), opts = {}) {
   const have = await storage.get('schema');
   if (have === SCHEMA) return { migrated: false, keys: [] };
   if (have != null) throw new Error(`migrate: stored schema ${JSON.stringify(have)} is not ${SCHEMA}; this build will not touch it`);
   const v1 = await storage.get(['g0', 'g1', 't0', 't1', 'm2', 'over', 'since', 'base', 'for', 'left', 'bomb']);
   const put = v2From(v1, now);
+  const floor = typeof opts.floor === 'function' ? await opts.floor() : null;
+  if (floor && typeof floor === 'object') {
+    if (Number.isInteger(floor.nextW) && floor.nextW > put.reg.nextW && floor.nextW < 65536) put.reg.nextW = floor.nextW;
+    if (Number.isInteger(floor.rv) && floor.rv >= put.reg.rv && floor.rv < 1e9) put.reg.rv = floor.rv + 1;
+  }
   if (typeof storage.getCurrentBookmark === 'function') {
     try { const bk = await storage.getCurrentBookmark(); if (typeof bk === 'string' && bk) put['bk:pre2'] = { bk, at: now }; } catch (e) { /* not offered here */ }
   }

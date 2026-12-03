@@ -1,5 +1,6 @@
 import './reps.css';
 import { svg as qrSvg } from './qr.js';
+import { modalFocus } from '../focus.js';
 import { FLAG, ST } from '../../shared/proto.js';
 
 // "CALL YOUR REPS": type a ZIP, get your member of the House and your two senators, tap to ring their Washington office.
@@ -173,6 +174,7 @@ export function init(game) {
   let ctx = null, person = null;   // set when the placard opens; person: the published file of the senator at ctx
 
   let openedAt = 0, held = false, logged = false;
+  const focus = modalFocus(root, () => root.querySelector('button'));
   function open() {
     if (!root.hidden) return;
     root.classList.add('modal-open');   // the core's word for "a panel is up": no "click the game" hint when the mouse comes free
@@ -182,10 +184,11 @@ export function init(game) {
     ctx = context(); person = null;
     zip.value = mem.zip; showTally();
     if (mem.zip) lookup(mem.zip); else { out.replaceChildren(); if (!touch()) zip.focus(); }
+    focus.opened();
   }
   function close() {
     if (root.hidden) return;
-    root.hidden = true; root.classList.remove('modal-open'); zip.blur(); root.querySelector('.cheer')?.remove();
+    root.hidden = true; root.classList.remove('modal-open'); zip.blur(); root.querySelector('.cheer')?.remove(); focus.closed();
     if (game.net) game.net.flagBits &= ~FLAG.onCall;
     if (game.started && !game.over && document.getElementById('start').hidden && !touch()) game.lock();
     // back from the phone: arms up and a handful of confetti, where everybody near you can see it

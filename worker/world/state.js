@@ -12,6 +12,7 @@ import { CFG, validName } from '../../shared/config.js';
 import { siteById, PILES } from '../../shared/piles.js';
 import { NONE_W } from '../../shared/proto.js';
 import { migrate } from './migrate.js';
+import { callsIn, callsFull } from './callcap.js';
 import { initSites, openMaxOf, openMaxAuto, convoyTargets, openIds, isOpen, knownSite, tickSites, convoyOf, seasonOf, HUB } from './sites.js';
 import { ensurePiles, tunePile, tickPile, activeOf, digAt, cellsSince, healPile, plRow, clientDef, offerTop, saveEntries, ctlOf } from './piles.js';
 import { bombTick, storming, siteStorm, bombNews } from './bombs.js';
@@ -40,8 +41,9 @@ export const NEWS_OUT = 30;    // news lines sent to a room with the map (the aw
 export function staleError() { return Object.assign(new Error('stale: this World speaks v2 only'), { stale: true }); }
 
 export class WorldCore {
-  constructor({ storage, env = {}, now = () => Date.now(), epoch } = {}) {
+  constructor({ storage, env = {}, now = () => Date.now(), epoch, floor = null } = {}) {
     this.storage = storage; this.env = env; this.now = now;
+    this.floorOf = floor;   // async () -> {nextW, rv} kept outside the World before a restore (world.js), or null
     this.epoch = epoch || (globalThis.crypto?.randomUUID?.() ?? String(Math.random()).slice(2));
     this.born = now();
     this.tick = 1;
@@ -63,7 +65,7 @@ export class WorldCore {
   // ---- boot
   async load() {
     const t = this.now(), st = this.storage;
-    const mig = await migrate(st, t);
+    const mig = await migrate(st, t, { floor: this.floorOf });
     const g = await st.get(['reg', 'ctl2', 'sites', 'convoy', 'bomb2', 'news', 'hist', 'tot', 'calls', 'peak', 'spend', 'counted', 'ctr', 'peaks', 'states']);
     if (g.get('reg')) this.reg = { nextW: 32768, rv: 1, ...g.get('reg') };
     const c = g.get('ctl2');
@@ -195,7 +197,8 @@ export class WorldCore {
     if (on > this.peak.n) { this.peak = { n: on, at: now }; this.dirty = true; }
     if (so > (this.peaks[site]?.n || 0)) { this.peaks[site] = { n: so, at: now }; this.dirty = true; }
     const cap = 3 * N.roomSize;
-    if (fin(arg.calls, 1, 1e9) !== null) { this.calls += Math.min(Math.floor(arg.calls), cap); this.dirty = true; }
+    const ipCalls = callsIn(this, arg.ci, now);   // the per-address hourly cap across every Room (world/callcap.js)
+    if (fin(arg.calls, 1, 1e9) !== null) { const n = Math.min(Math.floor(arg.calls), cap, ipCalls ?? Infinity); if (n > 0) { this.calls += n; this.dirty = true; } }
     if (fin(arg.kills, 1, 1e9) !== null) { this.ctr.kills += Math.min(Math.floor(arg.kills), 30 * N.roomSize); this.dirty = true; }
     if (now - this.lastCharge >= P.tuneSec * 1000) { if (this.rooms.size) this.charge(now, Math.min((now - this.lastCharge) / 1000, 60) * C.worldSec); this.lastCharge = now; }
     if (tickSites(this, now)) { this.dirty = true; await ensurePiles(this, now); await this.loadMounds(); }
@@ -251,6 +254,7 @@ export class WorldCore {
       bomb: bombNews(this, site, now), pm: [ev.min ?? P.min, ev.max ?? P.max, ev.boost ?? P.boost], notice: this.ctl2.notice || '',
       ev: evRows(this, site, now), res: resRows(this, site, now), ...voiceOut(this, site, now),
       shut: !isOpen(this, site),   // the site was closed: the room sends its people to the hub (S9)
+      cfull: callsFull(this, now),   // address tags at the hourly call cap: refused in every Room
     };
     if (arg.rv !== this.reg.rv) out.reg = list.map((rt) => clientDef(this, rt));
     if (here && now - (here.mapAt || 0) >= MAP_MS) { here.mapAt = now; out.map = this.map(now); }

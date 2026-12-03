@@ -5,9 +5,12 @@ seconds** (`code_update_strategy: immediate` drops every socket on deploy) and r
 
 ## Deploy
 
-1. Build from the right commit. R0 is the commit that `https://mann.cool/leave/version.json` reports live (match its
-   `build` timestamp, UTC, against the merge time on `main`), plus F1 only.
-2. Check it locally: `npm run test:unit`, `npx wrangler deploy --dry-run` (the bindings list shows `DESK` and `LOCALS`).
+1. Build from the right commit. For the Keep Digging expansion that is the reviewed tip of `claude/keep-digging` once
+   merged to `main` (Waves 0-4). The first expansion deploy goes **on top of R0**: R0 (the live commit plus F1 only)
+   must be live first, so the `v2` Durable Object migration (Desk, Locals) and the founder snapshot already ran.
+   Write down the version id `npx wrangler deployments list` shows for R0 before deploying: it is the rollback target.
+2. Check it locally: `npm run test:unit`, `node tools/simweek.mjs --check`, `node tools/content/check.mjs`,
+   `npx wrangler deploy --dry-run` (the bindings list shows `DESK` and `LOCALS`).
 3. Save what is in the rooms. Up to `saveEverySec` of in-room digging is unsaved until a flush:
 
    ```sh
@@ -16,7 +19,8 @@ seconds** (`code_update_strategy: immediate` drops every socket on deploy) and r
 
    (`$ADMIN_KEY` from your own shell; never paste it into notes or commits.)
 4. Wait 3 seconds.
-5. Deploy: `npm run deploy` (builds, then `wrangler deploy`).
+5. Deploy: `npm run deploy` (`npm run build`, which syncs the assets first and checks `dist` after, then
+   `wrangler deploy`). Never `vite build && wrangler deploy` by hand: that skips the asset check.
 6. Check: `curl -sS https://mann.cool/leave/api/status | jq -e '((.v // 1) >= 2 and (.piles|type=="array")) or (.giants|length==2)'`
    prints `true`; the game page loads and a dig moves the pile; `version.json` shows the new build.
 
@@ -28,14 +32,28 @@ seconds** (`code_update_strategy: immediate` drops every socket on deploy) and r
   table, and a one-time snapshot `founder=1 WHERE dug>0` guarded by `meta('founders')`. It never changes `dug` or the
   other totals. Only totals dug under pre-R0 code count, because the snapshot runs in the constructor before any save.
 
+## The expansion's first boot
+
+- The World migrates in place on its first boot of v2 code: one write of new keys, the v1 keys are never touched, and a
+  bookmark of the store just before is kept as `bk:pre2` (production only).
+- Voice ships dark (`voice.on` false). Turning it on is a separate go-ahead; `{"voice":{"on":false}}` is the kill switch.
+
 ## Rollback
 
 - **After R0, the rollback target is the R0 build** (the live commit plus F1), never anything older: older builds do
   not know the v2 classes, and the R0 build is the one whose founder snapshot is already applied.
 - Roll back by redeploying that commit (same flush, wait, deploy steps above), or `npx wrangler rollback` to the R0
   version id if it is still in the version list.
-- A World bookmark (from R1 on) allows a hard World restore within Cloudflare's 30-day window. A restore does not touch
-  Players shards.
+- Rolling the expansion back to R0 is safe for the store: R0 reads the v1 keys, which v2 never writes, and R0's
+  Players code reads shards that have the v2 tables. What was dug at the new sites stays in the v2 keys, unseen by R0,
+  and comes back with a later v2 deploy.
+- **Hard World restore** (last resort, production only, within 30 days of the first v2 boot): `POST /api/admin
+  {"restore":"pre2"}` rolls the World's own storage back to `bk:pre2` and restarts it. Before it does, it writes the
+  highest wire number and register version handed out so far to the Desk (`worldFloor`); if that write fails the
+  restore is refused. The next boot migrates again from the restored v1 store and starts wire numbers above that floor,
+  so no event pile reuses a number already in players' `pc` rows and `vote:`/`done:` facts. A restore does not touch
+  Players shards or Locals. Everything the World learned since the first v2 boot (events, site progress, news) is
+  gone; flush first (step 3) so the shards hold every player's total.
 
 ## Local server
 

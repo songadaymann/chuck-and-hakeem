@@ -115,3 +115,4 @@ html:has(> mann-cool-game-shell) #atlas { padding-top: 56px; box-sizing: border-
 #travel .tstamp { position: absolute; left: 50%; top: 22%; padding: 6px 14px; font: 34px/1 var(--big); color: var(--red); border: 5px solid var(--red); background: #fffb; transform: translateX(-50%) rotate(-10deg); animation: busstamp .3s steps(4); white-space: nowrap; }
 @keyframes busstamp { from { transform: translateX(-50%) rotate(-10deg) scale(3); opacity: 0; } }
 @media (max-height: 500px) and (orientation: landscape) { #travel { gap: 8px; } #travel .road { height: 120px; } #travel .card { padding-top: 14px; } #travel .card b { font-size: 22px; } }
+@media (prefers-reduced-motion: reduce) { .t-here.tile::after { animation: none; } }

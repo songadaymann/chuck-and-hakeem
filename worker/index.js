@@ -3,9 +3,9 @@
 import { worldName, shardName } from './era.js';
 import { CODE_ALPHABET } from '../shared/config.js';
 import { CLOSE_UPDATE, PROTO, NONE_W } from '../shared/proto.js';
-import { joinParams, seatOf } from './room/msgs.js';
+import { joinParams, seatOf, validSite } from './room/msgs.js';
 import { watchRoom } from './room/watch.js';
-import { handleVoice } from './sfu.js';
+import { handleVoice, isFake, hasProvider } from './sfu.js';
 import SHELL_THEME from '../mann-cool-shell-theme.json';
 export { World } from './world.js';
 export { Room } from './room.js';
@@ -91,7 +91,17 @@ export default {
       return tag(Response.json(got, { headers: { 'Cache-Control': 'public, max-age=5' } }));
     }
     // proximity voice relay (V1): answers 503 until a relay is configured; voice itself stays off until the admin switch
-    if (path === '/api/voice') return tag(await handleVoice(req, env));
+    // Every call goes through the Room the caller is seated in (?room=<site>:r<i>, from its `hi`), which allows only its
+    // own seats' live sessions, each ticket and grant once, and nothing while voice is off (room/voice.js gateFor).
+    if (path === '/api/voice') {
+      const room = url.searchParams.get('room') || '', m = /^([a-z]{2,12}):r(\d{1,4})$/.exec(room);
+      if (!m || !validSite(m[1])) return tag(Response.json({ error: 'bad room' }, { status: 400, headers: { 'Cache-Control': 'no-store' } }));
+      if (!isFake(env) && !hasProvider(env)) return tag(await handleVoice(req, env));   // 503 'voice off', without waking a Room
+      const fwd = new Request(req);
+      fwd.headers.set('x-ip', clientKey(req));
+      for (const h of ['x-room', 'x-site', 'x-watch', 'authorization']) fwd.headers.delete(h);
+      return tag(await env.ROOM.get(env.ROOM.idFromName(room)).fetch(fwd));
+    }
     if (path === '/api/status') {
       // answered from memory for five seconds at a time, so hammering this URL never reaches the World
       const now = Date.now();

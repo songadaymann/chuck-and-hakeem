@@ -221,10 +221,11 @@ export function makeInv(room) {
       const day = dayOf(now);
       if (p.stampDay === day || p.left) return false;
       if (!p.stampDay && !(p.saved > 0)) return false;
+      const first = !p.stampDay;   // a new code's first save: the visit to this site load() could not grant yet
       const m = stamp(p, day, [p.stampDay, p.day]);
       p.stampDay = day;
-      if (!m) return false;
-      queue(p, m);
+      if (m) queue(p, m);
+      if (first && room.site && raise(p, `visit:${room.site}`, 1)) queue(p, { t: 'stamp', kind: 'visit', key: `visit:${room.site}`, n: visitsOf(p.inv) });
       return flush(p) > 0;
     },
   };

@@ -17,7 +17,9 @@ import '../voice/voice.css';
 // Every person you hear has MUTE (here only), BLOCK (vb: neither of you hears the other) and REPORT (rp: also blocks;
 // goes to the server as ids only). There is no typing anywhere.
 //
-// Messages (worker/room/voice.js): vs (ticket / session accepted / blocks), vn (who you may hear, with grants),
+// Blocks are saved on the server (V3) and come back after a reconnect as `vs.blk`. Three different people's reports in a
+// day turn a talker's mic off for a while (vx 'muted'); they can still listen.
+// Messages (worker/room/voice.js): vs (ticket / session accepted / blocks / re: open again), vn (who you may hear, with grants),
 // vx (refused or stopped). Your talking shows to others as flag bit 8 (game.net.flagBits).
 
 const KEY = 'voice-join';   // remembered on this device: you joined voice last time, so rejoin when it is on
@@ -50,7 +52,8 @@ export function init(game) {
   });
 
   const post = async (body) => {
-    const r = await fetch(at('/api/voice'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' });
+    // the Room we are seated in answers for the relay (worker/index.js), so it is named on every call
+    const r = await fetch(at('/api/voice') + '?room=' + encodeURIComponent(net.room || ''), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' });
     const out = await r.json().catch(() => ({}));
     if (!r.ok) throw Object.assign(new Error(out.error || 'voice ' + r.status), { status: r.status });
     return out;
@@ -162,7 +165,9 @@ export function init(game) {
     if (m.t === 'vs') {
       if (m.tk) { ok = true; retries = 0; onTicket(m); }
       else if (m.sess) { if (relay?.me?.sess === m.sess) { state = 'on'; setTransmit(); } }
-      if (Array.isArray(m.blk)) { blocked.clear(); for (const s of m.blk) blocked.add(s); }
+      if (Array.isArray(m.blk)) { blocked.clear(); for (const s of m.blk) blocked.add(s); }   // also after a reconnect (saved blocks)
+      // V3: after a block the Room asks a publishing blocker for a fresh session; the old track is then closed at the relay
+      if (m.re && state === 'on') ask();
       paint();
     } else if (m.t === 'vn') onVn(m.n);
     else if (m.t === 'vx') {

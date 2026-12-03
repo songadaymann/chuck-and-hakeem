@@ -9,7 +9,7 @@ import { loadContent, mockContent, sourcesEl, srcOf, shown, fmtDay, COPY as BOAR
 // OWNER: every word here is a placeholder.
 const COPY = {
   title: (name) => `${name}: RECEIPTS`,
-  facts: 'WHERE HE STANDS', money: 'THE MONEY', votes: 'THE RECORD', caucus: 'WHAT HE SAID', other: 'MORE',
+  facts: 'WHERE THEY STAND', money: 'THE MONEY', votes: 'THE RECORD', caucus: 'IN THEIR WORDS', other: 'MORE',   // no pronoun guessed for anyone
   asOf: (d) => `AS OF ${d}`, on: (d) => `ON ${d}`,
   none: 'NOTHING HERE HAS BEEN SOURCE-CHECKED YET. RECEIPTS GO UP ONCE EVERY LINE IS.',
   noFile: 'NO RECEIPTS FOR THIS PILE.',

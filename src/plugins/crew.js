@@ -1,5 +1,6 @@
 import './crew.css';
 import { CFG, CODE_ALPHABET } from '../config.js';
+import { modalFocus } from '../focus.js';
 
 // LOCALS (t-locals): numbered crews with a flag. Nobody types anything another player reads: a Local is a number the
 // server picks (100-9999), an emblem picked from a fixed set (public/ui/emblems.png: 24 icons, times 8 colours here),
@@ -42,7 +43,8 @@ const COPY = {
   someoneJoined: '{name} joined Local {n}',
   err: {
     nope: 'No Local has that code.', full: 'That Local is full: 25 diggers.', emblem: 'Pick a sign and a colour first.',
-    later: 'Not now: try again later. (Three new Locals a day at most.)', 'none left': 'Every Local number is taken.',
+    later: 'Not now: try again tomorrow. (New Locals a day are limited.)', 'none left': 'Every Local number is taken.',
+    dig: 'Dig 100 m³ first, then start a Local. Anyone can join one now.',
     busy: 'Busy: try again in a moment.', who: 'Not connected yet: try again in a moment.',
   },
 };
@@ -209,7 +211,11 @@ export function init(game) {
   function drawChip() {
     const n = myLocal(), b = book.get(n);
     chip.replaceChildren();
-    if (n) { chip.append(flagImg(b ? b.emblem : -1, 20, 14, 'flag sm'), el('span', '', fill(COPY.chipIn, { n }))); chip.classList.add('in'); }
+    if (n) {   // the words before the number drop away on an upright phone, where the chip sits beside MENU (crew.css)
+      const t = fill(COPY.chipIn, { n }), at = t.indexOf(String(n)), s = el('span', '');
+      if (at > 0) s.append(el('i', 'w', t.slice(0, at)), t.slice(at)); else s.textContent = t;
+      chip.append(flagImg(b ? b.emblem : -1, 20, 14, 'flag sm'), s); chip.classList.add('in');
+    }
     else { chip.append(el('span', '', COPY.chip)); chip.classList.remove('in'); }
     chip.hidden = !online();
   }
@@ -222,6 +228,7 @@ export function init(game) {
   const root = el('div'); root.id = 'crewcard'; root.hidden = true; root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', COPY.title);
   const box = el('div', 'box'), x = el('button', 'alt x', 'X'), body = el('div', 'body'), shut = el('button', 'alt', COPY.close);
   x.setAttribute('aria-label', COPY.close);
+  const focus = modalFocus(root, () => x);
   const foot = el('div', 'foot'); foot.append(shut);
   box.append(x, el('h2', '', COPY.title), body, foot);
   root.append(box); document.body.append(root);
@@ -341,11 +348,11 @@ export function init(game) {
       if (now() - lastTop > TOP_GAP) { lastTop = now(); send({ op: 'top' }); }
       if (myLocal() && now() - lastMine > MINE_GAP) { lastMine = now(); send({ op: 'mine' }); }
     }
-    render(); box.scrollTop = 0;
+    render(); box.scrollTop = 0; focus.opened();
   }
   function close() {
     if (root.hidden) return;
-    root.hidden = true; root.classList.remove('modal-open'); codeIn.blur(); leaveArmed = false;
+    root.hidden = true; root.classList.remove('modal-open'); codeIn.blur(); leaveArmed = false; focus.closed();
     if (game.started && document.getElementById('start')?.hidden && !document.body.classList.contains('touch')) game.lock?.();
   }
   const tap = (b, fn) => { b.onclick = fn; b.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') { e.preventDefault(); held = root.hidden; fn(); } }); };

@@ -10,6 +10,7 @@ import { makeInv, carryInv } from './room/inv.js';
 import { localOf, crewMessage, flushCrew, CREW, localsName } from './room/crew.js';
 import { takeCall, takeOutcomes, stampOps, ringRows, ringMsg } from './room/calls.js';
 import { makeVoice } from './room/voice.js';
+import { handleVoice } from './sfu.js';
 
 const N = CFG.net;
 const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
@@ -37,7 +38,7 @@ export class Room extends DurableObject {
     this.mounds = null; this.wpay = null; this.online = 0; this.timer = null; this.ticks = 0;
     this.perIp = N.perIp; this.fl = null; this.bornAt = Date.now(); this.foldAt = 0;
     this.ls = []; this.lk = [];                 // the shared swarm, passed round with the next positions
-    this.callN = 0; this.callers = new Map(); this.coRows = []; this.killN = 0; this.newDay = 0;
+    this.callN = 0; this.callers = new Map(); this.ci = new Map(); this.cfull = new Set(); this.coRows = []; this.killN = 0; this.newDay = 0;
     this.sx = new Map(); this.shutAt = 0;   // state totals not yet sent to the World, when our site closed
     this.inv = makeInv(this); this.voice = makeVoice({ env }); this.rang = [];
     // Locals (S7): the one Locals object, and how crew.js talks back to players here
@@ -49,7 +50,7 @@ export class Room extends DurableObject {
       get ops() { return room.ops; }, get hits() { return room.hits; }, get ls() { return room.ls; }, get lk() { return room.lk; },
       get spots() { return room.spots; }, get health() { return room.mounds; }, get defs() { return room.defs; },
       sids: () => new Set([...room.players.values()].map((q) => q.sid)),
-      calls: (p, c, now) => { const n = takeCall(p, c, now, { inv: room.inv, callers: room.callers, rang: room.rang }); room.callN += n; return n; },
+      calls: (p, c, now) => { const n = takeCall(p, c, now, { inv: room.inv, callers: room.callers, rang: room.rang, ci: room.ci, full: room.cfull }); room.callN += n; return n; },
       co: (p, list, now) => { const r = takeOutcomes(p, list, now, room.defs, { inv: room.inv }); room.coRows.push(...r); return r.length; },
       eq: (p, eq) => { if (room.inv.eq(p, eq)) p.eqNew = true; },   // told to everyone once per tick (tickOnce), not per message
       st2: (p, v) => room.inv.st2(p, v),
@@ -82,6 +83,8 @@ export class Room extends DurableObject {
 
   async fetch(req) {
     const url = new URL(req.url), ip = req.headers.get('x-ip') || '';
+    // POST /api/voice for a seat in this room (worker/index.js routes it here): the Room's gate decides (room/voice.js)
+    if (url.pathname.endsWith('/api/voice')) return handleVoice(req, this.env, { sfu: this.voice.relay(), gate: this.voice.gateFor(ip) });
     this.name = req.headers.get('x-room') || this.name || `${HUB}:r1`;
     this.setSite(req.headers.get('x-site') || roomSite(this.name));
     if (req.headers.get('x-watch') === '1') return this.watch(ip);
@@ -254,14 +257,15 @@ export class Room extends DurableObject {
     if (this.busy && !leaving) return;
     this.busy = true;
     const list = this.ops.splice(0), hits = this.hits.splice(0), calls = this.callN, co = this.coRows.splice(0), kills = this.killN, newDay = this.newDay;
-    this.callN = 0; this.killN = 0; this.newDay = 0;
+    const ci = [...this.ci], rp = this.voice.reports();
+    this.callN = 0; this.killN = 0; this.newDay = 0; this.ci = new Map();
     const seated = [...this.players.values()], count = this.players.size + joining, tp = topRows(seated);
     const rings = ringRows(this.rang, this.defs);   // f-shovel: piles a counted call rang this second
     for (const [st, v] of this.inv.stateRows()) this.sx.set(st, (this.sx.get(st) || 0) + v);   // w-plates: per-state m3 for the state board
     const sx = [...this.sx].map(([st, v]) => [st, Math.round(v * 10) / 10]); this.sx = new Map();
     const ask = (since, first) => ({ v: PROTO, room: this.name, site: this.site, count, since, rv: this.rv,
       ops: first ? list.map((o) => [o[0], o[1], o[2], o[3], o[5]]) : [], hits: first ? hits : [], calls: first ? calls : 0, co: first ? co : [],
-      kills: first ? kills : 0, newDay: first ? newDay : 0, here: hereRows(seated, this.defs), tp: first ? tp : [], rp: first ? this.voice.reports() : [], rings: first ? rings : [], sx: first ? sx : [] });
+      kills: first ? kills : 0, newDay: first ? newDay : 0, here: hereRows(seated, this.defs), tp: first ? tp : [], rp: first ? rp : [], ci: first ? ci : [], rings: first ? rings : [], sx: first ? sx : [] });
     const v2 = (r) => { if (!r || r.v !== PROTO) throw staleReply(); return r; };   // a World from another build: drop its answer whole
     let sent = false;
     try {
@@ -303,6 +307,7 @@ export class Room extends DurableObject {
         if (!(this.mounds[i] > 0) || h > 0) return;
         for (const q of this.players.values()) { const at = q.hit.get(i); if (at && now0 - at < CFG.stats.nestWindowSec * 1000) { q.st[1]++; q.stNew = true; } q.hit.delete(i); }
       });
+      if (Array.isArray(res.cfull)) this.cfull = new Set(res.cfull.filter((t) => typeof t === 'string'));
       this.voice.fromWorld(res.voice, res.vmute);   // first, so the w below carries the switch as it is now
       const { pace, key: k0 } = worldPayload(res);
       pace.voice = this.voice.on ? 1 : 0;   // V2: a joined player learns at once when voice is switched on or off
@@ -315,7 +320,10 @@ export class Room extends DurableObject {
       this.ready = true;
       if (res.perIp > 0) this.perIp = res.perIp;
       // the "save everyone now" lever on the switch, pulled before a deploy
-      if (this.fl !== null && res.fl > this.fl) for (const [ws, p] of this.players) if (unsaved(p)) this.persist(ws, p);
+      if (this.fl !== null && res.fl > this.fl) {
+        for (const [ws, p] of this.players) if (unsaved(p)) this.persist(ws, p);
+        if (this.players.size) this.ctx.waitUntil(flushCrew(this.players.values(), this.crewCtx));   // and Locals dirt (data review, Wave 4)
+      }
       this.fl = res.fl ?? this.fl;
       const now = Date.now();
       // Our site was closed by hand: save everyone, then close each seat as a fold does (4302: redial in a second or
@@ -341,6 +349,8 @@ export class Room extends DurableObject {
       // without limit, and not if it said it is overloaded.
       if (!sent && !(e && e.overloaded) && this.ops.length + list.length <= 4000) {
         this.ops.unshift(...list); this.hits.unshift(...hits.slice(-400)); this.callN += calls; this.coRows.unshift(...co); this.killN += kills; this.newDay += newDay;
+        for (const [t, n] of ci) this.ci.set(t, (this.ci.get(t) || 0) + n);
+        for (const r of rp) if (r[0] === 0) this.voice.rp.push(r); else if (r[0] === 1) this.voice.pairSec += r[1];   // reports and voice seconds go again too
         for (const [st, v] of sx) this.sx.set(st, (this.sx.get(st) || 0) + v);
         const byHid = new Map(seated.map((p) => [p.hid, p]));
         for (const [w, hid] of tp) byHid.get(hid)?.pcTop.add(w);

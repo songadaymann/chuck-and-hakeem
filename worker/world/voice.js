@@ -4,13 +4,16 @@
 //   on      ctl2.voice.on (admin) AND a relay exists (VOICE_FAKE, or CF_REALTIME_APP_ID + CF_REALTIME_APP_TOKEN +
 //           VOICE_SECRET) AND the game is not over its daily spend AND voice is under its own daily cap.
 //   vmute   hids muted for a while: by `reportsToMute` different reporters in one day, or by hand (admin `vmute`).
-//           Stored under the new key `vmute` ({hid: untilMs}). hids never leave the server.
+//           Stored under the new key `vmute` ({hid: untilMs}). hids go only to Rooms and the admin page.
+//   vrep    today's reports (V3), stored under the new key `vrep` so a World restart does not forget them:
+//           { day, rep: {hid: [reporterHid]}, info: {hid: {name, site, at}} }. `name` is the game's own generated
+//           name for the reported player (never typed text), `site` where it happened; both are for the admin page.
 //   cost    Rooms send listener-talker seconds (`rp` rows [1, s]); they are charged to the day's spend at the
 //           relay's price and counted against voice's own cap.
 // Admin keys (registerAdmin):
 //   voice: { on, range, full, most, pushToTalk, reportsToMute, perDay, muteHours, minDug } (null clears all to defaults)
 //          `{ voice: { on: false } }` is the kill switch.
-//   vmute: { add: [hid], del: [hid], clear: true }
+//   vmute: { add: [hid], del: [hid], clear: true }   (del also forgives that hid's reports today)
 import { CFG } from '../../shared/config.js';
 import { registerAdmin } from './admin.js';
 import { isFake, hasProvider } from '../sfu.js';
@@ -25,6 +28,8 @@ const RANGES = { range: [2, 200], full: [0, 200], most: [1, 16], reportsToMute: 
 const BOOLS = ['on', 'pushToTalk'];
 const REPORTS_PER_DAY = 10;    // reports one person can make count, per day
 const HID = /^[a-z2-7]{10}$/;
+const REPORTED_MAX = 1000;     // most reported hids kept in one day
+const NAME = /^[A-Za-z0-9 .'-]{1,24}$/, SITE = /^[a-z]{2,12}$/;
 const dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);
 const fin = (v, lo, hi) => (typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? v : null);
 
@@ -32,15 +37,46 @@ const fin = (v, lo, hi) => (typeof v === 'number' && Number.isFinite(v) && v >= 
 function vx(core, now) {
   let s = core.vx;
   if (!s) {
-    s = core.vx = { day: dayOf(now), usd: 0, rep: new Map(), by: new Map(), mute: new Map(), loaded: false, loading: null };
+    s = core.vx = { day: dayOf(now), usd: 0, rep: new Map(), by: new Map(), mute: new Map(), info: new Map(), loaded: false, loading: null };
     s.loading = Promise.resolve().then(() => core.storage?.get?.('vmute')).then((got) => {
       if (got && typeof got === 'object') for (const [h, t] of Object.entries(got)) if (HID.test(h) && fin(t, 0, 1e15) !== null && !s.mute.has(h)) s.mute.set(h, t);
+      return core.storage?.get?.('vrep');
+    }).then((got) => {
+      // today's reports from before a restart, merged with any that arrived meanwhile
+      if (!got || typeof got !== 'object' || got.day !== s.day) return;
+      for (const [h, from] of Object.entries(got.rep || {})) {
+        if (!HID.test(h) || !Array.isArray(from)) continue;
+        const set = s.rep.get(h) || new Set();
+        for (const f of from) if (HID.test(f)) { if (!set.has(f)) s.by.set(f, (s.by.get(f) || 0) + 1); set.add(f); }
+        if (set.size) s.rep.set(h, set);
+      }
+      for (const [h, i] of Object.entries(got.info || {})) if (HID.test(h) && i && typeof i === 'object' && !s.info.has(h)) s.info.set(h, infoOf(i.name, i.site, i.at));
+      // reports that arrived before the read, added to the stored ones, may reach the mute count only now
+      const c = voiceOf(core), t = s.at || Date.now();
+      let more = false;
+      for (const [h, set] of s.rep) if (set.size >= c.reportsToMute && !(s.mute.get(h) > t)) { s.mute.set(h, t + c.muteHours * 3600000); more = true; }
+      if (more) return core.storage?.put?.('vmute', Object.fromEntries(s.mute));
     }).catch(() => {}).finally(() => { s.loaded = true; });
   }
-  if (s.day !== dayOf(now)) { s.day = dayOf(now); s.usd = 0; s.rep.clear(); s.by.clear(); }
+  s.at = now;   // the latest clock seen (the stored-reports merge above uses it)
+  if (s.day !== dayOf(now)) {
+    s.day = dayOf(now); s.usd = 0; s.rep.clear(); s.by.clear();
+    for (const h of [...s.info.keys()]) if (!(s.mute.get(h) > now)) s.info.delete(h);   // keep names of those still muted
+  }
   return s;
 }
-function saveMutes(core, s, now) {
+const infoOf = (name, site, at) => ({ name: typeof name === 'string' && NAME.test(name) ? name : '', site: typeof site === 'string' && SITE.test(site) ? site : '', at: fin(at, 0, 1e15) ?? 0 });
+// Both saves wait for the stored values to be read back first (s.loading), so the first sync after a restart cannot
+// write over the reports and mutes from before it (data review, Wave 4).
+async function saveReports(core, s) {
+  await s.loading;
+  const rep = {}, info = {};
+  for (const [h, set] of s.rep) rep[h] = [...set];
+  for (const [h, i] of s.info) info[h] = i;
+  return Promise.resolve(core.storage?.put?.('vrep', { day: s.day, rep, info })).catch(() => {});
+}
+async function saveMutes(core, s, now) {
+  await s.loading;
   for (const [h, t] of s.mute) if (t <= now) s.mute.delete(h);
   return Promise.resolve(core.storage?.put?.('vmute', Object.fromEntries(s.mute))).catch(() => {});
 }
@@ -64,7 +100,7 @@ export function voiceIn(core, arg, now = Date.now()) {
   const rows = Array.isArray(arg?.rp) ? arg.rp.slice(0, 400) : [];
   if (!rows.length) return;
   const c = voiceOf(core), s = vx(core, now);
-  let changed = false;
+  let changed = false, reported = false;
   for (const r of rows) {
     if (!Array.isArray(r)) continue;
     if (r[0] === 1 && fin(r[1], 0, 3600 * 100 * 16) !== null) {
@@ -75,12 +111,15 @@ export function voiceIn(core, arg, now = Date.now()) {
       const n = s.by.get(r[1]) || 0;
       if (n >= REPORTS_PER_DAY) continue;
       const set = s.rep.get(r[2]) || new Set();
-      if (set.has(r[1])) continue;
-      set.add(r[1]); s.rep.set(r[2], set); s.by.set(r[1], n + 1);
+      if (set.has(r[1]) || (!set.size && s.rep.size >= REPORTED_MAX)) continue;
+      set.add(r[1]); s.rep.set(r[2], set); s.by.set(r[1], n + 1); reported = true;
+      const i = infoOf(r[3], r[4] || arg.site, now), was = s.info.get(r[2]);   // the Room's sync names its site
+      s.info.set(r[2], { name: i.name || was?.name || '', site: i.site || was?.site || '', at: now });
       if (set.size >= c.reportsToMute && !(s.mute.get(r[2]) > now)) { s.mute.set(r[2], now + c.muteHours * 3600000); changed = true; }
     }
   }
   if (changed) saveMutes(core, s, now);
+  if (reported) saveReports(core, s);
 }
 
 // `voice` and `vmute` in the World -> Room reply. `fake` tells Rooms to sign with the fake key.
@@ -95,7 +134,14 @@ export function voiceOut(core, site, now = Date.now()) {
 // For the admin page: the switch, why it is off, spend today, reports and mutes (counts only).
 export function voiceAdmin(core, now = Date.now()) {
   const s = vx(core, now);
-  return { ...voiceState(core, now), cfg: voiceOf(core), usd: s.usd, day: s.day, reported: s.rep.size, muted: [...s.mute.values()].filter((t) => t > now).length };
+  const c = voiceOf(core), need = c.reportsToMute || CFG.voice.reportsToMute;
+  const until = (h) => (s.mute.get(h) > now ? s.mute.get(h) : 0);
+  // today's reported players, most reported first (V3 voice tab), and everyone muted now
+  const reports = [...s.rep].map(([hid, set]) => ({ hid, n: set.size, need, ...(s.info.get(hid) || infoOf()), until: until(hid) }))
+    .sort((a, b) => b.n - a.n || b.at - a.at).slice(0, 50);
+  const mutes = [...s.mute].filter(([, t]) => t > now).map(([hid, t]) => ({ hid, until: t, n: s.rep.get(hid)?.size || 0, name: s.info.get(hid)?.name || '', site: s.info.get(hid)?.site || '' }))
+    .sort((a, b) => b.until - a.until).slice(0, 100);
+  return { ...voiceState(core, now), cfg: c, hand: { ...(core.ctl2?.voice || {}) }, own: { ...CFG.voice, ...VOICE_DEFAULTS }, usd: s.usd, day: s.day, reported: s.rep.size, muted: mutes.length, reports, mutes };
 }
 
 registerAdmin('voice', (core, v) => {
@@ -113,7 +159,10 @@ registerAdmin('vmute', async (core, v, patch, now) => {
   const s = vx(core, now), c = voiceOf(core);
   await s.loading;
   if (v.clear === true) s.mute.clear();
-  for (const h of Array.isArray(v.del) ? v.del : []) s.mute.delete(h);
+  // unmuting by hand also forgives today's reports, or the next single report would mute them again at once
+  const del = Array.isArray(v.del) ? v.del.filter((h) => typeof h === 'string') : [];
+  for (const h of del) { s.mute.delete(h); s.rep.delete(h); }
+  if (del.length) await saveReports(core, s);
   for (const h of Array.isArray(v.add) ? v.add.slice(0, 100) : []) if (HID.test(h)) s.mute.set(h, now + c.muteHours * 3600000);
   await saveMutes(core, s, now);
   return true;
