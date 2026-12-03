@@ -1,0 +1,37 @@
+{
+  "id": "fetterman-pa",
+  "node": "Fetterman",
+  "src": "assets-src/meshy/fetterman-pa_source.glb",
+  "scan": "Meshy, 2026-12-03 (837 k triangles): bald, goatee, suit, blue tie, bust cut at the chest",
+  "notes": "First pass by the lead, 2026-12-03; tuned 2026-12-03. The goatee hangs below the collar line at the front: the cut is tilted steeply (neck_n) so it passes under the goatee and, at the back, just above the thin white collar (neck_p z 0.355; lower cuts leave skin-coloured texels on the jacket collar). head_scale 1.45 makes the head 10 m wide (pivot 25.6, body slid up 1.2 m). stub_back 0.09 brings neck.outside to 0. The crop at z -0.80 removes the scan's grey bottom cap, which streaked the back of the extended jacket.",
+  "drop_loose": true,
+  "mid_tris": 100000,
+  "envelope": true,
+  "env_lid": true,
+  "neck_p": [0.0, 0.17, 0.355],
+  "neck_n": [0.0, -0.67, 1.0],
+  "tris_head": 2600,
+  "tris_torso": 1000,
+  "face_low": 0.5,
+  "head_scale": 1.45,
+  "blend": [0.3, 0.8],
+  "depth": 0.86,
+  "shoulder_at": 0.6,
+  "flat_top": 0.0,
+  "stand_gap": 1.5,
+  "shoulder_band": [0.48, 0.8],
+  "jacket": [
+    [0.5, 0.95, 0.96],
+    [0.0, 0.84, 0.9]
+  ],
+  "vee": 0.42,
+  "tie_tip": 0.5,
+  "elbow": [8.9, 0.3, 12.6],
+  "skin_at": [0.0, -0.43, 0.48],
+  "suit_at": [0.6, -0.35, -0.45],
+  "shirt_at": [-0.15, -0.28, -0.03],
+  "stub_back": 0.09,
+  "crop": [
+    [0.0, 0.0, -0.8, 0.0, 0.0, 1.0]
+  ]
+}

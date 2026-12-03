@@ -7,7 +7,14 @@
     --cell N       pixels per picture (default 256)
     --only a,b     just these rows (ids, variants included as id~name)
 
-One row per bust: front, three-quarter, side, back, from above (the standing surfaces), then the far LOD and the
+    --approval 0   skip the approval pages (on by default)
+    --approval_cell N / --per_page N   their cell size (440: five columns = 2200 px) and rows per page (4)
+
+The approval pages DIR/contact-1.png, contact-2.png ...: one row per head (no variants), the source photo from
+assets-src/meshy/photos/<id>.jpg (or the scan itself where there is none) beside the bust from the front,
+three-quarter, side and from the ground, labelled with the sign's name and the pile id from shared/piles.js.
+
+The detail sheet, one row per bust: front, three-quarter, side, back, from above (the standing surfaces), then the far LOD and the
 bobblehead if they are there, then the 96x96 face. The row's name is drawn in the first cell. Workbench renderer
 with flat light and the texture's own colours, so what you see is the palette the game gets (the game lights it
 with its own Lambert material, so shading differs).
@@ -159,12 +166,86 @@ def sheet(glb_dir, out, cell=256, only=None):
     return out
 
 
+PHOTOS = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'assets-src', 'meshy', 'photos')
+PILES = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'shared', 'piles.js')
+
+
+def pile_names():
+    """bust id -> (pile id, name on the sign), from shared/piles.js (a live pile wins over an archived one)."""
+    import re
+    out = {}
+    try: txt = open(PILES).read()
+    except OSError: return out
+    for m in re.finditer(r"\{ id: '([^']+)'(.*?)bust: \{ id: '([^']+)'", txt, re.S):
+        pid, mid, bid = m.groups()
+        nm = re.search(r"name: '([^']+)'", mid)
+        if bid not in out or 'archived: true' in out[bid][2]: out[bid] = (pid, nm.group(1) if nm else '', mid)
+    return {k: v[:2] for k, v in out.items()}
+
+
+def fit(img, cell):
+    """Box-filter a picture down to fit a cell x cell square, centred on the background."""
+    h, w = img.shape[:2]; k = max(1, int(math.ceil(max(h, w) / cell)))
+    h2, w2 = h // k * k, w // k * k
+    small = img[:h2, :w2].reshape(h2 // k, k, w2 // k, k, 3).mean((1, 3))
+    pad = np.full((cell, cell, 3), BG); y0 = (cell - small.shape[0]) // 2; x0 = (cell - small.shape[1]) // 2
+    pad[y0:y0 + small.shape[0], x0:x0 + small.shape[1]] = small
+    return pad
+
+
+def low_shot(sc, path, cell):
+    """A player at 1.7 m, 25 m out and a little to his left, looking up at the head (perspective)."""
+    cam = bpy.data.objects['cam']; cam.data.type = 'PERSP'; cam.data.lens = 16
+    eye = Vector((9.0, -24.0, 1.7)); tgt = Vector((0, 0, 25))
+    cam.location = eye; cam.rotation_euler = (tgt - eye).to_track_quat('-Z', 'Y').to_euler()
+    p = read_png(shoot(sc, path, cell)); cam.data.type = 'ORTHO'
+    return p
+
+
+def approval(glb_dir, out_base, cell=440, per_page=4, only=None):
+    """The sheet the owner approves: one row per head (no variants): the source photo (or, without one, the scan
+    itself), then the game bust from the front, three-quarter, side and from the ground. Pages of per_page rows,
+    written as <out_base>-1.png, -2.png ... Returns the paths."""
+    names = sorted(f[:-4] for f in os.listdir(glb_dir) if f.endswith('.glb') and '~' not in f and not f.endswith(('_far.glb', '_bobble.glb')))
+    if only: names = [n for n in names if n in only]
+    tmp = os.path.join(glb_dir, '_contact'); os.makedirs(tmp, exist_ok=True)
+    piles = pile_names(); rows = []
+    for n in names:
+        photo = os.path.join(PHOTOS, n + '.jpg')
+        if os.path.exists(photo): src = fit(read_png(photo), cell); what = 'photo'
+        else:                     # chuck, hakeem: no photo kept; show the Meshy scan they were built from
+            sc = reset(); scan = os.path.join(os.path.dirname(PHOTOS), n + '_source.glb')
+            if os.path.exists(scan):
+                obs = load(scan); lo, hi = bbox(obs); c = (lo + hi) / 2
+                camera(sc, c, 0.0, 0.05, max(hi[0] - lo[0], hi[2] - lo[2]) * 1.05)
+                src = read_png(shoot(sc, os.path.join(tmp, n + '_scan.png'), cell)); what = 'scan (no photo)'
+            else: src = np.full((cell, cell, 3), BG); what = 'no photo'
+        sc = reset(); obs = load(os.path.join(glb_dir, n + '.glb'))
+        lo, hi = bbox(obs); c = (lo + hi) / 2; span = max(hi - lo) * 1.05
+        pics = [src]
+        for vn, yaw, pitch in (('front', 0.0, 0.05), ('34', 0.7, 0.1), ('side', math.pi / 2, 0.03)):
+            camera(sc, c, yaw, pitch, span); pics.append(read_png(shoot(sc, os.path.join(tmp, '%s_a%s.png' % (n, vn)), cell)))
+        pics.append(low_shot(sc, os.path.join(tmp, n + '_alow.png'), cell))
+        pid, nm = piles.get(n, (n, ''))
+        text = '%s   pile %s%s     %s, front, 3/4, side, from the ground' % (nm or n.upper(), pid, '' if pid == n else ' (bust %s)' % n, what)
+        sc = reset(); lab = read_png(label(sc, text, os.path.join(tmp, n + '_alabel.png'), cell * len(pics), cell // 11))
+        rows.append(np.vstack([lab, np.hstack(pics)])); print('[contact] approval row', n, flush=True)
+    paths = []
+    for i in range(0, len(rows), per_page):
+        p = '%s-%d.png' % (out_base, i // per_page + 1); write_png(p, np.vstack(rows[i:i + per_page])); paths.append(p)
+    print('[contact] approval pages: %s (%d heads, %d px wide)' % (', '.join(paths), len(rows), cell * 5), flush=True)
+    return paths
+
+
 def main():
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     o = {}; i = 0
     while i < len(argv): o[argv[i].lstrip('-')] = argv[i + 1]; i += 2
     if 'in' not in o: raise SystemExit(__doc__)
-    sheet(o['in'], o.get('out') or os.path.join(o['in'], 'contact.png'), int(o.get('cell', 256)), o['only'].split(',') if o.get('only') else None)
+    only = o['only'].split(',') if o.get('only') else None
+    sheet(o['in'], o.get('out') or os.path.join(o['in'], 'contact.png'), int(o.get('cell', 256)), only)
+    if o.get('approval', '1') != '0':
+        approval(o['in'], os.path.join(o['in'], 'contact'), int(o.get('approval_cell', 440)), int(o.get('per_page', 4)), only)
 
 
 if __name__ == '__main__':

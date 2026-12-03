@@ -31,8 +31,32 @@ triangle and point counts and a box within 1 mm) and exits 1 if it differs.
 VARIANTS (the clothing and hair the first two men do not have; keys in the head file, tried on Hakeem's scan in
 heads/hakeem.json): outfit.tie=false paints the tie out (open collar, blouse); outfit.jacket=[r,g,b] recolours the suit
 (sweater, hoodie, no jacket); hair.colour recolours the hair above a hairline; face_low keeps triangles on the lower face
-(beards); nod narrows the nod the game should allow. Not built yet (needs a real scan to tune against): long hair that
-falls below the neck cut, headwear as its own part. Keys are listed and checked in KEYS below.
+(beards); nod narrows the nod the game should allow. Keys are listed and checked in KEYS below.
+
+SENATOR SCANS (the six of 2026-12-03; keys off when absent, so chuck and hakeem build byte-identical):
+  scan_scale the scan is scaled up about its origin before anything else, so a full-body scan (brown-oh, his head half
+             the size of a bust scan's) matches the scan-unit numbers built into this file (stub, swatches, tolerances).
+  crop       the scan is cut down before anything else (its cut-down copy is cached under its own name). Half-spaces
+             [px,py,pz, nx,ny,nz] keep the side the normal points to; {"box": [...]} drops what is inside. Only the
+             biggest piece left is kept. A crop under the chest makes the scan's bottom rim, and step 7 builds the
+             rest as a plain jacket: crossed arms (kelly-az, blumenthal-ct) and a full body leaning on a block
+             (brown-oh) are cut off this way. The colours are then traced on the cropped scan, so nothing removed can
+             colour what is left. For a tilted crop raise rim_tol.
+  keep       hair or a beard that hangs below the neck cut stays on the head: triangles under the cut inside a box
+             (and, with "at", close in colour to the scan there, within "tol") join the head if they touch it. The
+             torso keeps a hole there, capped. The head's bottom edge is then not flat: raise ring_tol (0.12 to 0.25)
+             so it is still taken as the neck ring; its pivot is worked out from the part of the edge on the cut.
+             A goatee or short beard usually needs no keep: tilt neck_n more steeply (fetterman-pa) so the cut passes
+             under it at the front and over the collar at the back.
+  env_lid    while the head is wrapped (envelope), its neck is closed with a lid on the cut, so rays from below stop
+             there instead of reaching the inside of the neck; without it the wrapped head's edge rode up to 0.12 above
+             the cut on every new scan and no neck ring was found. Every new head file sets it.
+  collar_at  the colour the cut clips on the head's lowest edge (tucked in and painted as neck): default shirt_at;
+             set it on a jacket's standing collar or a blouse when there is no shirt collar (cortezmasto-nv).
+  A woman's jacket with an open neck and no tie: vee null, tie_tip null (the front below the scan then carries the
+  rim's own colours straight down: her top between the open jacket's edges), collar_at on her collar.
+  head_scale: choose it so the build's layout line says the body slid up about 1 m against the collar (Head pivot near
+  y=25): a bigger head puts the pivot lower, the collar sinks into the body and the shoulders rise into horns.
 
 Sources (git-ignored): assets-src/meshy/chuck_source.glb  = "Meshy_AI_Capitol_Address"  (1.47 M triangles, microphone)
                        assets-src/meshy/hakeem_source.glb = "Meshy_AI_Statesman_in_Blue" (377 k triangles)
@@ -106,7 +130,14 @@ KEYS = {
     'drop_loose': 'req: drop every loose shell but the biggest (a microphone, a lapel pin)',
     'mid_tris': 'req: triangles of the one-off cut-down copy the cutting works on',
     'envelope': 'wrap the head in one skin before cutting it down (glasses and stray hair become ridges on it)',
+    'env_lid': 'close the neck with a lid on the cut while wrapping (thrown away after), so the skin ends on the cut and not up inside the neck (every new head wants it)',
     'neck_p': 'req (scan): a point on the neck cut', 'neck_n': 'req (scan): the cut\'s normal (tilted: collars sit higher at the back)',
+    'scan_scale': 'multiply the scan\'s coordinates by this first (a full-body scan, whose head is half the size of a bust\'s): every (scan) number in the file, crop included, is then in the scaled units',
+    'crop': '(scan) cut the scan down before anything else: a list of [px,py,pz, nx,ny,nz] (keep the side the normal points to) and {"box": [x0,x1,y0,y1,z0,z1]} (drop what is inside); crossed arms, a full body, a block he leans on',
+    'keep': '(scan) below the neck cut but still the head\'s: a list of {"box": [x0,x1,y0,y1,z0,z1], "at": [x,y,z], "tol": 0.15}; triangles in the box (and, with "at", of the colour found there) join the head (long hair, a full beard)',
+    'ring_tol': '(scan) how far the head\'s bottom edge may stray from the neck cut and still be the neck ring (0.06; raise it with keep)',
+    'rim_tol': '(scan) how far above the lowest point the torso\'s bottom rim may reach (0.08; raise it for a tilted crop)',
+    'collar_at': '(scan) a point on what the neck cut clips (default shirt_at): a jacket\'s standing collar, a blouse',
     # 4 budgets and where they go
     'tris_head': 'req', 'tris_torso': 'req',
     'face_bias': 'how hard the face keeps its triangles against the back of the head (0.02)',
@@ -131,6 +162,8 @@ KEYS = {
     'tie_tip': 'req (null = none): where the tie ends, the same way',
     'elbow': 'req: metres (x, depth (+ = back), height) of the left elbow',
     # 10 colours
+    'tie_at': '(scan) a point on the tie, for a dark tie (deep red, navy) that is nearer the suit than the shirt: the jacket below the scan then still finds it, closes the V and brings it to a point',
+    'head_roll': 'radians: roll the head (and its neck) about the front-to-back axis through the pivot before the skull is centred, for a scan with the head tilted to one side (+ = top of the head toward his left)',
     'skin_at': 'req (scan): a point on his skin', 'suit_at': 'req (scan): on the jacket', 'shirt_at': 'req (scan): on the shirt (it colours the cuffs)',
     'hair_at': '(scan) a point in the hair: the hair is ironed flat before the head is cut down, and hair.colour needs it',
     'lenses': '(scan: x, height, half width, half height) the inside of each lens of a pair of glasses: calmed toward skin',
@@ -316,6 +349,37 @@ class Mesh:
         k = self.add([c], [], kind, region, src=None if src is None else [src], srcn=[self.srcn[loop].mean(0)])
         self.add([], [(b, a, k) for a, b in zip(loop, loop[1:] + loop[:1])], kind, region)
 
+    def cap_flat(self, loop, kind, region, normal):
+        """Close a hole that is not star-shaped about its middle (a fan from the middle folds over itself there): ear
+        clipping in the plane across `normal`, no new points, wound the way cap()'s fan is."""
+        n = np.asarray(normal, np.float64); n = n / np.linalg.norm(n)
+        a = np.cross(n, [1.0, 0, 0] if abs(n[0]) < 0.9 else [0, 1.0, 0]); a /= np.linalg.norm(a); b = np.cross(n, a)
+        q = self.v[loop]; xy = np.column_stack([q @ a, q @ b])
+        area = 0.5 * np.sum(xy[:, 0] * np.roll(xy[:, 1], -1) - np.roll(xy[:, 0], -1) * xy[:, 1]); sg = 1.0 if area > 0 else -1.0
+        cr = lambda o, p, r: (p[0] - o[0]) * (r[1] - o[1]) - (p[1] - o[1]) * (r[0] - o[0])
+        idx = list(range(len(loop))); tris = []; guard = 0
+        while len(idx) > 3 and guard < 10 * len(loop):
+            guard += 1; best = None
+            for j in range(len(idx)):
+                i0, i1, i2 = idx[j - 1], idx[j], idx[(j + 1) % len(idx)]
+                if cr(xy[i0], xy[i1], xy[i2]) * sg <= 1e-12: continue
+                tri = (xy[i0], xy[i1], xy[i2]); inside = False
+                for o in idx:
+                    if o in (i0, i1, i2): continue
+                    if all(cr(tri[e], tri[(e + 1) % 3], xy[o]) * sg >= 0 for e in range(3)): inside = True; break
+                if inside: continue
+                # the fattest ear first: fewer slivers
+                e = [np.linalg.norm(tri[1] - tri[0]), np.linalg.norm(tri[2] - tri[1]), np.linalg.norm(tri[0] - tri[2])]
+                qual = abs(cr(*tri)) / max(max(e) ** 2, 1e-12)
+                if best is None or qual > best[0]: best = (qual, j, (i0, i1, i2))
+            if best is None: break
+            tris.append(best[2]); idx.pop(best[1])
+        if len(idx) == 3: tris.append(tuple(idx))
+        elif len(idx) > 3:      # a self-crossing outline: fan the rest
+            tris += [(idx[0], idx[j], idx[j + 1]) for j in range(1, len(idx) - 1)]
+        self.add([], [(loop[r], loop[q_], loop[p_]) for p_, q_, r in tris], kind, region)
+        return len(tris)
+
 
 def tidy(m, a, b, least=60):
     """Charts a and b were split by a rule per triangle: hand any stray patch smaller than `least` triangles to the other."""
@@ -391,6 +455,22 @@ class Scan:
         bpy.context.view_layer.update()
         log('  scan:', len(self.t), 'triangles, texture', img.size[:], 'bbox', np.round(self.v.min(0), 3), np.round(self.v.max(0), 3))
 
+    def crop(self, spec, scale=None):
+        """Scale the scan, drop the triangles outside the crop (see scan_scale and crop in KEYS) and trace colours on
+        what is left from now on."""
+        if scale: self.v = self.v * float(scale)
+        c = self.v[self.t].mean(1); keep = np.ones(len(self.t), bool)
+        for s in spec or []:
+            if isinstance(s, dict):
+                x0, x1, y0, y1, z0, z1 = s['box']
+                keep &= ~((c[:, 0] > x0) & (c[:, 0] < x1) & (c[:, 1] > y0) & (c[:, 1] < y1) & (c[:, 2] > z0) & (c[:, 2] < z1))
+            else:
+                keep &= (c - np.asarray(s[:3])) @ np.asarray(s[3:6], np.float64) > 0
+        self.uv = self.uv[keep]; self.v, self.t = compact(self.v, self.t[keep])
+        me = self.ob.data; bpy.data.objects.remove(self.ob); bpy.data.meshes.remove(me)
+        self.ob = make_object(self.v, self.t, 'scan'); bpy.context.view_layer.update()
+        log('  cropped to', len(self.t), 'triangles')
+
     def colour_at(self, face, loc):
         """Base colour (sRGB 0..1) at points `loc` lying on triangles `face`."""
         a, b, c = (self.v[self.t[face, k]] for k in range(3))
@@ -429,9 +509,9 @@ class Scan:
 
 
 # ------------------------------------------------------------------ 2 mid
-def mid_mesh(scan, src_path, target, cache_dir):
+def mid_mesh(scan, src_path, target, cache_dir, tag=''):
     st = os.stat(src_path)
-    f = os.path.join(cache_dir, '%s_mid_%d_%d_%d.npz' % (os.path.splitext(os.path.basename(src_path))[0], st.st_size, int(st.st_mtime), target))
+    f = os.path.join(cache_dir, '%s_mid_%d_%d_%d%s.npz' % (os.path.splitext(os.path.basename(src_path))[0], st.st_size, int(st.st_mtime), target, tag))
     if os.path.exists(f):
         d = np.load(f); return d['v'], d['t']
     v, t = decimate(scan.v, scan.t, target)
@@ -441,8 +521,9 @@ def mid_mesh(scan, src_path, target, cache_dir):
 
 
 # ------------------------------------------------------------------ 3 split
-def split(v, t, P, N):
-    """Cut along the neck plane. Returns (head v, t), (torso v, t); the torso comes back without the scan's flat underside."""
+def split(v, t, P, N, keep=None, scan=None):
+    """Cut along the neck plane. Returns (head v, t), (torso v, t); the torso comes back without the scan's flat underside.
+    keep: boxes under the cut whose triangles (of a colour, if given) go with the head all the same (see KEYS)."""
     me = make_mesh(v, t)
     bm = bmesh.new(); bm.from_mesh(me); bpy.data.meshes.remove(me)
     bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-7, plane_co=Vector(P), plane_no=Vector(N), clear_inner=False, clear_outer=False)
@@ -450,6 +531,17 @@ def split(v, t, P, N):
     bm.verts.ensure_lookup_table(); bm.faces.ensure_lookup_table(); bm.faces.index_update(); bm.verts.index_update()
     Pv, Nv = Vector(P), Vector(N)
     above = [(f.calc_center_median() - Pv).dot(Nv) > 0 for f in bm.faces]
+    if keep:
+        fc = np.array([f.calc_center_median()[:] for f in bm.faces]); extra = np.zeros(len(fc), bool)
+        for kp in keep:
+            x0, x1, y0, y1, z0, z1 = kp['box']
+            inb = np.nonzero(~np.array(above) & (fc[:, 0] > x0) & (fc[:, 0] < x1) & (fc[:, 1] > y0) & (fc[:, 1] < y1) & (fc[:, 2] > z0) & (fc[:, 2] < z1))[0]
+            if kp.get('at') is not None and len(inb):
+                like = scan.swatch(kp['at'])
+                inb = inb[np.linalg.norm(scan.sample(fc[inb], np.zeros((len(inb), 3))) - like, axis=1) < kp.get('tol', 0.15)]
+            extra[inb] = True
+            log('    keep', kp['box'], ':', len(inb), 'triangles under the cut go with the head')
+        above = [a or bool(x) for a, x in zip(above, extra)]
     start = max((f for f in bm.faces if above[f.index]), key=lambda f: f.calc_center_median().z)
     head = {start.index}; todo = [start]
     while todo:
@@ -468,23 +560,37 @@ def split(v, t, P, N):
 
 
 # ------------------------------------------------------------------ 4, 5 low + seal
-def envelope(v, t, level=6):
+def envelope(v, t, level=6, lid=None):
     """Shrink-wrap: a fine sphere pulled in onto the head from outside, toward its middle. What comes back is the head's
     outer skin in one clean piece: free-standing spectacle frames and loose strands of hair become ridges ON the head,
     which is the only form in which they survive being cut down to a few thousand triangles. The neck stays open
-    (looking up through it you see the inside of the skull, and that is thrown away)."""
+    (looking up through it you see the inside of the skull, and that is thrown away).
+    lid = (P, N): first close each open edge (the neck, on the cut) with a fan, so a ray coming up from below stops on it instead
+    of reaching the inside of the neck or the back of the hair (which put the skin's edge far up inside the neck);
+    triangles wholly on the lid are dropped afterwards, so the skin's edge lies on the cut."""
+    n_scan = len(t)
+    if lid is not None:
+        P, N = lid; v = np.array(v, np.float64); t = np.array(t, np.int32); add_v = []; add_t = []
+        for loop in boundary_loops(t):
+            if len(loop) < 6: continue
+            k = len(v) + len(add_v); add_v.append(v[loop].mean(0))
+            add_t += [(b, a, k) for a, b in zip(loop, loop[1:] + loop[:1])]
+        if add_v: v = np.vstack([v, add_v]); t = np.vstack([t, np.array(add_t, np.int32)])
     ob = make_object(v, t, 'env'); bpy.context.view_layer.update()
     C = Vector((v.min(0) + v.max(0)) / 2); R = float(np.linalg.norm(v.max(0) - v.min(0)))
     bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=level, radius=1.0)
     bm.verts.index_update()
     d = [p.co.normalized() for p in bm.verts]; f = np.array([[p.index for p in q.verts] for q in bm.faces], np.int32)
     bm.free()
-    out = np.zeros((len(d), 3)); ok = np.zeros(len(d), bool)
+    out = np.zeros((len(d), 3)); ok = np.zeros(len(d), bool); on_lid = np.zeros(len(d), bool)
     for i, di in enumerate(d):
-        hit, loc, nrm, _ = ob.ray_cast(C + di * R, -di, distance=R)
-        if hit and nrm.dot(di) >= 0: out[i] = loc; ok[i] = True
+        hit, loc, nrm, fi = ob.ray_cast(C + di * R, -di, distance=R)
+        if hit and lid is not None and fi >= n_scan: out[i] = loc; ok[i] = True; on_lid[i] = True
+        elif hit and nrm.dot(di) >= 0: out[i] = loc; ok[i] = True
     me = ob.data; bpy.data.objects.remove(ob); bpy.data.meshes.remove(me)
-    return drop_crumbs(*compact(out, f[ok[f].all(1)]))
+    keep = ok[f].all(1)
+    if lid is not None: keep &= ~on_lid[f].all(1)
+    return drop_crumbs(*compact(out, f[keep]))
 
 
 def calm(v, t, strength, rounds=12):
@@ -500,7 +606,7 @@ def calm(v, t, strength, rounds=12):
 
 def build_head(v, t, cfg, P, N, scan):
     if cfg.get('envelope'):
-        v, t = envelope(v, t)
+        v, t = envelope(v, t, lid=(P, N) if cfg.get('env_lid') else None)
         if cfg.get('hair_at'):
             # strands of hair cost triangles the face needs: iron the hair flat first (hair = the colour found at hair_at)
             col = scan.sample(v, np.zeros_like(v)); hair = scan.swatch(cfg['hair_at'])
@@ -521,17 +627,20 @@ def build_head(v, t, cfg, P, N, scan):
     loops = sorted(boundary_loops(m.t), key=len, reverse=True)
     for li, loop in enumerate(loops):
         log('    head hole:', len(loop), 'points, off the neck plane', np.round(np.abs(h[loop]).max(), 3))
-        ring = li == 0 and np.abs(h[loop]).max() < 0.06 and len(loop) >= 6
+        ring = li == 0 and np.abs(h[loop]).max() < cfg.get('ring_tol', 0.06) and len(loop) >= 6
         if not ring:
             m.cap(loop, SCAN, m.region[0]); continue
         # the neck goes on down inside the collar as a funnel: from the cut to a small ring under the pivot. The game
         # throws the head back half a radian (the look up at his sign) and turns it a full radian: a stub as wide as
         # the neck swings its bottom edge out over the shirt; a funnel has no edge to show, only more neck.
         ctr = m.v[loop].mean(0)
+        if cfg.get('keep'):      # the edge strays below the cut where kept hair or beard hangs: centre on the part on the cut
+            on = [i for i in loop if abs(h[i]) < 0.04]
+            if len(on) >= 6: ctr = m.v[on].mean(0)
         # the cut clips the top of the shirt's collar here and there: those scraps of collar on the head's lowest edge are
         # pulled in toward the neck (they hide inside the body's collar) and are painted as skin in the bake
-        low = np.nonzero(h < 0.05)[0]
-        c_low = scan.sample(m.v[low], m.srcn[low]); skin = scan.swatch(cfg['skin_at']); shirt = scan.swatch(cfg['shirt_at'])
+        low = np.nonzero((h < 0.05) & (h > -0.03))[0] if cfg.get('keep') else np.nonzero(h < 0.05)[0]
+        c_low = scan.sample(m.v[low], m.srcn[low]); skin = scan.swatch(cfg['skin_at']); shirt = scan.swatch(cfg.get('collar_at') or cfg['shirt_at'])
         scrap = low[np.linalg.norm(c_low - shirt, axis=1) < np.linalg.norm(c_low - skin, axis=1)]
         m.v[scrap, :2] = ctr[:2] + (m.v[scrap, :2] - ctr[:2]) * cfg.get('collar_tuck', 0.86)
         log('    tucked', len(scrap), 'collar-coloured points on the edge of the head in toward the neck')
@@ -573,8 +682,11 @@ def build_torso(v, t, cfg, P, N):
     m.rim = None; m.ridge = ridge; m.cx = cx
     for loop in sorted(boundary_loops(m.t), key=len, reverse=True):
         log('    torso hole:', len(loop), 'points, z', np.round(m.v[loop][:, 2].min(), 3), np.round(m.v[loop][:, 2].max(), 3), 'off the neck plane', np.round(np.abs(h[loop]).max(), 3))
-        if m.rim is None and m.v[loop][:, 2].max() < zmin + 0.08: m.rim = loop
+        if m.rim is None and m.v[loop][:, 2].max() < zmin + cfg.get('rim_tol', 0.08): m.rim = loop
         elif np.abs(h[loop]).max() < 0.03: m.cap(loop, THROAT, R_CAP, sink=0.12)   # the hole the neck stands in: shadowed skin, well below the collar's edge
+        elif cfg.get('keep') and np.mean(np.abs(h[loop]) < 0.03) > 0.4:
+            # with kept hair the hole is ragged where it left the body: a fan from its middle folded over itself there
+            log('    throat hole closed flat across the cut:', m.cap_flat(loop, THROAT, R_CAP, N), 'triangles')
         else: m.cap(loop, SCAN, R_TORSO_B)
     return m
 
@@ -589,6 +701,10 @@ def layout(head, torso, cfg):
     # straightening of the neck): the server's standing circle is centred there, and a dome that is centred on the
     # pivot still covers it when the head turns
     hv = (head.v - P) * (S * U)
+    roll = cfg.get('head_roll', 0.0)
+    if roll:        # about the front-to-back axis through the pivot: the neck ring tilts with it, inside the collar
+        c_, s_ = math.cos(roll), math.sin(roll)
+        hv = np.column_stack([hv[:, 0] * c_ + hv[:, 2] * s_, hv[:, 1], -hv[:, 0] * s_ + hv[:, 2] * c_])
     top = hv[:, 2].max()
     dome = hv[hv[:, 2] > top - 3.0]
     off = -(dome[:, :2].min(0) + dome[:, :2].max(0)) / 2
@@ -867,7 +983,9 @@ def bake(scan, parts, uvs, cfg, W, name, debug):
         col[st] = neck * (1.0 - 0.14 * d)
         # and the lowest edge of the head itself, where the cut clipped the top of the shirt's collar: skin, not shirt
         P = np.array(cfg['neck_p'], np.float64); N = np.array(cfg['neck_n'], np.float64); N /= np.linalg.norm(N)
-        edge = (owner[f] == 1) & (k == SCAN) & ((src - P) @ N < 0.04) & (np.linalg.norm(col - shirt, axis=1) < np.linalg.norm(col - neck, axis=1))
+        collar = scan.swatch(cfg['collar_at']) if cfg.get('collar_at') else shirt
+        edge = (owner[f] == 1) & (k == SCAN) & ((src - P) @ N < 0.04) & (np.linalg.norm(col - collar, axis=1) < np.linalg.norm(col - neck, axis=1))
+        if cfg.get('keep'): edge &= (src - P) @ N > -0.03     # not the kept hair or beard under the cut
         col[edge] = neck
         # the body keeps a strip of his neck too (the scan's skin just under the cut, below the chin, deep in shadow
         # in the scan): the same plain tone, so that it is one neck with the funnel when the head tips back
@@ -893,6 +1011,11 @@ def bake(scan, parts, uvs, cfg, W, name, debug):
         ce = col[e]; ze = pos[e, 2]; xe = src[e, 0]; front = sn[e, 1] < -0.2
         lum = ce.mean(1); d_suit = np.linalg.norm(ce - suit, axis=1); d_shirt = np.linalg.norm(ce - shirt, axis=1)
         cloth = d_suit < d_shirt * 0.9
+        dark_tie = None
+        if cfg.get('tie_at') is not None:      # a dark tie: by its own colour, not as "not suit"
+            tie = scan.swatch(cfg['tie_at'])
+            dark_tie = np.linalg.norm(ce - tie, axis=1) < np.minimum(d_suit, d_shirt) * 0.8
+            cloth &= ~dark_tie
         plain = suit * grain(len(ce), 0.035)
         if cfg.get('vee') is not None:
             opening = ~cloth & front
@@ -902,6 +1025,7 @@ def bake(scan, parts, uvs, cfg, W, name, debug):
                 t_ = np.clip((zr - ze) / (zr - zv), 0, 1.5)
                 inside_v = np.abs(xe - x_c) < half * (1 - t_)
                 is_tie = opening & (np.linalg.norm(ce - shirt, axis=1) > 0.22)
+                if dark_tie is not None: is_tie = opening & dark_tie
                 if is_tie.any():
                     xt = xe[is_tie]; t_l, t_r = np.percentile(xt, 3), np.percentile(xt, 97); t_c = (t_l + t_r) / 2; t_h = (t_r - t_l) / 2
                     zt = zr * cfg['tie_tip']
@@ -1278,16 +1402,25 @@ def build(name, cfg, opts, extras=True):
     man = name
     for k in ('tris_head', 'tris_torso'):
         if opts.get(k): cfg[k] = int(opts[k])
-    for kv in opts.get('set', []):          # --set head_scale=1.3 : try a number from the head file without editing it
-        k, val = kv.split('='); cfg[k] = float(val)
+    for kv in opts.get('set', []):          # --set head_scale=1.3 --set neck_n=[0,-0.5,1] : try a value from the head file without editing it
+        k, val = kv.split('=', 1)
+        if k not in KEYS: raise SystemExit('--set %s: unknown key (see KEYS)' % k)
+        cfg[k] = json.loads(val)
     src = opts.get('src_' + cfg['id']) or os.path.join(ROOT, cfg.get('src') or os.path.join('assets-src', 'meshy', cfg['id'] + '_source.glb'))
     log(man.upper(), '<-', src)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scan = Scan(src, cfg['drop_loose'])
-    v, t = mid_mesh(scan, src, cfg['mid_tris'], os.path.join(os.path.dirname(src), 'cache'))
+    tag = ''
+    if cfg.get('crop') or cfg.get('scan_scale'):
+        import hashlib
+        scan.crop(cfg.get('crop'), cfg.get('scan_scale'))
+        tag = '_crop' + hashlib.sha1(json.dumps([cfg.get('crop'), cfg.get('scan_scale')]).encode()).hexdigest()[:8]
+    v, t = mid_mesh(scan, src, cfg['mid_tris'], os.path.join(os.path.dirname(src), 'cache'), tag)
+    if cfg.get('crop'):      # only the biggest piece: a crop can leave a hand or the corner of a block on its own
+        lab = components(t, len(v)); v, t = compact(v, t[lab == np.argmax(np.bincount(lab))])
     log('  mid:', len(t), 'triangles')
     P = np.array(cfg['neck_p'], np.float64); N = np.array(cfg['neck_n'], np.float64); N /= np.linalg.norm(N)
-    (hv, ht), (tv, tt) = split(v, t, P, N)
+    (hv, ht), (tv, tt) = split(v, t, P, N, cfg.get('keep'), scan)
     log('  split: head', len(ht), 'torso', len(tt))
     if opts.get('debug'): np.savez(os.path.join(opts['debug'], man + '_split.npz'), hv=hv, ht=ht, tv=tv, tt=tt)
     head = build_head(hv, ht, cfg, P, N, scan); torso = build_torso(tv, tt, cfg, P, N)

@@ -40,7 +40,7 @@ echo "busts -> $OUT ($("$BLENDER" --version 2>/dev/null | head -1))"
 grep -E '^\[busts.*(check:|far:|bobble:|neck, turn|done:)' "$OUT/build.log"
 "$BLENDER" -b --factory-startup --python-exit-code 1 -P "$ROOT/tools/models/contact.py" -- --in "$OUT" > "$OUT/contact.log" 2>&1 || {
   tail -20 "$OUT/contact.log"; echo "contact sheet failed; log $OUT/contact.log" >&2; exit 1; }
-grep '^\[contact\].*rows' "$OUT/contact.log"
+grep -E '^\[contact\].*(rows|approval pages)' "$OUT/contact.log"
 if [ "$INSTALL" = 1 ]; then
   cd "$ROOT"
   NEW=()
@@ -60,4 +60,4 @@ if [ "$INSTALL" = 1 ]; then
   node scripts/assets.mjs check || echo "assets check reports changed private files: run node scripts/assets.mjs update <paths> for rebuilt heads" >&2
   echo "now raise bust.v in shared/piles.js for every head whose glb.rev changed"
 fi
-echo "contact sheet: $OUT/contact.png"
+echo "contact sheets: $OUT/contact-1.png, contact-2.png (photo beside the bust, for approval) and $OUT/contact.png (every view, variants, far, bobble, face)"
