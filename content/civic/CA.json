@@ -1,0 +1,16 @@
+{
+  "st": "CA",
+  "name": "California",
+  "registration": {
+    "text": "15 days before the election; conditional voter registration up to and including Election Day.",
+    "daysBefore": 15,
+    "form": "national mail form",
+    "srcUpdated": "2021-10-10",
+    "src": [
+      "https://www.eac.gov/sites/default/files/eac_assets/1/6/Federal_Voter_Registration_ENG.pdf"
+    ],
+    "asOf": "2026-12-02",
+    "ok": null
+  },
+  "primary": null
+}

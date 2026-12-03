@@ -1,0 +1,16 @@
+{
+  "st": "WI",
+  "name": "Wisconsin",
+  "registration": {
+    "text": "Wisconsin municipal clerks will accept this application only as a request for their own absentee voter mailin registration form or for the purposes of the clerk directing that voter to the state’s online voter registration system at https://myvote.wi.gov/en-us/. You need to fill in only Box 1 and Box 2 or 3 or go directly to the MyVote website.",
+    "daysBefore": null,
+    "form": "national mail form",
+    "srcUpdated": "2023-11-24",
+    "src": [
+      "https://www.eac.gov/sites/default/files/eac_assets/1/6/Federal_Voter_Registration_ENG.pdf"
+    ],
+    "asOf": "2026-12-02",
+    "ok": null
+  },
+  "primary": null
+}

@@ -6,9 +6,9 @@ import { HUB, roomSite, siteSpots, makePlayer, readMessage, tuple, posRow, world
 import { Mirror } from './room/mirror.js';
 import { hidOf, pcOf, creditOps, unsaved, takeSave, settleSave, topRows, hereRows } from './room/credit.js';
 import { watchRefusal, staleWatchers } from './room/watch.js';
-import { makeInv } from './room/inv.js';
-import { localOf, crewMessage } from './room/crew.js';
-import { takeCall, takeOutcomes } from './room/calls.js';
+import { makeInv, carryInv } from './room/inv.js';
+import { localOf, crewMessage, flushCrew, CREW, localsName } from './room/crew.js';
+import { takeCall, takeOutcomes, stampOps, ringRows, ringMsg } from './room/calls.js';
 import { makeVoice } from './room/voice.js';
 
 const N = CFG.net;
@@ -16,8 +16,6 @@ const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b)
 const refuse = (code, why) => { const [c, s] = Object.values(new WebSocketPair()); s.accept(); s.close(code, why); return new Response(null, { status: 101, webSocket: c }); };
 const send = (ws, msg) => { try { ws.send(typeof msg === 'string' || msg instanceof ArrayBuffer ? msg : JSON.stringify(msg)); } catch (e) { /* closing */ } };
 const staleReply = () => Object.assign(new Error('not a v2 World reply'), { stale: true });
-// facts worth carrying across a room restart: today's call log (the caps), nothing else
-const todayInv = (inv, now) => { const d = dayOf(now), o = {}; for (const k in inv) if (k === `callday:${d}` || k === `co:${d}` || k.startsWith(`call:${d}:`)) o[k] = inv[k]; return o; };
 
 // Up to ~80 players at one site who can see each other (BUILD-SPEC §2.6). Its name is '<site>:r<i>'. It relays their
 // positions twice a second and passes their digs, mound hits and calls to the World once a second, for this site's
@@ -40,18 +38,21 @@ export class Room extends DurableObject {
     this.perIp = N.perIp; this.fl = null; this.bornAt = Date.now(); this.foldAt = 0;
     this.ls = []; this.lk = [];                 // the shared swarm, passed round with the next positions
     this.callN = 0; this.callers = new Map(); this.coRows = []; this.killN = 0; this.newDay = 0;
-    this.inv = makeInv(this); this.voice = makeVoice();
+    this.inv = makeInv(this); this.voice = makeVoice({ env }); this.rang = [];
+    // Locals (S7): the one Locals object, and how crew.js talks back to players here
+    this.crewCtx = { locals: () => this.env.LOCALS.get(this.env.LOCALS.idFromName(localsName)), send: (p, m) => { if (p.ws) send(p.ws, m); },
+      cast: (m) => this.cast(JSON.stringify(m)), save: (p) => { if (p.ws) this.persist(p.ws, p); } };
     const room = this;
     // what room/msgs.js readMessage may touch
     this.io = {
       get ops() { return room.ops; }, get hits() { return room.hits; }, get ls() { return room.ls; }, get lk() { return room.lk; },
       get spots() { return room.spots; }, get health() { return room.mounds; }, get defs() { return room.defs; },
       sids: () => new Set([...room.players.values()].map((q) => q.sid)),
-      calls: (p, c, now) => { const n = takeCall(p, c, now, { inv: room.inv, callers: room.callers }); room.callN += n; return n; },
+      calls: (p, c, now) => { const n = takeCall(p, c, now, { inv: room.inv, callers: room.callers, rang: room.rang }); room.callN += n; return n; },
       co: (p, list, now) => { const r = takeOutcomes(p, list, now, room.defs, { inv: room.inv }); room.coRows.push(...r); return r.length; },
       eq: (p, eq) => { if (room.inv.eq(p, eq)) p.eqNew = true; },   // told to everyone once per tick (tickOnce), not per message
       st2: (p, v) => room.inv.st2(p, v),
-      crew: (p, op) => { const r = crewMessage(p, op); if (r && p.ws) send(p.ws, r); },
+      crew: (p, op) => { const r = crewMessage(p, op, room.crewCtx); if (r && p.ws) send(p.ws, r); },
       voice: (p, m) => { const r = room.voice.message(p, m); if (r && p.ws) send(p.ws, r); },
       kill: (n) => { room.killN += n; },
     };
@@ -153,7 +154,7 @@ export class Room extends DurableObject {
   pin(ws, p) {
     try {
       ws.serializeAttachment({ room: this.name, site: this.site, sid: p.sid, code: p.code, name: p.name, char: p.char, dug: p.saved, st: p.stSaved, ip: p.ip, x: p.x, z: p.z,
-        hid: p.hid, eq: p.eq, st2: p.st2, local: p.local, founder: p.founder ? 1 : 0, inv: todayInv(p.inv, Date.now()) });
+        hid: p.hid, eq: p.eq, st2: p.st2, local: p.local, founder: p.founder ? 1 : 0, inv: carryInv(p.inv, Date.now()) });
     } catch (e) { /* closed */ }
   }
   cast(msg, except) {
@@ -197,6 +198,7 @@ export class Room extends DurableObject {
     const p = this.players.get(ws);
     if (!p) return;
     this.players.delete(ws);
+    if (p.local > 0) this.ctx.waitUntil(flushCrew([p], this.crewCtx));   // their last dirt to their Local
     this.cast(JSON.stringify({ t: 'l', sid: p.sid }));
     if (unsaved(p)) this.persist(null, p);
     p.left = true; p.ws = null;
@@ -215,12 +217,14 @@ export class Room extends DurableObject {
       if (p.moved) { p.moved = false; ps.push(posRow(p)); }
       if (p.stNew) { p.stNew = false; send(ws, { t: 's', stats: p.st }); }
       if (now - p.lastMsg > N.idleKickSec * 1000) { this.kick(ws, 4000, 'idle'); continue; }
+      this.inv.tick(p, now);   // the day turned while seated: today's shift stamp
       if (p.eqNew) { p.eqNew = false; es.push({ t: 'e', sid: p.sid, eq: p.eq.slice() }); }
       // save every minute (N.saveEverySec), or sooner once a fifth more has been dug than is safely stored
       const more = p.dug - p.saved;
       if (unsaved(p) && (now - p.savedAt > N.saveEverySec * 1000 || (more > Math.max(6, 0.2 * p.saved) && now - p.savedAt > 10000))) this.persist(ws, p);
     }
     for (const ws of staleWatchers(this.watchers, now)) this.kick(ws, 4000, 'idle');
+    if (this.ticks % CREW.flushTicks === 0 && this.players.size) this.ctx.waitUntil(flushCrew(this.players.values(), this.crewCtx));
     for (const e of es) this.cast(JSON.stringify(e));   // the latest eq of each player who changed it this tick
     // ps is always there: older browsers read it without checking
     if (ps.length || this.ls.length || this.lk.length) {
@@ -251,16 +255,19 @@ export class Room extends DurableObject {
     const list = this.ops.splice(0), hits = this.hits.splice(0), calls = this.callN, co = this.coRows.splice(0), kills = this.killN, newDay = this.newDay;
     this.callN = 0; this.killN = 0; this.newDay = 0;
     const seated = [...this.players.values()], count = this.players.size + joining, tp = topRows(seated);
+    const rings = ringRows(this.rang, this.defs);   // f-shovel: piles a counted call rang this second
     const ask = (since, first) => ({ v: PROTO, room: this.name, site: this.site, count, since, rv: this.rv,
       ops: first ? list.map((o) => [o[0], o[1], o[2], o[3], o[5]]) : [], hits: first ? hits : [], calls: first ? calls : 0, co: first ? co : [],
-      kills: first ? kills : 0, newDay: first ? newDay : 0, here: hereRows(seated, this.defs), tp: first ? tp : [], rp: first ? this.voice.reports() : [] });
+      kills: first ? kills : 0, newDay: first ? newDay : 0, here: hereRows(seated, this.defs), tp: first ? tp : [], rp: first ? this.voice.reports() : [], rings: first ? rings : [] });
     const v2 = (r) => { if (!r || r.v !== PROTO) throw staleReply(); return r; };   // a World from another build: drop its answer whole
     let sent = false;
     try {
       const now0 = Date.now();
       let res = v2(await this.world.sync(ask(this.since, true)));
       sent = true;
-      for (const p of creditOps(list, res.vols, res.vw)) this.persist(null, p);   // left while their last bites were on the way: one save
+      for (const p of creditOps(list, res.vols, res.vw, (q, w, v) => this.inv.credit(q, w, v, now0))) this.persist(null, p);   // left while their last bites were on the way: one save
+      for (const [p, m] of stampOps(list, res.vols, res.vw, this.defs, now0, { inv: this.inv })) if (p.ws) send(p.ws, m);   // vote stamps
+      for (const w of rings) this.cast(JSON.stringify(ringMsg(w)));
       const added = new Set(res.reg ? this.takeReg(res.rv, res.reg) : []);
       const restarted = !!this.epoch && res.epoch !== this.epoch;
       let whole = this.since === 0;

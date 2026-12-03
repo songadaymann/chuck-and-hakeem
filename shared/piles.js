@@ -103,15 +103,17 @@ export const lOf = (size) => lFor(size);
 export const gridOf = (L) => ({ L, size: 64 * L, cells: Math.round(47 * L) + 1, peak: 31 * L, radius: 30 * L });
 
 // The layer schedule for a person pile whose site opened at `openedMs` and has spent `pausedMs` not open since:
-// every DUES date between the opening and the primary is a layer; the layers take equal slices of the pile
-// (g.progress units, share of the whole pile) up to TUNE.layerTop, and the last one, due at the primary, takes it
-// to CFG.dirt.doneAt (reaching that is "dug"). Due dates move later by the paused time; the primary never moves.
-// Returns [{ dueMs, to, final? }] in date order.
+// every DUES date between the opening and the primary is a layer ("layers by filing quarter"), and the last layer is
+// due at the primary. Layers are sliced by TIME (S3b; the lead's reading of decision 12, recorded for the owner): each
+// layer's share of the pile (g.progress units) is in proportion to the days it covers, counted from the site's open
+// time, so a filing date d sits at doneAt * (d - opened) / (primary - opened) (never above TUNE.layerTop); the last
+// layer takes it to CFG.dirt.doneAt (reaching that is "dug"). Due dates move later by the paused time (the slices do
+// not change); the primary never moves. Returns [{ dueMs, to, final? }] in date order.
 export function layersFor(rec, openedMs, pausedMs = 0) {
   const primary = Date.parse(rec.primary);
   if (!Number.isFinite(primary)) return [];
-  const dues = DUES.map(dueMs).filter((t) => t > openedMs && t < primary);
-  const out = dues.map((t, i) => ({ dueMs: Math.min(primary, t + Math.max(0, pausedMs)), to: TUNE.layerTop * (i + 1) / dues.length }));
+  const dues = DUES.map(dueMs).filter((t) => t > openedMs && t < primary), span = primary - openedMs;
+  const out = dues.map((t) => ({ dueMs: Math.min(primary, t + Math.max(0, pausedMs)), to: Math.min(TUNE.layerTop, CFG.dirt.doneAt * (t - openedMs) / span) }));
   out.push({ dueMs: primary, to: CFG.dirt.doneAt, final: true });
   return out;
 }

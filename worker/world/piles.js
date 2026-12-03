@@ -22,7 +22,9 @@ export const tKey = (id) => `p:${id}:t`;
 export const topKey = (w) => `top:${w}`;
 export const TOP_N = 20;
 // States an admin may hold a pile in; 7 (changed) is a one-off halving and the pile goes on.
-export const HOLDS = new Set([ST.in, ST.out, ST.archived]);
+export const HOLDS = new Set([ST.in, ST.out, ST.archived, ST.won, ST.lost, ST.ducked]);   // W2 integration: vote results listed statically (S6)
+// f-shovel ring (events.js ringIn sets ringUntil and ringX = EV.ring.mul): a bite on a rung pile is worth ringX more
+const ringMul = (rt, now) => (rt.ringUntil > now && rt.ringX > 0 ? rt.ringX : 1);
 const sig = (v) => (Number.isFinite(v) ? Number(v.toPrecision(3)) : 0);
 const clean = (o) => { for (const k of Object.keys(o)) if (o[k] === undefined) delete o[k]; return o; };
 
@@ -102,7 +104,9 @@ export function paceState(core, rt, now) {
   return {
     w: rt.w, kind: rt.kind, total: rt.grid.total, left: rt.grid.left, vol0: rt.vol0, since: s.since, base: s.base, deadline: deadlineOf(core, rt),
     state: s.hold === ST.in ? 'in' : s.hold === ST.out ? 'out' : 'play', fixed: c.fixed, q: rt.q, diggers: rt.diggers,
-    rec: rt.def, st: s.hold != null && HOLDS.has(s.hold) ? s.hold : s.hold === ST.changed ? ST.changed : s.st,
+    // W2 integration: an event with its own layer list (cloture preset) is paced on those layers, not the registry's
+    rec: Array.isArray(rt.def.lay) && rt.def.lay.length ? undefined : rt.def, ...(Array.isArray(rt.def.lay) && rt.def.lay.length ? { layers: rt.layers } : {}),
+    st: s.hold != null && HOLDS.has(s.hold) ? s.hold : s.hold === ST.changed ? ST.changed : s.st,
     openedAt: s.openedAt, siteOpen: isLive(core, rt.site), pausedMs: s.pausedMs || 0, lastTick: s.lastTick,
     k: s.k, kAt: s.kAt, kPaused: s.kPaused, kBase: s.kBase, pend: s.pend, primary: primaryMs(rt),
   };
@@ -115,19 +119,21 @@ export const autoOf = (core, rt) => modeOf(core, rt) === 'deadline' && rt.s.hold
 export function mulOf(core, rt, tier, now) {
   const c = ctlOf(core, rt);
   const mode = modeOf(core, rt);
-  if (mode === 'deadline') return c.fixed != null ? c.fixed : pace.mulOf(paceState(core, rt, now), c, tier);
+  const ring = ringMul(rt, now);
+  if (mode === 'deadline') return (c.fixed != null ? c.fixed : pace.mulOf(paceState(core, rt, now), c, tier)) * ring;
   if (rt.held) return 0;
   if (rt.s.hold === ST.out) return P.superRate;
-  if (c.fixed != null) return c.fixed;
+  const f = Number.isFinite(rt.f) ? rt.f : 1;   // W2 integration: dig-ahead rate factor from pace.tick (S3b)
+  if (c.fixed != null) return c.fixed * f * ring;
   const q = mode === 'quota' ? pace.quota.q(c) : rt.q;
-  return digMul(q, tier, [c.min, c.max, c.boost]);
+  return digMul(q * f, tier, [c.min, c.max, c.boost]) * ring;
 }
 
 // The state a pile shows: an admin hold, else the site's (sealed while shut, rest while resting), else its pacing state.
 export function stOf(core, rt) {
   const s = rt.s;
   if (s.hold != null && HOLDS.has(s.hold)) return s.hold;
-  if (!isOpen(core, rt.site)) return ST.sealed;
+  if (!isOpen(core, rt.site)) return rt.grid.done ? ST.dug : ST.sealed;   // W2 integration: a dug pile at a closed site stays dug
   if (!isLive(core, rt.site)) return rt.grid.done ? ST.dug : ST.rest;
   if (s.hold === ST.changed && (s.st === ST.open || s.st === ST.rest || s.st === ST.final)) return ST.changed;   // the sign says why (pl mul0 0 = resting)
   return s.st;
@@ -169,6 +175,7 @@ export function tickPile(core, rt, now) {
     }
     if (r.missed > 0) { s.missed = (s.missed || 0) + r.missed; rt.dirty = true; }
     rt.mul0 = r.mul;
+    rt.f = Number.isFinite(r.f) ? r.f : (r.mul > 0 ? 1 : 0);
     rt.gate = Number.isFinite(r.gate) ? r.gate : D.doneAt;
     rt.held = mode !== 'deadline' && (r.mul === 0 || rt.grid.progress >= rt.gate - 1e-12) && s.hold !== ST.out;
     for (const d of r.deliver || []) pour(core, rt, d, now);
@@ -207,6 +214,7 @@ export function halve(core, rt, now) {
 
 // Set by admin: hold a pile in st 5/6/13, change it (7: halve once), or let it go (null).
 export function setSt(core, rt, st, now) {
+  if (rt.kind === 'event' && (rt.s.hold === ST.won || rt.s.hold === ST.lost || rt.s.hold === ST.ducked)) return false;   // W2 integration: a resolved vote stays resolved
   if (st === null) { rt.s.hold = null; }
   else if (st === ST.changed) { if (rt.s.hold !== ST.changed) { rt.s.hold = ST.changed; halve(core, rt, now); } }
   else if (HOLDS.has(st)) rt.s.hold = st;

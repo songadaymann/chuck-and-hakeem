@@ -1,0 +1,16 @@
+{
+  "st": "WY",
+  "name": "Wyoming",
+  "registration": {
+    "text": "Wyoming by law, cannot accept this form unless State law is changed.",
+    "daysBefore": null,
+    "form": "national mail form",
+    "srcUpdated": "2006-03-01",
+    "src": [
+      "https://www.eac.gov/sites/default/files/eac_assets/1/6/Federal_Voter_Registration_ENG.pdf"
+    ],
+    "asOf": "2026-12-02",
+    "ok": null
+  },
+  "primary": null
+}

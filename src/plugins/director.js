@@ -383,7 +383,7 @@ export async function init(game) {
         .concat(TOOLS.map((t) => load(`/models/tools/${t.id}.glb`))));
       // a clean slate: full piles, shut mounds that stay shut, nobody about, both clocks set back from NOW
       // (the clocks read Date.now(), so the offset below cancels it: under the recorder the two are the same moment)
-      for (const f of game.fields) f.reset();
+      for (const f of game.fields) { f.reset(); f.follow = false; }   // digs for show are never pulled back to the server's pile
       for (const m of lob.mounds) lob.set(m, 0, true);
       for (const a of lob.agents) a.hp = 0;
       lob.waves = 1e9;

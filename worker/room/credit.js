@@ -4,6 +4,7 @@ import { NONE_W } from '../../shared/proto.js';
 import { byW } from './mirror.js';
 import { invOf } from './inv.js';
 import { dayOf } from './msgs.js';
+import { gridOf } from '../../shared/piles.js';
 
 // hid: a player's id on public top lists. First 10 characters of base32(sha256(code + ':hid')). Computed here, sent
 // to the World with top-list rows, never to a browser (BUILD-SPEC §2.5).
@@ -26,14 +27,16 @@ export function pcOf(v) {
 
 // The World's answer to a batch of ops: vols[i] m3 to op i's player, vw[i] the pile it came off. The lifetime total and
 // the per-pile total both grow; a player who left while their bites were in flight is returned to be saved once.
-export function creditOps(list, vols, vw) {
+// boost (optional, inv.credit): (p, w, v) -> the m3 to credit for v off pile w (away/home boosts; the pile is unchanged).
+export function creditOps(list, vols, vw, boost) {
   const gone = new Set();
   if (!Array.isArray(vols)) return gone;
   vols.forEach((v, i) => {
     if (!(v > 0) || !list[i]) return;
     const p = list[i][4];
-    p.dug += v; p.credit = true;
     const w = Array.isArray(vw) ? vw[i] : NONE_W;
+    if (typeof boost === 'function') { const b = boost(p, w, v); if (b > 0) v = b; }
+    p.dug += v; p.credit = true;
     if (Number.isInteger(w) && w !== NONE_W) { p.pc.set(w, (p.pc.get(w) || 0) + v); p.pcNew.set(w, (p.pcNew.get(w) || 0) + v); p.pcTop.add(w); }
     if (p.left) gone.add(p);
   });
@@ -100,7 +103,7 @@ export function hereRows(players, defs) {
   const out = [];
   for (const d of defs || []) {
     if (!Number.isFinite(d.x) || !Number.isFinite(d.z)) continue;
-    const r = (d.size ?? 64 * (d.L || 1)) / 2;
+    const r = gridOf(d.L > 0 ? d.L : 1).size / 2;   // W2 integration: def.size is a volume multiple, not metres
     let n = 0;
     for (const p of players) if (Math.abs(p.x - d.x) <= r && Math.abs(p.z - d.z) <= r) n++;
     if (n) out.push([d.w, n]);

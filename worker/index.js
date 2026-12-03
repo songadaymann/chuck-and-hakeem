@@ -5,6 +5,7 @@ import { CODE_ALPHABET } from '../shared/config.js';
 import { CLOSE_UPDATE, PROTO, NONE_W } from '../shared/proto.js';
 import { joinParams, seatOf } from './room/msgs.js';
 import { watchRoom } from './room/watch.js';
+import { handleVoice } from './sfu.js';
 import SHELL_THEME from '../mann-cool-shell-theme.json';
 export { World } from './world.js';
 export { Room } from './room.js';
@@ -89,6 +90,8 @@ export default {
       if (!got || got.error) return tag(Response.json({ error: 'not found' }, { status: 404, headers: { 'Cache-Control': 'no-store' } }));
       return tag(Response.json(got, { headers: { 'Cache-Control': 'public, max-age=5' } }));
     }
+    // proximity voice relay (V1): answers 503 until a relay is configured; voice itself stays off until the admin switch
+    if (path === '/api/voice') return tag(await handleVoice(req, env));
     if (path === '/api/status') {
       // answered from memory for five seconds at a time, so hammering this URL never reaches the World
       const now = Date.now();

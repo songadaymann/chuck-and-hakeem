@@ -1,0 +1,16 @@
+{
+  "st": "WA",
+  "name": "Washington",
+  "registration": {
+    "text": "Online and mail registration forms must be received by an elections official no later than 8 days before the election. Register in person any time during business hours and before 8:00 p.m. on Election Day.",
+    "daysBefore": null,
+    "form": "national mail form",
+    "srcUpdated": "2025-01-17",
+    "src": [
+      "https://www.eac.gov/sites/default/files/eac_assets/1/6/Federal_Voter_Registration_ENG.pdf"
+    ],
+    "asOf": "2026-12-02",
+    "ok": null
+  },
+  "primary": null
+}

@@ -1,0 +1,27 @@
+{
+  "st": "HI",
+  "name": "Hawaii",
+  "registration": {
+    "text": "10 days before the election.",
+    "daysBefore": 10,
+    "form": "national mail form",
+    "srcUpdated": "2021-10-10",
+    "src": [
+      "https://www.eac.gov/sites/default/files/eac_assets/1/6/Federal_Voter_Registration_ENG.pdf"
+    ],
+    "asOf": "2026-12-02",
+    "ok": null
+  },
+  "primary": {
+    "date": "2028-08-12",
+    "inferred": true,
+    "office": "senate",
+    "pile": "schatz-hi",
+    "text": "NOT SET YET. HAWAII'S RULE IS THE SECOND SATURDAY IN AUGUST.",
+    "src": [
+      "https://en.wikipedia.org/wiki/2028_United_States_Senate_elections"
+    ],
+    "asOf": "2026-12-02",
+    "ok": null
+  }
+}

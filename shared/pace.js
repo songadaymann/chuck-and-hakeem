@@ -97,9 +97,11 @@ export function tune(p, c, t, now, force) {
 //   registry record, to work them out here), p.deliveries ([[dueMs, vol]], piles.js deliveriesFor) or p.rec + p.vol0,
 //   p.vol0 (m3 as the pile first stood; default total).
 // Rules:
-//   - gates: a layer cannot be dug past its target (`to`, share of the whole pile) before its due date; the pile then
-//     rests (st 2) until the date, and the next layer opens. The final layer is held `finalHold` short of done until
-//     the primary (st 3, k-primary: "the final layer cannot be finished before then"); after it, done is st 4.
+//   - gates: a layer's target (`to`, share of the whole pile) is met before its due date at the full rate; after that
+//     the pile is dug ahead into the next layer at TUNE.aheadMul of the rate (st 1, tick's non-enumerable `f` says
+//     so), never past the next layer's own gate; only there does it rest (st 2) until the date, when the next layer
+//     opens. aheadMul 0 (and events) rest at the target, as S3 had it. The final layer is held `finalHold` short of
+//     done until the primary (st 3, k-primary: "the final layer cannot be finished before then"); after it, done is st 4.
 //   - layers count from the site's actual open time and pause while it is not open (pausedMs grows; due dates move).
 //   - a layer whose date passes before its target is reached is missed. It adds dirt to the next delivery only if its
 //     site was open at least TUNE.missMinDays of it: missFrac x the shortfall, at most missCap of the pile. When no
@@ -217,24 +219,36 @@ function tickLayered(mode, p, c, now) {
   }
   // no delivery date left to carry it (delivery dates do not move with a pause, layer dates do): it lands now
   if (s.pend > 0 && !dels.some(([at]) => at > now)) { deliver.push({ w: p.w, vol: s.pend, at: now, why: 'missed' }); s.pend = 0; }
-  const l = list[s.k], gate = gateOf(list, s.k, now, holdOf(p, c)), held = prog >= gate - 1e-12;
+  const l = list[s.k], hold = holdOf(p, c);
+  let gate = gateOf(list, s.k, now, hold), f = 1;
+  // dig ahead (S3b): a layer met before its date does not rest; it can be dug on into the next layer, up to that
+  // layer's gate, at aheadMul of the rate (each m3 ahead costs 1/aheadMul as many shovel-seconds). Not past the final
+  // layer's hold, not for events (their layers are the cloture preset's own clock), and only in 'quota' mode: in
+  // 'layers' mode the tuner aims q at layer k and gives 0 once it is met, so digging ahead there would show an open
+  // pile at the floor rate (c.min) instead of a resting one.
+  const aheadMul = mode !== 'quota' ? 0 : c.aheadMul ?? (p.kind === 'event' ? 0 : TUNE.aheadMul);
+  if (!l.final && aheadMul > 0 && s.k < list.length - 1 && prog >= gate - 1e-12) { gate = gateOf(list, s.k + 1, now, hold); f = aheadMul; }
+  const held = prog >= gate - 1e-12;
   const q = mode === 'quota' ? quota.q(c) : p.q ?? 0;
-  const mul = held ? 0 : p.fixed != null ? p.fixed : digMul(q, 0, [c.min, c.max, c.boost]);
+  const mul = held ? 0 : p.fixed != null ? p.fixed * f : digMul(q * f, 0, [c.min, c.max, c.boost]);
   const st = doneOf(p) ? ST.dug : held ? (l.final ? ST.final : ST.rest) : p.st === ST.changed ? ST.changed : ST.open;
-  return shaped({ st, mul, k: s.k, deliver, layerDue: l.dueMs, missed, gate }, s);
+  return shaped({ st, mul, k: s.k, deliver, layerDue: l.dueMs, missed, gate, f: held ? 0 : f }, s);
 }
-// The six keys of the fixed shape stay the only enumerable ones; `gate` and `s` ride along, not enumerable.
+// The six keys of the fixed shape stay the only enumerable ones; `gate`, `f` and `s` ride along, not enumerable.
 function shaped(r, s) {
-  const { gate, ...rest } = r;
+  const { gate, f, ...rest } = r;
   Object.defineProperty(rest, 'gate', { value: gate, enumerable: false });
+  Object.defineProperty(rest, 'f', { value: f ?? (rest.mul > 0 ? 1 : 0), enumerable: false });
   Object.defineProperty(rest, 's', { value: s, enumerable: false });
   return rest;
 }
 
 // One pacing step for one pile. Pure: reads p and c, returns the fixed shape; the caller stores what it needs.
 //   { st, mul, k, deliver: [{w, vol, at, why: 'delivery'|'missed'}], layerDue, missed }
-// plus, for layers/quota, two NON-ENUMERABLE extras (so Object.keys still gives exactly the six): `gate` (share of the
-// pile it may be dug to now: clamp digs there) and `s` (the pile state to store back into p:<id>:s: k, kAt, kPaused,
+// plus, for layers/quota, NON-ENUMERABLE extras (so Object.keys still gives exactly the six): `gate` (share of the
+// pile it may be dug to now: clamp digs there), `f` (the rate factor in force: 1, TUNE.aheadMul while digging ahead,
+// 0 when held; mul already includes it, so a caller that works out a tier's bite from q must use digMul(q * f, tier))
+// and `s` (the pile state to store back into p:<id>:s: k, kAt, kPaused,
 // kBase, pend, pausedMs, lastTick). Sealed (st 0, mul 0) while there is no openedAt (unless explicit p.layers are given
 // and p.st is not sealed). Deliveries are applied by the caller
 // (left = min(total, left + vol), bump gen, frame 13).
@@ -244,3 +258,27 @@ export function tick(mode, p, c, now) {
   }
   return tickLayered(mode, p, c, now);
 }
+
+// ---- sites: openMax by sustained crowd, and the convoy (S3b rules; worker/world/sites.js and simweek both use these)
+//
+// openMax (w-three): TUNE.openMax, plus one for every TUNE.perOpen people online on average over the last
+// TUNE.sustainDays (an exponential average, so one busy evening does not open a site and a quiet night does not shut
+// one), capped at TUNE.openMaxCap. Lowering it never closes a site; it only stops new openings.
+// A slot frees only when a site's piles are all finished (dug, in, out or archived): a resting site keeps its slot.
+// The convoy (t-convoy): one national meter aimed at the next sealed site (earliest primary first). People at the
+// senator sites move it, digging or not (TUNE.convoyMilesPerSiteHour road miles per person-hour), so it follows the
+// size of the crowd, not the layer gates; dirt and calls may add to it (convoyMilesPerM3, convoyMilesPerCall). When it
+// has driven the site's road miles the site opens if a slot is free, else it parks there and the site opens the moment
+// one frees. It keeps counting while parked: miles past a stop carry over to the next leg.
+export const sites = {
+  // the crowd average after `dtMs` more of `online` people (prev null: start from this figure)
+  crowdAvg(prev, online, dtMs) {
+    if (!Number.isFinite(prev)) return online;
+    return prev + (online - prev) * (1 - Math.exp(-Math.max(0, dtMs) / (TUNE.sustainDays * DAY)));
+  },
+  openMax(avg) { return Math.max(0, Math.min(TUNE.openMaxCap, TUNE.openMax + Math.floor(Math.max(0, avg) / TUNE.perOpen))); },
+  // road miles the convoy moves for `siteSec` person-seconds at the senator sites, `m3` real m3 dug and `calls` logged
+  convoyMiles({ siteSec = 0, m3 = 0, calls = 0 } = {}) {
+    return siteSec / 3600 * TUNE.convoyMilesPerSiteHour + m3 * (TUNE.convoyMilesPerM3 || 0) + calls * (TUNE.convoyMilesPerCall || 0);
+  },
+};

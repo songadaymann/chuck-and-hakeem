@@ -1,7 +1,7 @@
 import '@fontsource/silkscreen/latin-400.css';
 import '@fontsource/silkscreen/latin-700.css';
 import * as THREE from 'three';
-import { CFG, randomName, validName, validCode, digMul } from './config.js';
+import { CFG, randomName, validName, validCode, digMul, toolShare } from './config.js';
 import { snap, ps1ify, FONT } from './ps1.js';
 import { load } from './assets.js';
 import { DirtGrid } from '../shared/grid.js';
@@ -52,7 +52,7 @@ const game = {
   // Per pile, in game.fields order, from the World's row for it (proto.js PL): its state code (proto.js ST), what one
   // bite counts for right now (rate), the pace (q, au, pm), whether the server calls it dug (dn), its clock, and how
   // many people dig it across every room (dg).
-  st: [], rate: [], q: [], au: [], pm: [CFG.pace.min, CFG.pace.max, CFG.pace.boost], dn: [], deadlines: [], told: [], notice: '',
+  st: [], rate: [], m0: [], q: [], au: [], pm: [CFG.pace.min, CFG.pace.max, CFG.pace.boost], dn: [], deadlines: [], told: [], notice: '',
   // the numbers that grow with the crowd: cubic metres everyone has dug in total, people on each pile right now, calls made to Congress
   tot: 0, dg: [], calls: 0, nests: 0, kills: 0,
   // the lobbies' dirt bomb in progress here, if any: { id, i, w, lobby, start, hit, end } in this browser's Date.now() (see CFG.bomb);
@@ -87,11 +87,12 @@ const game = {
       const r = P.reg.row(p.w) || {}, d = p.def, st = P.reg.st(p.w);
       this.st[i] = st;
       this.rate[i] = Number.isFinite(r.mul0) && r.mul0 > 0 ? r.mul0 : CFG.pace.solo;
+      this.m0[i] = Number.isFinite(r.mul0) ? r.mul0 : null;   // the server's raw tier-0 rate (0: resting or at a layer gate)
       this.q[i] = r.q || 0; this.au[i] = !!r.au; this.dg[i] = r.dg || 0;
       this.dn[i] = st === ST.dug || st === ST.won;
       this.deadlines[i] = fixedDeadline ?? (r.deadlineMs || d.deadline || r.dueMs || Date.parse(d.primary) || Infinity);
     });
-    for (const a of [this.st, this.rate, this.q, this.au, this.dg, this.dn, this.deadlines, this.told]) a.length = Math.min(a.length, n);
+    for (const a of [this.st, this.rate, this.m0, this.q, this.au, this.dg, this.dn, this.deadlines, this.told]) a.length = Math.min(a.length, n);
   },
   // News from the server (hi, w): each pile's row, the pace, the crowd's totals, the bomb here, every mound's health.
   world(m, first) {
@@ -133,9 +134,13 @@ const game = {
     const f = this.piles.at(x, z), i = f ? this.fields.indexOf(f) : -1;
     if (f && this.status(i) === 'buried') {
       // same sum as the server: your share of the pile's allowed speed, multiplied up by your tool
-      const rate = this.au[i] && this.net.online ? digMul(this.q[i] || 0, this.player.toolIndex, this.pm) : this.rate[i] || 1;
-      vol += f.dig(x, z, r, depth * rate) / rate;
-      if (rate < 1) f.scuff(x, z, r, depth * (1 - rate));   // the rest of the bite, for show (CFG.feel)
+      // Online, a layered/quota pile goes at the server's own rate (pl mul0, scaled to this tool); 0 = resting or at a
+      // layer gate: a scuff for show, nothing dug and nothing sent (W2 integration, C2's problem-5 root cause).
+      const tier = this.player.toolIndex, m0 = this.m0[i];
+      const rate = this.au[i] && this.net.online ? digMul(this.q[i] || 0, tier, this.pm)
+        : this.net.online && m0 != null ? m0 * toolShare(tier, this.pm[2]) / toolShare(0, this.pm[2]) : this.rate[i] || 1;
+      if (rate > 0) vol += f.dig(x, z, r, depth * rate) / rate;
+      if (rate < 1) f.scuff(x, z, r, depth * (1 - Math.max(0, rate)));   // the rest of the bite, for show (CFG.feel)
     }
     if (vol > 0) { const y = this.surface(x, z); this.puff(x, y + 0.3, z, Math.min(22, 8 + r * 3), r); this.dirty = true; this.net.dig(x, z, k, bought); this.bus.emit('dig', { x, y, z, r, vol, tier: this.player.toolIndex, tool: CFG.tools[this.player.toolIndex] }); }
     return vol;

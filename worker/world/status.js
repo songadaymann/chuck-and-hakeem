@@ -6,7 +6,7 @@
 import { CFG } from '../../shared/config.js';
 import { SITES } from '../../shared/piles.js';
 import { ST_NAMES } from '../../shared/proto.js';
-import { siteSt, openMaxOf, convoyOf, isLive } from './sites.js';
+import { siteSt, openMaxOf, convoyOf, isLive, seasonOf } from './sites.js';
 import { stOf } from './piles.js';
 import { statusEvents } from './events.js';
 import { nextDue } from './calendar.js';
@@ -45,7 +45,7 @@ export function status(core, now) {
     piles: [...core.piles.values()].sort((a, b) => a.w - b.w).map((rt) => pileStatus(core, rt)),
     giants: giantsOf(core),
     events: statusEvents(core, now),
-    season: { n: CFG.season.n, name: CFG.season.name, ends: CFG.season.ends, goals: CFG.season.goals },
+    season: seasonOf(core, now),
     moundsOpen: [...core.mounds.values()].reduce((n, m) => n + m.hp.filter((h) => h > 0).length, 0),
   };
 }

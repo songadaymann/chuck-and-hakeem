@@ -1,0 +1,16 @@
+{
+  "st": "MN",
+  "name": "Minnesota",
+  "registration": {
+    "text": "Delivered by 5:00 p.m. 21 days before the election (there is also election day registration at polling places).",
+    "daysBefore": null,
+    "form": "national mail form",
+    "srcUpdated": "2023-11-24",
+    "src": [
+      "https://www.eac.gov/sites/default/files/eac_assets/1/6/Federal_Voter_Registration_ENG.pdf"
+    ],
+    "asOf": "2026-12-02",
+    "ok": null
+  },
+  "primary": null
+}

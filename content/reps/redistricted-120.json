@@ -1,0 +1,19 @@
+{
+  "note": "STATES WHOSE HOUSE DISTRICTS FOR THE 120TH CONGRESS (SEATED 2027-01-03) ARE NOT THE 119TH LINES IN THE CENSUS FILE WE SHIP. build_reps.mjs --congress 120 READS THIS: WHILE ONLY A 119TH CENSUS ZIP FILE EXISTS, A ZIP IN A STATE LISTED WITH map:'new' GETS THE STATE ONLY (SENATORS, AND HOUSE.GOV'S STREET LOOKUP FOR THE HOUSE MEMBER), NEVER A DISTRICT NUMBER THAT NOW BELONGS TO SOMEONE ELSE. DRAFT: EVERY ENTRY IS verify:true UNTIL CHECKED AGAINST THE CLERK'S 120TH MEMBER LIST OR A CENSUS 120TH RELATIONSHIP FILE.",
+  "asOf": "2026-12-02",
+  "src": ["https://en.wikipedia.org/wiki/2025%E2%80%932026_United_States_redistricting"],
+  "states": [
+    { "st": "TX", "map": "new", "why": "2025 legislative map; a lower court blocked it, the Supreme Court stayed that ruling, used in 2026.", "verify": true },
+    { "st": "CA", "map": "new", "why": "Proposition 50 (November 2025) map, used in 2026.", "verify": true },
+    { "st": "NC", "map": "new", "why": "October 2025 legislative map, allowed by a federal panel, used in 2026.", "verify": true },
+    { "st": "OH", "map": "new", "why": "October 2025 Ohio Redistricting Commission map, used in 2026.", "verify": true },
+    { "st": "UT", "map": "new", "why": "court-ordered map after the Utah Supreme Court ruling, used in 2026.", "verify": true },
+    { "st": "FL", "map": "new", "why": "map signed 2026-05-04 after Louisiana v. Callais.", "verify": true },
+    { "st": "TN", "map": "new", "why": "2026 map enacted after Louisiana v. Callais.", "verify": true },
+    { "st": "LA", "map": "new", "why": "replacement map after Louisiana v. Callais; the May primary was suspended to redraw.", "verify": true },
+    { "st": "AL", "map": "new", "why": "legislative map allowed by the Supreme Court on 2026-06-02.", "verify": true },
+    { "st": "MO", "map": "same", "why": "2025 map kept off the 2026 ballot by the courts; voters rejected it (Proposition A, November 2026).", "verify": true },
+    { "st": "VA", "map": "same", "why": "the April 2026 amendment was voided by the Virginia Supreme Court on 2026-05-08.", "verify": true },
+    { "st": "MD", "map": "unknown", "why": "special session called for 2026-08-03 to 05 on redistricting; outcome not found in the source.", "verify": true }
+  ]
+}

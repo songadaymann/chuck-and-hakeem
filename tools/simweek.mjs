@@ -14,12 +14,12 @@
 //             --return 0.5  --session 8 (minutes)  --duty 0.6  --seed 1
 // v2 pacing:  --q (default TUNE.quotaQ)  --open ny,pa,nv  --start 2026-12-20T17:00:00Z  --days N  --every 30 (days a row)
 //             --ladder now|proposed (tiers 0-9 as today, or with the proposed 10-12)  --json (print results as JSON)
-//             --slices contract|time (layer shares as piles.js layersFor gives them, or in proportion to open time)
 //             --pause 60:21[,200:7] (every site closed from day 60 for 21 days, ...)
+//             --pick bite|even (arrivals choose a pile weighted by what a bite there is worth, or evenly)
 // --start pins one open date for --solve and --check too (otherwise they use every TUNE.simStarts date).
 // Model assumptions (not measured): sessions log-normal round `session` minutes, `duty` of a session spent digging,
 // half of arrivals returning (returning players keep their lifetime total; the pool starts from tools/fixtures/tiers.json),
-// arrivals go to a random open site with dirt to dig (or the Capitol), one pile per site. Lobbyists, mounds, bombs,
+// arrivals go to an open site with dirt to dig, weighted by what a bite there is worth (or the Capitol), one pile per site. Lobbyists, mounds, bombs,
 // boosts (away, home plates) and vote piles are not modelled. Tiers 10-12 use placeholder machine sizes until K5.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -138,25 +138,13 @@ export function pileSet() {
   });
 }
 
-// The layer list simweek digs to. slices 'contract' (the default) is whatever piles.js layersFor gives, which the World
-// uses; pace.js works it out itself from the record, as for the World. At F0 that is equal slices: every layer the same
-// share of the pile, however long it is (a 42-day first layer takes as much as a 108-day one). slices 'time' is S3's
-// proposal for F0: each layer's share in proportion to the open time it covers (simweek only until layersFor adopts
-// it; passed to pace.js as explicit layers). Once layersFor makes time slices the two modes agree.
-export function layersOf(rec, openedAt, pausedMs = 0, slices = 'contract') {
-  const list = layersFor(rec, openedAt, pausedMs);
-  if (slices !== 'time' || list.length < 2) return list;
-  const base = layersFor(rec, openedAt, 0), n = base.length - 1;
-  const span = base.slice(0, n).map((l, i) => l.dueMs - (i ? base[i - 1].dueMs : openedAt)), all = span.reduce((a, b) => a + b, 0);
-  let cum = 0;
-  return list.map((l, i) => (l.final ? l : { ...l, to: TUNE.layerTop * (cum += span[i]) / all }));
-}
 // The most of the pile the schedule allows gone at `t`, worked out from the layer list alone (not pace.js gateOf), so
-// check 2 has an oracle that does not share code with the gate it checks.
-function allowedAt(list, t, hold) {
+// check 2 has an oracle that does not share code with the gate it checks. With digging ahead (TUNE.aheadMul > 0) a
+// layer may be dug on into the next one, never past the next one's own limit (the final hold, before the primary).
+function allowedAt(list, t, hold, ahead = TUNE.aheadMul > 0) {
+  const lim = (i) => (list[i].final && t < list[i].dueMs ? Math.max(i ? list[i - 1].to : 0, list[i].to - hold) : list[i].to);
   for (let i = 0; i < list.length; i++) {
-    const l = list[i];
-    if (t < l.dueMs) return l.final ? Math.max(i ? list[i - 1].to : 0, l.to - hold) : l.to;
+    if (t < list[i].dueMs) return ahead && !list[i].final && i + 1 < list.length ? lim(i + 1) : lim(i);
   }
   return D.doneAt;
 }
@@ -167,7 +155,7 @@ const realFrom = (mul0, tier) => clamp(mul0 / shareOf(0) * shareOf(tier), PM[0],
 export function simulate(o = {}) {
   const avg = o.avg ?? TUNE.refAvg, q = o.q ?? TUNE.quotaQ, trend = o.trend ?? 'flat', hub = o.hub ?? TUNE.hubShare;
   const duty = o.duty ?? 0.6, back = o.back ?? 0.5, median = (o.session ?? 8) * 60, sigma = 1, meanSession = median * Math.exp(sigma * sigma / 2);
-  const tierOfDug = o.ladder === 'proposed' ? tierOfProposed : tierFor, slices = o.slices ?? 'contract';
+  const tierOfDug = o.ladder === 'proposed' ? tierOfProposed : tierFor;
   const start = Date.parse(o.start ?? TUNE.simStart), openFirst = o.open ?? TUNE.openFirst;
   // closures (every site at once): [[fromDay, days], ...] after the start; and no digging at all before noDigUntil
   const pauses = (o.pauses || []).map(([d, n]) => [start + d * DAY, start + (d + n) * DAY]), noDigUntil = o.noDigUntil ?? -Infinity;
@@ -186,11 +174,11 @@ export function simulate(o = {}) {
   const openPile = (p, t) => {
     p.openedAt = p.opened = t; p.dels = deliveriesFor(p.rec, p.vol0, t, c.deliveryFrac ?? TUNE.deliveryFrac);
     Object.assign(p, { k: 0, kAt: t, kPaused: 0, kBase: 0, pend: 0, pausedMs: 0, lastTick: t, st: ST.open });
-    p.layers = layersOf(p.rec, t, 0, slices);
+    p.layers = layersFor(p.rec, t, 0);
   };
   for (const id of openFirst) if (bySite.get(id)) openPile(bySite.get(id), start);
   const queue = piles.filter((p) => p.openedAt == null).sort((a, b) => a.primary - b.primary);   // convoy order: next primary first
-  let miles = 0, milesAll = 0, onlineHour = [], maxOpen = TUNE.openMax, siteMin = 0, lockedMin = 0, stopped = false;
+  let miles = 0, milesAll = 0, crowdAvg = null, maxOpen = TUNE.openMax, maxSeen = TUNE.openMax, siteMin = 0, lockedMin = 0, stopped = false;
   const convoy = [];
   const turnout = (t) => {
     const hourET = ((t / 3600e3 - 5) % 24 + 24) % 24, day = (t - start) / DAY;
@@ -207,9 +195,8 @@ export function simulate(o = {}) {
     for (const p of piles) {
       if (p.openedAt == null || p.st === ST.dug) continue;
       const pendBefore = p.pend;
-      // contract slices: pace.js works the layers out from the record (and moves them by the pause) as the World does
-      const input = slices === 'contract' ? p : { ...p, rec: undefined, layers: layersOf(p.rec, p.openedAt, p.pausedMs, slices) };
-      const r = pace.tick('quota', { ...input, deliveries: p.dels, siteOpen: open, kind: 'person' }, c, t);
+      // pace.js works the layers out from the record (and moves them by the pause) as the World does
+      const r = pace.tick('quota', { ...p, deliveries: p.dels, siteOpen: open, kind: 'person' }, c, t);
       Object.assign(p, r.s);
       let addMiss = 0;
       for (const d of r.deliver) { p.left = Math.min(p.total, p.left + d.vol); p.delivered += d.vol; if (d.why === 'delivery') p.deliveries++; else addMiss += d.vol; }
@@ -235,9 +222,18 @@ export function simulate(o = {}) {
     //    capped at the gate tick gave; check 2 then compares the pile with the schedule worked out independently
     let moved = 0;
     const digNow = t >= noDigUntil;
+    // which pile a digger goes to: o.pick 'bite' (default) weights each diggable pile by what a bite there is worth
+    // (players drift to where digging counts: a pile dug ahead at aheadMul draws aheadMul as many); 'even' picks evenly
+    const sumMul = diggable.reduce((a, p) => a + p.mul, 0);
+    const pick = (list) => {
+      if ((o.pick ?? 'bite') === 'even' || !(sumMul > 0)) return list[Math.floor(rand() * list.length)];
+      let u = rand() * sumMul;
+      for (const p of list) if ((u -= p.mul) <= 0) return p;
+      return list[list.length - 1];
+    };
     for (const h of here) {
       if (h.hub) continue;
-      if (!h.pile || !diggable.includes(h.pile)) h.pile = digNow && diggable.length ? diggable[Math.floor(rand() * diggable.length)] : null;
+      if (!h.pile || !diggable.includes(h.pile)) h.pile = digNow && diggable.length ? pick(diggable) : null;
       // minutes at the sites, and how many of them had no senator pile to dig (everything resting, final or dug)
       siteMin += M; if (!h.pile) lockedMin += M;
       if (h.who.fresh) {
@@ -255,17 +251,20 @@ export function simulate(o = {}) {
     }
     for (const p of piles) {
       if (p.openedAt == null || p.dugAt != null) continue;
-      const allowed = allowedAt(layersOf(p.rec, p.openedAt, p.pausedMs, slices), t, hold);
+      const allowed = allowedAt(layersFor(p.rec, p.openedAt, p.pausedMs), t, hold);
       if (pace.progressOf(p) > allowed + 1e-9) p.overGate++;
     }
-    // 4. convoy and openMax: dirt moved drives the convoy to the next site; it opens when a slot is free
-    onlineHour.push(here.length); if (onlineHour.length > TUNE.sustainMin * 60 / STEP2) onlineHour.shift();
-    maxOpen = Math.min(TUNE.openMaxCap, TUNE.openMax + Math.floor(Math.min(...onlineHour) / TUNE.perOpen));
-    miles += moved * TUNE.convoyMilesPerM3; milesAll += moved * TUNE.convoyMilesPerM3;
+    // 4. convoy and openMax (pace.js sites): people at the sites drive the convoy to the next site; it opens when a slot
+    //    is free (a site holds its slot until its pile is dug), else parks; openMax follows the week's average crowd
+    crowdAvg = pace.sites.crowdAvg(crowdAvg, here.length, STEP2 * 1000);
+    maxOpen = pace.sites.openMax(crowdAvg); maxSeen = Math.max(maxSeen, maxOpen);
+    const atSites = here.filter((h) => !h.hub).length, add = pace.sites.convoyMiles({ siteSec: atSites * STEP2, m3: moved });
+    miles += add; milesAll += add;
     const holding = piles.filter((p) => p.openedAt != null && p.st !== ST.dug).length;
     const next = queue.find((p) => p.openedAt == null);
     if (next && miles >= siteById.get(next.site).miles) {
-      if (holding < maxOpen) { openPile(next, t); convoy.push({ site: next.site, at: t, miles: Math.round(miles) }); miles = 0; } else if (!next.parkedAt) next.parkedAt = t;
+      if (holding < maxOpen) { miles -= siteById.get(next.site).miles; openPile(next, t); convoy.push({ site: next.site, at: t, open: holding + 1, parked: next.parkedAt ?? null }); }
+      else if (!next.parkedAt) next.parkedAt = t;
     }
     sumOn += here.length; steps++;
     if (t + STEP2 * 1000 >= nextRow || t + STEP2 * 1000 >= end) {
@@ -277,7 +276,7 @@ export function simulate(o = {}) {
   // the share that reached onrampTier within their first onrampMin site minutes, and the median site minutes it took
   const tried = fresh.filter((f) => f.siteMin >= TUNE.onrampMin), reached = fresh.filter((f) => f.tOn != null).map((f) => f.tOn).sort((a, b) => a - b);
   return {
-    o: { avg, q, trend, hub, duty, start, end, ladder: o.ladder ?? 'now', slices, pauses: o.pauses || [] }, rows, convoy, maxOpen,
+    o: { avg, q, trend, hub, duty, start, end, ladder: o.ladder ?? 'now', pick: o.pick ?? 'bite', pauses: o.pauses || [] }, rows, convoy, maxOpen, maxSeen,
     road: { miles: milesAll, next: queue.find((p) => p.openedAt == null)?.site ?? null, perDay: milesAll / ((end - start) / DAY) },
     piles: piles.map((p) => ({
       id: p.id, site: p.site, size: p.size, L: p.L, vol0: p.vol0, opened: p.opened, primary: p.primary, dugAt: p.dugAt,
@@ -295,7 +294,7 @@ export function simulate(o = {}) {
 const day = (ms) => (ms == null ? '-' : new Date(ms).toISOString().slice(0, 10));
 const pct = (v) => (v == null ? '-' : `${(100 * v).toFixed(0)}%`);
 function print(name, r) {
-  const extra = [r.o.slices !== 'contract' ? `slices ${r.o.slices}` : '', r.o.pauses.length ? `closed ${r.o.pauses.map(([d, n]) => `day ${d} for ${n} d`).join(', ')}` : ''].filter(Boolean).join(' | ');
+  const extra = [r.o.pick !== 'bite' ? `pick ${r.o.pick}` : '', r.o.pauses.length ? `closed ${r.o.pauses.map(([d, n]) => `day ${d} for ${n} d`).join(', ')}` : ''].filter(Boolean).join(' | ');
   console.log(`\n=== ${name}: about ${r.o.avg} online on average (${r.o.trend}), ${Math.round(r.o.hub * 100)}% at the Capitol | opens ${day(r.o.start)} | quota q ${r.o.q} m3 per shovel-second | ladder ${r.o.ladder}${extra ? ' | ' + extra : ''} ===`);
   console.log('pile             size  L     m3 (start) shovel-h   opened      layers met/missed(counted)  delivered m3 (miss)   at rest  lone shovel  dug on      primary');
   for (const p of r.piles) {
@@ -303,13 +302,13 @@ function print(name, r) {
       `${String(Math.round(p.delivered)).padStart(12)} ${`(${Math.round(p.missDirt)})`.padStart(8)}  ${(100 * p.restShare).toFixed(0).padStart(5)}%  x${p.shovelMul.toPrecision(2).padEnd(10)} ${day(p.dugAt).padEnd(10)}  ${day(p.primary)}` +
       `${p.dugAt == null ? `  (${(100 * p.prog).toFixed(1)}% dug at the end)` : ''}${p.pendLeft > 0 ? `  LOST ${Math.round(p.pendLeft)} m3 of miss dirt` : ''}`);
   }
-  if (r.convoy.length) console.log('convoy: ' + r.convoy.map((x) => `${x.site} opened ${day(x.at)}`).join(', '));
+  if (r.convoy.length) console.log('convoy: ' + r.convoy.map((x) => `${x.site} opened ${day(x.at)} (day ${Math.round((x.at - r.o.start) / DAY)}, site ${x.open} open${x.parked ? `, parked from ${day(x.parked)}` : ''})`).join(', ') + `; openMax reached ${r.maxSeen}`);
   const parked = r.piles.filter((p) => p.parkedAt != null && p.opened == null);
   if (parked.length) console.log('parked (convoy arrived, no free slot): ' + parked.map((p) => `${p.site} from ${day(p.parkedAt)}`).join(', '));
   if (r.road.next) {
     const need = siteById.get(r.road.next).miles;
     console.log(`convoy: ${Math.round(r.road.miles)} road miles in all (${r.road.perDay.toFixed(1)} a day); the next site, ${r.road.next}, is ${need} miles out` +
-      ` (at this crowd ${(need / Math.max(1e-9, r.road.perDay)).toFixed(0)} days; convoyMilesPerM3 ${TUNE.convoyMilesPerM3})`);
+      ` (at this crowd ${(need / Math.max(1e-9, r.road.perDay)).toFixed(0)} days; convoyMilesPerSiteHour ${TUNE.convoyMilesPerSiteHour})`);
   }
   console.log(`locked out: ${pct(r.lockShare)} of visitor-minutes at the sites had no senator pile to dig (all resting, final or dug)`);
   console.log(`${r.fresh} new codes; of the ${r.onrampTried} that spent ${TUNE.onrampMin}+ min at the sites, ${pct(r.onrampShare)} reached tier ${TUNE.onrampTier} within ${TUNE.onrampMin} site minutes` +
@@ -319,12 +318,21 @@ function print(name, r) {
 // The open dates simweek solves and checks across (R1 could open anywhere in this window): --start pins one.
 const startsOf = (o) => (o.start ? [o.start] : TUNE.simStarts);
 
-// --solve q: the least q (2 significant figures, rounded up) at which the reference crowd has no counted miss, at
-// every open date in TUNE.simStarts, and also with every site closed for TUNE.simPause (a margin: one miss is never
-// caught up, see recoveryAvg, so a q that only just makes it at one turnout is not enough).
-const solveRuns = (o) => [...startsOf(o).map((start) => ({ start })), { start: startsOf(o)[0], pauses: TUNE.simPause }];
+// --solve q: the least q (2 significant figures, rounded up) at which the reference crowd has no counted miss at the
+// sites open on day one, at every open date in TUNE.simStarts, and also (a margin) with every site closed for
+// TUNE.simPause, and after missing the first layer outright (nobody digs until its date) it misses nothing more: one
+// missed layer is caught up within the next. Sites the convoy opens later are left out: they open late in the race
+// and get whatever time is left (see the table).
+const firstDay = (r) => r.piles.filter((p) => p.opened === r.o.start);
+const missOnly0 = (r) => firstDay(r).length > 0 && firstDay(r).every((p) => p.missed === 1 && p.dugAt != null);
+const solveRuns = (o) => [...startsOf(o).map((start) => ({ start })), { start: startsOf(o)[0], pauses: TUNE.simPause }, { start: startsOf(o)[0], recover: true }];
 export function solveQ(o = {}) {
-  const ok = (q) => solveRuns(o).every((x) => simulate({ ...o, ...x, q, days: undefined, stop: (p) => p.counted > 0 }).piles.every((p) => p.counted === 0));
+  const run1 = (q, x) => {
+    const start = Date.parse(x.start), noDigUntil = x.recover ? DUES.map(dueMs).find((t) => t > start) : undefined;
+    const r = simulate({ ...o, ...x, q, noDigUntil, days: undefined, stop: (p) => p.opened === start && (x.recover ? p.missed > 1 : p.counted > 0) });
+    return x.recover ? missOnly0(r) : firstDay(r).every((p) => p.counted === 0);
+  };
+  const ok = (q) => solveRuns(o).every((x) => run1(q, x));
   let lo = 1e-6, hi = 1;
   if (!ok(hi)) return null;
   for (let i = 0; i < 30 && hi / lo > 1.01; i++) { const mid = Math.sqrt(lo * hi); if (ok(mid)) hi = mid; else lo = mid; }
@@ -333,10 +341,10 @@ export function solveQ(o = {}) {
   q = Number(q.toPrecision(2));
   return ok(q) ? q : Number((q + e).toPrecision(2));
 }
-export function writeQ(q, slices = 'contract', file = new URL('../shared/tune.js', import.meta.url)) {
+export function writeQ(q, file = new URL('../shared/tune.js', import.meta.url)) {
   const src = readFileSync(file, 'utf8'), re = /^(\s*quotaQ:\s*)[^,]+,.*$/m;
   if (!re.test(src)) throw new Error('quotaQ line not found in shared/tune.js');
-  writeFileSync(file, src.replace(re, `$1${q}, // solved by simweek --solve q on ${new Date().toISOString().slice(0, 10)} (refAvg ${TUNE.refAvg}, opens ${TUNE.simStarts.map((s) => s.slice(0, 10)).join(' / ')} and a ${TUNE.simPause.map(([, n]) => n).join('+')}-day closure, ${slices} slices)`));
+  writeFileSync(file, src.replace(re, `$1${q}, // solved by simweek --solve q on ${new Date().toISOString().slice(0, 10)} (refAvg ${TUNE.refAvg}, opens ${TUNE.simStarts.map((s) => s.slice(0, 10)).join(' / ')} and a ${TUNE.simPause.map(([, n]) => n).join('+')}-day closure, first layer missed once)`));
 }
 
 // Shovel-seconds to dig a pile of `vol` m3 to done, measured through pace.tick: one pile with no gate short of done
@@ -363,9 +371,7 @@ export function shovelSeconds(vol, { q = TUNE.quotaQ, tier = 0, crowd = 1 } = {}
 export function recoveryAvg(o = {}) {
   const start = Date.parse(o.start ?? TUNE.simStart), noDigUntil = DUES.map(dueMs).find((t) => t > start);
   const ok = (avg) => {
-    const r = simulate({ ...o, avg, noDigUntil, days: undefined, stop: (p) => p.missed > 1 });
-    const first = r.piles.filter((p) => p.opened === start);
-    return first.length > 0 && first.every((p) => p.missed === 1 && p.dugAt != null);
+    return missOnly0(simulate({ ...o, avg, noDigUntil, days: undefined, stop: (p) => p.opened === start && p.missed > 1 }));
   };
   let lo = 1, hi = TUNE.refAvg * TUNE.busyMul * 4;
   if (!ok(hi)) return { avg: null, hi };
@@ -382,6 +388,8 @@ export function checks(o = {}) {
   starts.forEach((s, i) => { runs[i ? `reference ${s.slice(0, 10)}` : 'reference'] = simulate({ ...o, q, avg: ref, start: s }); });
   runs.busy = simulate({ ...o, q, avg: ref * TUNE.busyMul, start: starts[0] });
   runs.paused = simulate({ ...o, q, avg: ref, start: starts[0], pauses: TUNE.simPause });
+  // the first layer missed outright (nobody digs until its date): the reference crowd should miss nothing more
+  runs.recover = simulate({ ...o, q, avg: ref, start: starts[0], noDigUntil: DUES.map(dueMs).find((t) => t > Date.parse(starts[0])) });
   const refs = Object.entries(runs).filter(([k]) => k.startsWith('reference')).map(([, r]) => r);
   const out = [];
   const add = (n, name, pass, detail) => out.push({ n, name, pass: !!pass, detail });
@@ -404,10 +412,14 @@ export function checks(o = {}) {
   const prop = set.every((p, i) => near(hrs[i] / hrs[0], p.total / set[0].total) && near(p.total / set[0].total, p.L ** 3 / set[0].L ** 3, 0.03));
   add(3, 'shovel-hours grow with big money, in proportion to volume (~ L^3), not with the crowd', mono && prop && near(s3 / s1, 3) && near(s1x4, s1) && near(t6x3 / t6, 3),
     `3x volume ${(s3 / s1).toFixed(3)}x (tier 6 ${(t6x3 / t6).toFixed(3)}x), 4 diggers ${(s1x4 / s1).toFixed(3)}x; ` + set.map((p, i) => `${p.id} ${Math.round(hrs[i])} h`).join(', '));
-  // 4. winnable and losable: the reference crowd has no counted miss at any open date; the quiet crowd misses some
-  const refMiss = refs.map((r) => r.piles.reduce((s, p) => s + p.counted, 0)), quietMiss = runs.quiet.piles.reduce((s, p) => s + p.missed, 0);
-  add(4, `reference crowd (${ref} online) meets every layer at every open date; quiet (${(ref * TUNE.quietMul).toFixed(1)}) misses some`, refMiss.every((n) => n === 0) && quietMiss > 0,
-    `reference counted misses ${refMiss.map((n, i) => `${starts[i].slice(0, 10)} ${n}`).join(', ')}; quiet misses ${quietMiss}`);
+  // 4. winnable and losable: the reference crowd has no counted miss at the day-one sites at any open date, and when it
+  //    misses the first layer outright it catches up within the next (no other miss); the quiet crowd misses some.
+  //    Sites the convoy opens later are reported in the table, not checked: they get whatever time is left.
+  const refMiss = refs.map((r) => firstDay(r).reduce((s, p) => s + p.counted, 0)), quietMiss = runs.quiet.piles.reduce((s, p) => s + p.missed, 0);
+  const rec = firstDay(runs.recover);
+  add(4, `reference crowd (${ref} online) meets every layer at every open date, and catches up one missed layer within the next; quiet (${(ref * TUNE.quietMul).toFixed(1)}) misses some`,
+    refMiss.every((n) => n === 0) && missOnly0(runs.recover) && quietMiss > 0,
+    `reference counted misses ${refMiss.map((n, i) => `${starts[i].slice(0, 10)} ${n}`).join(', ')}; first layer missed: ${rec.map((p) => `${p.id} ${p.missed} missed, dug ${day(p.dugAt)}`).join(', ')}; quiet misses ${quietMiss}`);
   // 5. deliveries: dated, no bigger than one layer's slice of the pile, smaller each time (square root)
   const bad5 = [];
   for (const p of runs.reference.piles) {
@@ -427,10 +439,10 @@ export function checks(o = {}) {
     `locked out ${refs.map((r) => pct(r.lockShare)).join(' / ')} of visitor-minutes (max ${pct(TUNE.lockMax)})`);
   // 7. a layer counts as missed (adds dirt) only if its site was open >= missMinDays of it; and no counted miss dirt is
   //    ever lost (after a pause the last layers fall due after the last delivery date: it is delivered at once)
-  const rec = PILES.find((p) => p.id === 'schumer-ny'), vol0 = 1e5;
-  const due0 = layersFor(rec, Date.parse('2026-12-01T00:00:00Z'))[0].dueMs;
+  const sch = PILES.find((p) => p.id === 'schumer-ny'), vol0 = 1e5;
+  const due0 = layersFor(sch, Date.parse('2026-12-01T00:00:00Z'))[0].dueMs;
   const tryOpen = (daysBefore) => {
-    const openedAt = due0 - daysBefore * DAY, layers = layersFor(rec, openedAt), p = { w: rec.w, kind: 'person', total: vol0, left: vol0, vol0, openedAt, lastTick: due0 - 1000, layers, deliveries: [] };
+    const openedAt = due0 - daysBefore * DAY, layers = layersFor(sch, openedAt), p = { w: sch.w, kind: 'person', total: vol0, left: vol0, vol0, openedAt, lastTick: due0 - 1000, layers, deliveries: [] };
     const r = pace.tick('quota', p, { ...P, ...CFG.kinds.person, q }, due0 + 1000);
     return { missed: r.missed, adds: r.s.pend + r.deliver.filter((d) => d.why === 'missed').reduce((s, d) => s + d.vol, 0) };
   };
@@ -450,28 +462,37 @@ export function checks(o = {}) {
   return { q, runs, out, pass: out.every((x) => x.pass) };
 }
 
-function table(q, extra = {}) {
-  const t = (k, v, note) => console.log(`  ${k.padEnd(18)} ${String(v).padEnd(26)} ${note}`);
+function table(q, runs, extra = {}) {
+  const t = (k, v, note) => console.log(`  ${k.padEnd(18)} ${String(v).padEnd(30)} ${note}`);
+  const refs = Object.entries(runs).filter(([k]) => k.startsWith('reference')).map(([, r]) => r);
+  const fourth = (r) => r.convoy.find((x) => x.open > TUNE.openMax);
+  const conv = (r) => (fourth(r) ? `4th site (${fourth(r).site}) on day ${Math.round((fourth(r).at - r.o.start) / DAY)}` : 'never a 4th site') +
+    (r.convoy.length ? `; ${r.convoy.map((x) => `${x.site} ${day(x.at)}`).join(', ')}` : '');
   console.log('\nCalibration table for the owner (BUILD-SPEC §5.8):');
-  t('quotaQ', q, `real m3 per shovel-second at senator piles (solved across opens ${TUNE.simStarts.map((s) => s.slice(0, 10)).join(', ')})`);
+  t('layers', 'by time from the site\'s opening', 'each filing date at doneAt x (days since opening / days to the primary); the primary is the last layer (lead\'s assumption)');
+  t('quotaQ', q, `real m3 per shovel-second at senator piles (--solve q: opens ${TUNE.simStarts.map((s) => s.slice(0, 10)).join(', ')}, a ${TUNE.simPause.map(([, n]) => n).join('+')}-day closure, first layer missed once)`);
+  t('aheadMul', TUNE.aheadMul, 'a met layer is dug on into the next at this share of the rate, instead of resting');
+  t('locked out', refs.map((r) => pct(r.lockShare)).join(' / '), `reference crowd: visitor-minutes at the sites with no senator pile to dig (max ${pct(TUNE.lockMax)}); busy ${pct(runs.busy.lockShare)}, quiet ${pct(runs.quiet.lockShare)}`);
+  t('at rest', firstDay(runs.reference).map((p) => `${p.id.split('-')[0]} ${pct(p.restShare)}`).join(', '), 'reference crowd: share of the time each day-one pile cannot be dug');
   t('deliveryFrac', TUNE.deliveryFrac, 'share of a filing quarter\'s money delivered as dirt');
   t('missMinDays', TUNE.missMinDays, 'days a site must be open in a layer for a miss to count');
   t('missFrac / missCap', `${TUNE.missFrac} / ${TUNE.missCap}`, 'a counted miss adds this share of the shortfall, at most this share of the pile');
-  if (extra.recovery) t('recovery crowd', extra.recovery.avg == null ? `> ${extra.recovery.hi} online` : `${extra.recovery.avg} online`, 'smallest flat crowd that misses the first layer outright and still meets every later one (below it, one miss is never caught up)');
+  t('one missed layer', firstDay(runs.recover).every((p) => p.missed === 1) ? 'caught up within the next' : 'NOT caught up', `reference crowd, first layer missed outright: ${firstDay(runs.recover).map((p) => `${p.id.split('-')[0]} ${p.missed} missed`).join(', ')}`);
+  if (extra.recovery) t('recovery crowd', extra.recovery.avg == null ? `> ${extra.recovery.hi} online` : `${extra.recovery.avg} online`, 'smallest flat crowd that misses the first layer outright and misses nothing more');
   t('finalHold', TUNE.finalHold, 'share of the pile held back until the primary');
-  t('openMax', `${TUNE.openMax} (+1 per ${TUNE.perOpen} online for ${TUNE.sustainMin} min, cap ${TUNE.openMaxCap})`, 'sites open at once');
-  t('convoyMilesPerM3', TUNE.convoyMilesPerM3, 'road miles per real m3 dug');
+  t('openMax', `${TUNE.openMax} (+1 per ${TUNE.perOpen} online, ${TUNE.sustainDays}-day average, cap ${TUNE.openMaxCap})`, 'sites open at once (pace.js sites.openMax); a slot frees only when a site\'s piles are all finished');
+  t('convoy', `${TUNE.convoyMilesPerSiteHour} mi per person-hour at sites`, `miles past a stop carry over; road miles ${['az', 'ct', 'hi'].map((id) => `${id} ${siteById.get(id).miles}`).join(', ')}`);
+  if (extra.c60) t('  crowd 60', '', conv(extra.c60));
+  t('  crowd 15', '', conv(runs.reference));
+  t('  busy', '', conv(runs.busy));
+  const late = runs.reference.piles.filter((p) => p.opened != null && p.opened !== runs.reference.o.start);
+  if (late.length) t('late sites (15)', '', late.map((p) => `${p.id} opened ${day(p.opened)}, ${(100 * p.prog).toFixed(0)}% dug by the end, ${p.missed} missed`).join('; '));
   t('boostCap', TUNE.boostCap, 'no boost stacks past this');
   t('awayMul', `${TUNE.awayMul} for ${TUNE.awayMin} min after ${TUNE.awayDays} days`, 'r-away (not simulated)');
   t('homeMul', TUNE.homeMul, 'w-plates own-state bonus (not simulated)');
-  t('onramp', `tier ${TUNE.onrampTier} in ${TUNE.onrampMin} min`, `r-onramp target; at least ${pct(TUNE.onrampShare)} of new codes, locked out at most ${pct(TUNE.lockMax)} of site minutes`);
+  t('onramp', `tier ${TUNE.onrampTier} in ${TUNE.onrampMin} min`, `r-onramp target; at least ${pct(TUNE.onrampShare)} of new codes`);
   t('needs 10-12', NEEDS_PROPOSED.slice(10).map((n) => n.toExponential(1)).join(', '), 'proposed (shared/ladder.js NEXT_NEEDS)');
-  t('crowd model', `refAvg ${TUNE.refAvg}, hub ${TUNE.hubShare}, quiet x${TUNE.quietMul}, busy x${TUNE.busyMul}`, 'assumptions');
-  if (extra.time) {
-    const r = extra.time;
-    console.log(`  slices 'time'      reference crowd, layer shares in proportion to their open time (S3's proposal for F0's layersFor):` +
-      ` counted misses ${r.piles.reduce((s, p) => s + p.counted, 0)}, locked out ${pct(r.lockShare)}, at rest ${r.piles.filter((p) => p.opened != null).map((p) => `${p.id} ${pct(p.restShare)}`).join(', ')}`);
-  }
+  t('crowd model', `refAvg ${TUNE.refAvg}, hub ${TUNE.hubShare}, quiet x${TUNE.quietMul}, busy x${TUNE.busyMul}`, 'assumptions; arrivals pick a pile weighted by its bite (--pick even to compare)');
 }
 
 const isMain = !!process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
@@ -483,17 +504,17 @@ if (isMain) {
     // --pause 60:21[,200:7]  every site closed from day 60 for 21 days (and day 200 for 7)
     const pauses = args.pause ? args.pause.split(',').map((x) => x.split(':').map(Number)) : undefined;
     const o = { trend: args.trend, hub: args.hub !== undefined ? num('hub', TUNE.hubShare) : undefined, duty: num('duty', 0.6), back: num('return', 0.5), session: num('session', 8),
-      seed: num('seed', 1), start: args.start, days: args.days ? num('days', 0) : undefined, every: num('every', 30), ladder: args.ladder, slices: args.slices, pauses,
+      seed: num('seed', 1), start: args.start, days: args.days ? num('days', 0) : undefined, every: num('every', 30), ladder: args.ladder, pick: args.pick, pauses,
       open: args.open ? args.open.split(',') : undefined, q: args.q !== undefined ? num('q', TUNE.quotaQ) : undefined };
     if (args.solve) {
       const q = solveQ({ ...o, q: undefined });
       if (q == null) { console.log('no q up to 1 lets the reference crowd meet every layer'); process.exit(1); }
-      console.log(`solved quotaQ = ${q} (reference crowd ${TUNE.refAvg} online, no counted miss, opens ${startsOf(o).map((s) => s.slice(0, 10)).join(' / ')} and the closure run, ${o.slices ?? 'contract'} slices)`);
-      if (!args.dry) { writeQ(q, o.slices ?? 'contract'); console.log('wrote shared/tune.js'); }
+      console.log(`solved quotaQ = ${q} (reference crowd ${TUNE.refAvg} online, no counted miss at the day-one sites, opens ${startsOf(o).map((s) => s.slice(0, 10)).join(' / ')}, the closure run, and only the first layer missed when it is missed outright)`);
+      if (!args.dry) { writeQ(q); console.log('wrote shared/tune.js'); }
     } else if (args.check) {
       const r = checks(o);
       for (const [name, run] of Object.entries(r.runs)) print(name, run);
-      table(r.q, { recovery: recoveryAvg({ ...o, q: r.q }), time: simulate({ ...o, q: r.q, slices: 'time' }) });
+      table(r.q, r.runs, { recovery: recoveryAvg({ ...o, q: r.q }), c60: simulate({ ...o, q: r.q, avg: 60, start: startsOf(o)[0] }) });
       console.log('\nChecks:');
       for (const c of r.out) console.log(`  ${c.pass ? 'PASS' : 'FAIL'}  ${c.n}. ${c.name}: ${c.detail}`);
       console.log(r.pass ? '\nall checks pass' : '\nSOME CHECKS FAIL');

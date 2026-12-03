@@ -75,7 +75,7 @@ test('a pile clamped to doneAt by subtraction (an ulp short) still counts as dug
 });
 
 test('gates: a layer cannot be dug past its target before its date; then it rests; the next layer opens on the date', () => {
-  const at = L[0].dueMs - DAY;
+  const at = L[0].dueMs - DAY, C = { ...CFG.pace, ...CFG.kinds.person, aheadMul: 0 };   // resting gates (no digging ahead)
   const r = pace.tick('quota', pile(L[0].to), C, at);
   assert.equal(r.st, ST.rest); assert.equal(r.mul, 0); assert.equal(r.k, 0);
   assert.equal(r.gate, L[0].to);
@@ -83,6 +83,61 @@ test('gates: a layer cannot be dug past its target before its date; then it rest
   assert.equal(after.k, 1); assert.equal(after.missed, 0); assert.equal(after.st, ST.open); assert.ok(after.mul > 0);
   assert.equal(after.gate, L[1].to);
   assert.equal(after.s.kAt, L[0].dueMs);
+});
+
+test('dig ahead: a met layer is dug on into the next at aheadMul of the rate, up to the next gate, then rests', () => {
+  const at = L[0].dueMs - DAY, base = digMul(TUNE.quotaQ, 0, [C.min, C.max, C.boost]);
+  assert.ok(TUNE.aheadMul > 0 && TUNE.aheadMul < 1);
+  const full = pace.tick('quota', pile(L[0].to / 2), C, at);
+  assert.equal(full.st, ST.open); assert.equal(full.f, 1); assert.equal(full.mul, base); assert.equal(full.gate, L[0].to);
+  const ahead = pace.tick('quota', pile(L[0].to), C, at);
+  assert.equal(ahead.st, ST.open); assert.equal(ahead.k, 0); assert.equal(ahead.f, TUNE.aheadMul);
+  assert.equal(ahead.mul, digMul(TUNE.quotaQ * TUNE.aheadMul, 0, [C.min, C.max, C.boost]));
+  assert.ok(Math.abs(ahead.mul / base - TUNE.aheadMul) < 1e-9, 'a bite ahead is worth aheadMul of a normal bite');
+  assert.equal(ahead.gate, L[1].to);
+  assert.deepEqual(Object.keys(ahead).sort(), ['deliver', 'k', 'layerDue', 'missed', 'mul', 'st']);
+  // at the next layer's target it rests until the date; it never counts the next layer as met early
+  const rest = pace.tick('quota', pile(L[1].to), C, at);
+  assert.equal(rest.st, ST.rest); assert.equal(rest.mul, 0); assert.equal(rest.f, 0); assert.equal(rest.k, 0);
+  // the last ordinary layer digs ahead only to the final hold
+  const k = L.length - 2, last = pace.tick('quota', pile(L[k].to, { k, kAt: L[k - 1].dueMs, lastTick: L[k].dueMs - 2 * DAY }), C, L[k].dueMs - DAY);
+  assert.equal(last.f, TUNE.aheadMul); assert.ok(Math.abs(last.gate - (D.doneAt - TUNE.finalHold)) < 1e-12);
+  // events never dig ahead (their layers are the cloture preset's own clock)
+  const ev = pace.tick('quota', { ...pile(L[0].to), kind: 'event' }, C, at);
+  assert.equal(ev.st, ST.rest); assert.equal(ev.mul, 0);
+  // 'layers' mode never digs ahead: its tuner gives q 0 once layer k is met, so the pile rests (st 2, mul 0)
+  const lm = pace.tick('layers', { ...pile(L[0].to), q: 0 }, C, at);
+  assert.equal(lm.st, ST.rest); assert.equal(lm.mul, 0); assert.equal(lm.f, 0);
+});
+
+test('sites: openMax follows the week-long average crowd; the convoy moves with people at the sites', () => {
+  const H = 3600e3;
+  // the daily wave simweek uses (peak 9pm Eastern), sampled every 5 minutes for `days`
+  const run = (avg, days) => {
+    // seeded from 0, as worker/world/sites.js seeds it (a null seed would start at the first sample, the evening peak)
+    let a = 0, most = TUNE.openMax, at = null;
+    for (let t = 0; t < days * DAY; t += 300e3) {
+      const hourET = ((t / H - 5) % 24 + 24) % 24, online = avg * (1 + 0.75 * Math.cos(2 * Math.PI * (hourET - 21) / 24));
+      a = pace.sites.crowdAvg(a, online, 300e3);
+      const m = pace.sites.openMax(a);
+      if (m > most && at == null) at = t / DAY;
+      most = Math.max(most, m);
+    }
+    return { most, at, a };
+  };
+  const r15 = run(15, 120), r40 = run(40, 120), r60 = run(60, 40);
+  assert.equal(r15.most, TUNE.openMax, '15 online never raises openMax');
+  assert.equal(r40.most, TUNE.openMax, '40 online never raises openMax');
+  assert.equal(r60.most, TUNE.openMax + 1, '60 online raises it by one');
+  assert.ok(r60.at != null && r60.at > 7 && r60.at < 21, `60 online raises it after 1 to 3 weeks of sustain (day ${r60.at})`);
+  assert.equal(pace.sites.openMax(1e6), TUNE.openMaxCap);
+  assert.equal(pace.sites.crowdAvg(null, 7, 1e3), 7);
+  // 60 online, 75% of them at the sites, all day: the first leg (Arizona) takes 3 to 4 weeks; 15 online about 4x that
+  const perDay = (avg) => pace.sites.convoyMiles({ siteSec: avg * (1 - TUNE.hubShare) * DAY / 1000 });
+  const az = 2300, d60 = az / perDay(60), d15 = az / perDay(15);
+  assert.ok(d60 >= 21 && d60 <= 30, `crowd 60: ${d60.toFixed(1)} days`);
+  assert.ok(Math.abs(d15 / d60 - 4) < 1e-9);
+  assert.equal(pace.sites.convoyMiles({}), 0);
 });
 
 test('k-primary: the final layer is held short of done until the primary; st 4 only after it', () => {
@@ -126,7 +181,8 @@ test('missed layers: counted (and add dirt to the next delivery) only if the sit
   const miss = long.deliver.find((d) => d.why === 'missed'), del = long.deliver.find((d) => d.why === 'delivery');
   assert.ok(del && del.vol > 0 && del.at === dueMs(DUES[0]));
   assert.ok(miss && miss.vol > 0 && miss.w === schumer.w);
-  assert.equal(miss.vol, Math.min(TUNE.missCap * VOL, TUNE.missFrac * L[0].to * VOL));
+  const L0 = layersFor(schumer, due - (TUNE.missMinDays + 0.5) * DAY)[0];   // that pile's own first layer (time slices)
+  assert.equal(miss.vol, Math.min(TUNE.missCap * VOL, TUNE.missFrac * L0.to * VOL));
   assert.equal(long.s.pend, 0);
   // a layer that was met is never missed
   const met = pace.tick('quota', { ...opened(30), left: VOL * (1 - L[0].to) }, C, due + 1000);
@@ -219,7 +275,7 @@ test('layers mode: deadline maths aimed at the layer in force; tuneFor(deadline)
 
 test('tune.js: every calibration key the other packages read is there and sane', () => {
   for (const k of ['quotaQ', 'deliveryFrac', 'missMinDays', 'missFrac', 'missCap', 'layerTop', 'finalHold', 'openMax', 'openMaxCap', 'perOpen', 'sustainMin',
-    'convoyMilesPerM3', 'awayDays', 'awayMul', 'awayMin', 'homeMul', 'boostCap', 'onrampTier', 'onrampMin', 'refAvg', 'hubShare', 'quietMul', 'busyMul']) assert.ok(k in TUNE, k);
+    'convoyMilesPerM3', 'convoyMilesPerSiteHour', 'sustainDays', 'aheadMul', 'awayDays', 'awayMul', 'awayMin', 'homeMul', 'boostCap', 'onrampTier', 'onrampMin', 'refAvg', 'hubShare', 'quietMul', 'busyMul']) assert.ok(k in TUNE, k);
   assert.ok(TUNE.quotaQ > 0 && TUNE.quotaQ < 1);
   assert.ok(TUNE.layerTop < D.doneAt - TUNE.finalHold);
   // no tier the game has hits the clamp at the solved q

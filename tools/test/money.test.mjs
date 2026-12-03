@@ -37,14 +37,19 @@ test('quartersIn reads money windows', () => {
   assert.equal(quartersIn(undefined), 24);
 });
 
-test('layers: DUES between opening and primary, equal slices to layerTop, final at the primary to doneAt', () => {
+test('layers: DUES between opening and primary, time-proportional slices to layerTop, final at the primary to doneAt', () => {
   const p = PILES.find((x) => x.id === 'schumer-ny'), opened = Date.parse('2026-12-20T00:00:00Z');
   const L = layersFor(p, opened);
   const primary = Date.parse(p.primary);
   assert.equal(L.at(-1).dueMs, primary); assert.equal(L.at(-1).to, CFG.dirt.doneAt); assert.equal(L.at(-1).final, true);
   const mids = L.slice(0, -1);
   assert.equal(mids.length, DUES.map(dueMs).filter((t) => t > opened && t < primary).length);
-  assert.ok(Math.abs(mids.at(-1).to - TUNE.layerTop) < 1e-12);
+  // time slices: each filing date sits at doneAt x (days since opening / days to the primary), never above layerTop,
+  // so each layer's share of the pile is in proportion to the days it covers
+  for (const l of mids) assert.ok(Math.abs(l.to - Math.min(TUNE.layerTop, CFG.dirt.doneAt * (l.dueMs - opened) / (primary - opened))) < 1e-12);
+  const share = (i) => (L[i].to - (i ? L[i - 1].to : 0)) / (L[i].dueMs - (i ? L[i - 1].dueMs : opened));
+  for (let i = 1; i < L.length; i++) assert.ok(Math.abs(share(i) / share(0) - 1) < 1e-9, `layer ${i} slice per day`);
+  assert.ok(mids.at(-1).to <= TUNE.layerTop);
   for (let i = 1; i < L.length; i++) { assert.ok(L[i].dueMs > L[i - 1].dueMs); assert.ok(L[i].to > L[i - 1].to); }
   // opened later: fewer layers; paused: due dates move later, the primary does not
   assert.ok(layersFor(p, Date.parse('2027-05-01')).length < L.length);

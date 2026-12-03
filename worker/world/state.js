@@ -12,14 +12,14 @@ import { CFG, validName } from '../../shared/config.js';
 import { siteById, PILES } from '../../shared/piles.js';
 import { NONE_W } from '../../shared/proto.js';
 import { migrate } from './migrate.js';
-import { initSites, openMaxOf, openIds, isOpen, knownSite, tickSites, convoyOf, HUB } from './sites.js';
+import { initSites, openMaxOf, openIds, isOpen, knownSite, tickSites, convoyOf, seasonOf, HUB } from './sites.js';
 import { ensurePiles, tunePile, tickPile, activeOf, digAt, cellsSince, healPile, plRow, clientDef, offerTop, saveEntries, ctlOf } from './piles.js';
 import { bombTick, storming, siteStorm, bombNews } from './bombs.js';
 import { makeMounds, mKey, saveOf, shown, hit, openWaves } from './mounds.js';
 import { nextDue, runDue, upcoming, SAVE_MS } from './calendar.js';
 import { status, siteRows } from './status.js';
 import { applyAdmin, legacyAdmin, adminKeys } from './admin.js';
-import { event as eventCall, evRows, resRows } from './events.js';
+import { event as eventCall, evRows, resRows, loadEvents, ringIn, adminEvents } from './events.js';
 import { voiceIn, voiceOut } from './voice.js';
 
 const N = CFG.net, C = CFG.cost, P = CFG.pace;
@@ -78,6 +78,7 @@ export class WorldCore {
     this.sites = s.sites;
     if (s.changed) await st.put('sites', this.sites);
     await ensurePiles(this, t, true);
+    await loadEvents(this, t);   // W2 integration: event records and their piles, before the first tick
     await this.loadMounds();
     this.tick = 2; this.loaded = true;
     for (const rt of this.piles.values()) tunePile(this, rt, t, true);
@@ -191,6 +192,7 @@ export class WorldCore {
     if (now - this.lastCharge >= P.tuneSec * 1000) { if (this.rooms.size) this.charge(now, Math.min((now - this.lastCharge) / 1000, 60) * C.worldSec); this.lastCharge = now; }
     if (tickSites(this, now)) { this.dirty = true; await ensurePiles(this, now); await this.loadMounds(); }
     voiceIn(this, arg, now);
+    ringIn(this, site, arg.rings, now);   // f-shovel: piles a counted call rang
     const list = this.pilesAt(site);
     // what the room tells us about its people: call outcomes, who stands at which pile, top-list offers
     if (Array.isArray(arg.co)) {
@@ -247,7 +249,7 @@ export class WorldCore {
   map(now) {
     const open = new Set(openIds(this));
     return { sites: siteRows(this, now), piles: [...this.piles.values()].filter((rt) => open.has(rt.site)).map((rt) => plRow(this, rt, now)),
-      openMax: openMaxOf(this), convoy: convoyOf(this), cal: upcoming(now), season: { n: CFG.season.n, name: CFG.season.name, ends: CFG.season.ends } };
+      openMax: openMaxOf(this), convoy: convoyOf(this), cal: upcoming(now), season: { ...seasonOf(this, now), left: undefined } };   // left ticks every ms: not in `m`
   }
 
   // A room's copy of its site's piles after we restarted: { v:2, piles: [[w, gen, Uint16Array]] }.
@@ -343,7 +345,7 @@ export class WorldCore {
       spend: { day: this.spend.day, usd: this.spend.usd, limited: this.limited(now), stopAt: this.perDay() * C.stopMul },
       bomb: null, bombs: this.bomb2.n, lastBomb: this.bomb2.last, bombs2: openIds(this).flatMap((id) => bombNews(this, id, now)),
       moundHp: this.mounds.get(HUB)?.hp || [], waves: [...this.mounds.values()].reduce((n, m) => n + m.waves, 0),
-      ctl2: this.ctl2, reg: this.reg, sitesState: this.sites, adminKeys: adminKeys(), news: this.news.slice(-20),
+      ctl2: this.ctl2, reg: this.reg, sitesState: this.sites, adminKeys: adminKeys(), news: this.news.slice(-20), adminEvents: adminEvents(this, now),
       pileCtl: Object.fromEntries([...this.piles.values()].map((rt) => [rt.id, { ctl: ctlOf(this, rt), pl: plRow(this, rt, now), s: rt.s, layers: rt.layers, deliveries: rt.deliveries }])) };
   }
 }

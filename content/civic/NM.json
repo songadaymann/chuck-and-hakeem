@@ -1,0 +1,16 @@
+{
+  "st": "NM",
+  "name": "New Mexico",
+  "registration": {
+    "text": "28 days before the election.",
+    "daysBefore": 28,
+    "form": "national mail form",
+    "srcUpdated": "2026-08-27",
+    "src": [
+      "https://www.eac.gov/sites/default/files/eac_assets/1/6/Federal_Voter_Registration_ENG.pdf"
+    ],
+    "asOf": "2026-12-02",
+    "ok": null
+  },
+  "primary": null
+}
