@@ -11,7 +11,7 @@ import fs from 'fs';
 import { CFG, moundSpots } from '../shared/config.js';
 
 const args = process.argv.slice(2), flag = (k) => args.includes('--' + k), pos = args.filter((a) => !a.startsWith('--'));
-const N = Number(pos[0] || 200), SECS = Number(pos[1] || 20), BASE = pos[2] || 'ws://localhost:8787';
+const N = Number(pos[0] || 200), SECS = Number(pos[1] || 20), BASE = pos[2] || `ws://localhost:${process.env.DEV_PORT || 8795}`;
 const http = BASE.replace(/^ws/, 'http'), LOCAL = /^ws:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(BASE);
 const DIG = !flag('nodig'), CALLS = DIG && (LOCAL || flag('calls')), MOUNDS = moundSpots(), WARM = CFG.tools[1].need;
 let KEY = '';

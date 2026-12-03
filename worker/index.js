@@ -6,6 +6,8 @@ import SHELL_THEME from '../mann-cool-shell-theme.json';
 export { World } from './world.js';
 export { Room } from './room.js';
 export { Players } from './players.js';
+export { Desk } from './desk.js';
+export { Locals } from './locals.js';
 
 // The game answers at the root of its own address and also under mann.cool/leave/. The browser side uses relative
 // addresses throughout, so here the prefix simply comes off before anything is matched.

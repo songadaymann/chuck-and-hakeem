@@ -10,6 +10,15 @@ export class Players extends DurableObject {
     // the player's other counts (CFG.badges), added 2026-11-13 to tables that may already hold players
     const have = new Set(sql.exec('PRAGMA table_info(p)').toArray().map((c) => c.name));
     for (const c of ['kills', 'nests', 'saves']) if (!have.has(c)) sql.exec(`ALTER TABLE p ADD COLUMN ${c} INTEGER NOT NULL DEFAULT 0`);
+    // Founders (added at the R0 deploy, 2026-12): everyone who had dug anything before this code first ran on this shard.
+    // It runs here, before any add() can reach the shard, and only once (meta 'founders' records when), so later diggers
+    // are never founders. It only sets the new column; dug and the other totals are not touched.
+    if (!have.has('founder')) sql.exec('ALTER TABLE p ADD COLUMN founder INTEGER NOT NULL DEFAULT 0');
+    sql.exec('CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v)');
+    if (!sql.exec("SELECT 1 FROM meta WHERE k = 'founders'").toArray().length) {
+      sql.exec('UPDATE p SET founder = 1 WHERE dug > 0');
+      sql.exec("INSERT INTO meta (k, v) VALUES ('founders', ?)", Date.now());
+    }
   }
   load(code) {
     const rows = this.ctx.storage.sql.exec('SELECT dug, char, name, kills, nests, saves FROM p WHERE code = ?', code).toArray();

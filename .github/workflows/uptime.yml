@@ -35,8 +35,8 @@ jobs:
       - name: The shared dig answers, and spending is within budget
         run: |
           for i in 1 2 3; do
-            if curl -sS --fail --max-time 20 "$SITE/api/status" -o status.json && jq -e '.giants | length == 2' status.json > /dev/null; then
-              jq -c '{online, rooms, limited, giants: [.giants[] | {name, progress, state}]}' status.json
+            if curl -sS --fail --max-time 20 "$SITE/api/status" -o status.json && jq -e '((.v // 1) >= 2 and (.piles|type=="array")) or (.giants|length==2)' status.json > /dev/null; then
+              jq -c '{online, rooms, limited, piles: [(.piles // .giants // [])[] | {name: (.name // .id), progress: (.progress // 0), state: (.state // "?")}]}' status.json
               limited=$(jq -r '.limited // 0' status.json)
               if [ "$limited" = 2 ]; then echo "::error title=Spending guard: shared dig closed::Estimated spend is past twice today's budget; everyone is on practice piles until 00:00 UTC. Check /admin.html."; exit 1; fi
               if [ "$limited" = 1 ]; then echo "::error title=Spending guard: over budget::Estimated spend is past today's budget; nobody new is being seated until 00:00 UTC. Check /admin.html."; exit 1; fi
