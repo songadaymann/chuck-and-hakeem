@@ -1,20 +1,59 @@
 import { CFG } from './config.js';
-import { worldH } from './terrain.js';
+import { siteH } from './terrain.js';
+import { siteById } from './piles.js';
+import { propTop } from './props.js';
 
 const D = CFG.dirt, G = CFG.giant;
 
 function hash(i, j, seed) { const n = Math.sin(i * 127.1 + j * 311.7 + seed * 74.7) * 43758.5453; return n - Math.floor(n); }
 
-// One pile of dirt burying one giant: a grid of column heights that digging lowers. No rendering here, so the
-// server runs exactly the same code. Dirt only ever goes down, which is what makes syncing simple: any two copies
-// agree once each cell holds the lower of the two values.
+// Where a pile stands and what is under it, from any of the records a pile can come as (BUILD-SPEC §2.2):
+// - the old two-argument call, new DirtGrid(CFG.giants[i], i + 1): a legacy pile at the Capitol, L = 1, a bust;
+// - a registry record with `legacy: {x, z, seed}` (the archived pair): exactly the same pile;
+// - a pile def (or a registry record with a site slot): L, x, z, facing (radians, as three.js rotation.y),
+//   seed (or its wire number w), and a bust or a prop. A site's terrain sets the ground ('capitol' or level).
+export function geoOf(rec, seed) {
+  if (seed !== undefined) return { x: rec.x, z: rec.z, L: 1, facing: 0, seed, terrain: 'capitol', prop: null };
+  if (rec.legacy) return { x: rec.legacy.x, z: rec.legacy.z, L: 1, facing: 0, seed: rec.legacy.seed, terrain: 'capitol', prop: null };
+  const site = siteById.get(rec.site), slot = site?.slots?.[rec.slot ?? 0];
+  return {
+    x: rec.x ?? slot?.x ?? 0, z: rec.z ?? slot?.z ?? 0, L: rec.L ?? 1, facing: rec.facing ?? slot?.facing ?? 0,
+    seed: rec.seed ?? rec.w ?? 0, terrain: site?.terrain ?? rec.terrain ?? 'flat', prop: rec.prop?.id ?? null,
+  };
+}
+
+// What is under the dirt at a point: the site's ground (lawn, terrace or roof at the hub; level elsewhere), or the
+// body the pile buries: a bust (CFG.giant, times L) or a prop (shared/props.js, times L), turned to face `facing`.
+export function floorAtGeo(g, x, z) {
+  const f = siteH(g.terrain, x, z), L = g.L;
+  let dx = x - g.x, dz = z - g.z;
+  if (g.facing) { const c = Math.cos(g.facing), s = Math.sin(g.facing); [dx, dz] = [dx * c - dz * s, dx * s + dz * c]; }
+  const base = g.base ?? (g.base = siteH(g.terrain, g.x, g.z));
+  if (g.prop) { const t = propTop(g.prop, dx, dz, L); return t > -Infinity ? Math.max(f, base + t) : f; }
+  const hr = G.headR * L;
+  if (dx * dx + dz * dz < hr * hr) return Math.max(f, base + (G.height - 0.5) * L);                     // you can stand on the head
+  if ((dx / (G.torsoRX * L)) ** 2 + (dz / (G.torsoRZ * L)) ** 2 < 1) return Math.max(f, base + G.shoulderY * L);   // and on the shoulders
+  return f;
+}
+export const floorAt = (rec, x, z) => floorAtGeo(geoOf(rec), x, z);
+
+// One pile of dirt burying one giant (or prop): a grid of column heights that digging lowers. No rendering here, so
+// the server runs exactly the same code. Dirt only ever goes down, which is what makes syncing simple: any two copies
+// agree once each cell holds the lower of the two values (a dirt bomb is the one exception; see refill).
+// Everything scales with the pile's L: width 64 L, 47 L + 1 cells a side (so cells stay about 1.36 m), peak 31 L.
+// At L = 1 at the Capitol this is, number for number, the pile the game has always had.
 export class DirtGrid {
-  constructor(giant, seed) {
-    this.giant = giant;
-    const n = this.n = D.cells;
-    this.cell = D.size / (n - 1);
-    this.x0 = giant.x - D.size / 2;
-    this.z0 = giant.z - D.size / 2;
+  constructor(rec, seed) {
+    this.giant = rec;
+    const g = this.geo = geoOf(rec, seed), L = g.L;
+    const n = this.n = Math.round(47 * L) + 1;
+    this.L = L;
+    this.size = D.size * L;
+    this.peak = D.peak * L;
+    this.radius = D.radius * L;
+    this.cell = this.size / (n - 1);
+    this.x0 = g.x - this.size / 2;
+    this.z0 = g.z - this.size / 2;
     // doubles: when thousands dig at once each dig is scaled down to a sliver, and those slivers must still add up
     this.floor = new Float64Array(n * n);
     this.h0 = new Float64Array(n * n);
@@ -22,29 +61,24 @@ export class DirtGrid {
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const x = this.x0 + i * this.cell, z = this.z0 + j * this.cell, k = j * n + i;
       const f = this.floorAt(x, z);
-      const s = Math.max(0, 1 - (Math.hypot(x - giant.x, (z - giant.z) * 0.9) / D.radius) ** 2);
-      const lump = (hash(i, j, seed) - 0.5) * 1.6 * Math.min(1, s * 4);
+      const s = Math.max(0, 1 - (Math.hypot(x - g.x, (z - g.z) * 0.9) / this.radius) ** 2);
+      const lump = (hash(i, j, g.seed) - 0.5) * 1.6 * L * Math.min(1, s * 4);
       const edge = Math.min(i, j, n - 1 - i, n - 1 - j) === 0;
       this.floor[k] = f;
       // stored thickness is whole centimetres, so every copy of the pile starts from identical numbers
-      this.h0[k] = this.h[k] = f + Math.round((edge ? 0 : Math.max(0, D.peak * Math.pow(s, 0.8) + lump - f)) * 100) / 100;
+      this.h0[k] = this.h[k] = f + Math.round((edge ? 0 : Math.max(0, this.peak * Math.pow(s, 0.8) + lump - f)) * 100) / 100;
     }
     this.total = this.volume();
     this.left = this.total;
   }
 
   // What is under the dirt at a point: lawn, terrace or roof, or the giant himself.
-  floorAt(x, z) {
-    const dx = x - this.giant.x, dz = z - this.giant.z, f = worldH(x, z);
-    if (dx * dx + dz * dz < G.headR * G.headR) return Math.max(f, G.baseY + G.height - 0.5);            // you can stand on the head
-    if ((dx / G.torsoRX) ** 2 + (dz / G.torsoRZ) ** 2 < 1) return Math.max(f, G.baseY + G.shoulderY);   // and on the shoulders
-    return f;
-  }
+  floorAt(x, z) { return floorAtGeo(this.geo, x, z); }
 
   volume() { let v = 0; for (let k = 0; k < this.h.length; k++) v += this.h[k] - this.floor[k]; return v * this.cell * this.cell; }
   get progress() { return 1 - this.left / this.total; }
   get done() { return this.progress >= D.doneAt; }
-  inside(x, z) { return x >= this.x0 && z >= this.z0 && x <= this.x0 + D.size && z <= this.z0 + D.size; }
+  inside(x, z) { return x >= this.x0 && z >= this.z0 && x <= this.x0 + this.size && z <= this.z0 + this.size; }
 
   // The surface you see and stand on at a cell. The browser's pile lowers this by its own short-lived dents.
   top(k) { return this.h[k]; }
