@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { CFG } from './config.js';
+import { Board, stateOf, layerOf, nextDelivery, fmtDay, fmtM3, aheadPace, LIVE } from './piles/board.js';
+import { pileByW } from '../shared/piles.js';
 
 const $ = (id) => document.getElementById(id);
 const PHRASES = ["IT'S COMPLICATED", 'UNWAVERING SUPPORT', 'NOW IS NOT THE TIME', 'HAVE YOU SEEN OUR BROCHURE?', 'FREE TRIP FOR YOUR CONGRESSMAN', 'WE JUST WANT TO TALK', 'THINK OF YOUR DONORS'];
@@ -10,8 +12,13 @@ export const pctText = (p) => p.toFixed(5) + '%';
 export class Hud {
   constructor(game) {
     this.game = game; this.toastT = 0; this.toastPri = 0; this.acc = 0; this.bubbleT = 0; this.dying = []; this.says = []; this.moundsHtml = '';
-    // one placard per man: his face, how far out he is. His clock and bar float over his real head.
-    $('giants').innerHTML = CFG.giants.map((g) => `<div class="man" id="man-${g.id}"><canvas class="face" id="face-${g.id}" width="96" height="96"></canvas><b id="pct-${g.id}"></b><span>${g.name}</span><em id="tag-${g.id}"></em></div>`).join('');
+    // one placard per pile here: his face (or the prop's), how far along it is; its clock and bar float over the pile.
+    // Built on every `piles` event, after the core's own listeners have run (see placards()).
+    $('giants').replaceChildren();
+    this.shownPct = new Map(); this.pendT = new Map(); this.lastSrv = new Map();
+    game.bus.on('piles', () => queueMicrotask(() => this.placards()));
+    this.board = new Board(game);
+    this.hereCard();
     this.v = new THREE.Vector3();
     const agree = () => { game.player.fx.tos = 0; if (!game.over) game.lock(); };
     $('tosbtn').onclick = agree;
@@ -20,6 +27,47 @@ export class Hud {
   }
 
   face(id) { return $('face-' + id); }
+
+  // The placards in #giants, one per pile here (giant.cfg.id). A face canvas that already exists for a pile is moved
+  // into the new placard, not made again, so a portrait drawn into it stays. Runs again whenever someone else rewrote
+  // #giants (until main.js stops writing its own; see the C6 report).
+  placards() {
+    const g = this.game, box = $('giants'), list = g.piles?.list || [];
+    const key = list.map((p) => p.giant?.cfg.id + ':' + p.w).join('|');
+    if (box.dataset.key === key && box.querySelector('.man .pend')) return;
+    const old = new Map([...box.querySelectorAll('canvas.face')].map((c) => [c.id, c]));
+    for (const [id, c] of this.faces ||= new Map()) if (!old.has(id)) old.set(id, c);   // ours, if someone else replaced them
+    this.faces = new Map();
+    box.replaceChildren();
+    for (const p of list) {
+      const id = p.giant?.cfg.id; if (!id) continue;
+      const man = document.createElement('div'); man.className = 'man'; man.id = 'man-' + id; man.dataset.w = p.w;
+      let cv = old.get('face-' + id);
+      if (!cv) { cv = document.createElement('canvas'); cv.className = 'face'; cv.id = 'face-' + id; cv.width = cv.height = 96; }
+      this.faces.set(cv.id, cv);
+      const b = document.createElement('b'); b.id = 'pct-' + id;
+      const n = document.createElement('i'); n.className = 'n'; const pend = document.createElement('i'); pend.className = 'pend'; pend.setAttribute('aria-hidden', 'true');
+      b.append(n, pend);
+      const name = document.createElement('span'); name.textContent = p.def.kind === 'event' ? p.def.prop?.title || p.def.name : p.def.name;
+      const tag = document.createElement('em'); tag.id = 'tag-' + id;
+      man.append(cv, b, name, tag);
+      man.onclick = () => this.board.toggle(p.w);
+      box.append(man);
+    }
+    box.dataset.key = key;
+  }
+
+  // The here-card: the pile you are nearest (its layer and when it is due, the next delivery) and the way into its
+  // board. The strip: the other open sites' piles, one chip each (wide screens only).
+  hereCard() {
+    const here = $('here'); if (!here) return;
+    here.replaceChildren();
+    this.hereLines = document.createElement('div'); this.hereLines.className = 'lines';
+    const btn = document.createElement('button'), key = document.createElement('i'); btn.id = 'boardbtn'; btn.textContent = 'BOARD'; key.textContent = 'N'; btn.append(key);   // OWNER: button wording
+    btn.onclick = () => this.board.toggle(this.hereW ?? undefined);
+    here.append(this.hereLines, btn);
+    $('strip')?.addEventListener('click', (e) => { const w = Number(e.target.closest?.('[data-w]')?.dataset.w); if (Number.isInteger(w)) this.board.open(w); });
+  }
 
   // Take an element off the screen after this many seconds of game time (not wall time, so recordings stay in step).
   later(el, secs) { this.dying.push({ el, t: secs }); }
@@ -106,6 +154,7 @@ export class Hud {
     if (p.fx.slick > 0 && !slick) { slick = document.createElement('div'); slick.className = 'slick'; $('fx').append(slick); }
     if (p.fx.slick <= 0 && slick) slick.remove();
 
+    this.board.update(dt);
     if ((this.acc += dt) < 0.2) return;
     this.acc = 0;
     const n = g.net;
@@ -113,12 +162,9 @@ export class Hud {
     const line = n?.notice || (n?.online ? `${n.count.toLocaleString()} digging${slim ? '' : ' right now'}` + (g.tot > 0 ? ` · ${Math.round(this.totShown).toLocaleString()} m³${slim ? '' : ' dug together'}` : '') + (g.calls > 0 ? ` · ${g.calls.toLocaleString()} calls${slim ? '' : ' made'}` : '')
       : n?.full ? (n.everOnline ? `the dig is full right now: you are back in when a spot opens (retry in ${Math.max(0, Math.ceil(n.retryIn))}s)` : `the dig is full: warm up here, you join the real one when a spot opens (retry in ${Math.max(0, Math.ceil(n.retryIn))}s)`) : n?.everOnline ? 'reconnecting...' : g.solo ? 'practice dig: not shared' : g.started ? 'connecting to the shared dig...' : '');
     $('timer').textContent = g.notice ? `${g.notice}\n${line}` : line;
-    g.giants.forEach((gi, i) => {
-      const f = g.fields[i], id = gi.cfg.id, pct = Math.min(100, f.progress / CFG.dirt.doneAt * 100), st = g.status(i), sup = g.supercharged(i);
-      $('pct-' + id).textContent = st === 'dug' ? 'OUT' : pctText(pct);
-      $('man-' + id).className = 'man ' + (sup ? 'super' : st);
-      $('tag-' + id).textContent = st === 'dug' ? 'dug out in time' : st === 'lost' ? 'too late: he is in' : sup ? 'out in real life: finish it' : n?.online && g.dg[i] > 0 ? `${g.dg[i].toLocaleString()} digging` : '';
-    });
+    if ($('giants').dataset.key == null || !$('giants').querySelector('.man .pend') && g.giants.length) this.placards();
+    g.giants.forEach((gi, i) => this.placard(gi, i));
+    this.here(); this.strip();
     const open = g.lobby.mounds.filter((m) => m.hp > 0);
     const html = open.map((m) => `<div style="--c:${m.lobby.color === '#222222' ? '#777' : m.lobby.color}"><span>${m.lobby.name}</span><div class="bar"><i style="width:${Math.round(Math.min(100, m.hp / CFG.lobby.moundHp * 100))}%"></i></div></div>`).join('');
     if (html !== this.moundsHtml || !this.feedPlaced) { this.feedPlaced = true; $('mounds').innerHTML = this.moundsHtml = html; $('feed').style.top = Math.round(Math.max($('mounds').getBoundingClientRect().bottom, $('menubtn').getBoundingClientRect().bottom) + 6) + 'px'; }   // crowd news sits under the lobby list, however tall that is
@@ -136,13 +182,104 @@ export class Hud {
     this.map();
   }
 
+  // One placard, 5 times a second. Online the percentage is the server's pile (src/dirt.js), so it trails your own
+  // bites by a server round trip (1-2 s): while some of your digging is still on its way, a soft marker pulses beside
+  // the number ("sending"), and when the server's figure moves the number rolls up to it and ticks, like a ledger
+  // taking the entry. Under ?solo nothing is in flight and the number moves at once, as before.
+  placard(gi, i) {
+    const g = this.game, f = g.fields[i], id = gi.cfg.id, b = $('pct-' + id), man = $('man-' + id), tag = $('tag-' + id);
+    if (!f || !b || !man) return;
+    const p = g.piles?.list[i], def = p?.def || gi.cfg, row = p ? g.piles.reg.row(p.w) : null, w = p?.w ?? i;
+    const target = Math.max(0, Math.min(100, f.progress / CFG.dirt.doneAt * 100)), st = g.status(i), sup = g.supercharged(i), state = stateOf(def, row);
+    // roll the shown number toward the server's
+    let shown = this.shownPct.get(w);
+    const online = !!f.srv && f.follow !== false;
+    if (shown == null || !online || target < shown || target - shown < 1e-7) shown = target; else shown += (target - shown) * 0.55;
+    this.shownPct.set(w, shown);
+    const last = this.lastSrv.get(w);
+    if (online && last != null && target > last + 1e-9) { b.classList.remove('tick'); void b.offsetWidth; b.classList.add('tick'); }
+    this.lastSrv.set(w, target);
+    // your bites the server has not counted yet (m³), held on screen at least 0.6 s so it does not flicker
+    const pend = online && st === 'buried' && f.ahead ? f.ahead() : 0;
+    let pt = this.pendT.get(w) || 0;
+    pt = pend > 0.01 ? 0.6 : Math.max(0, pt - 0.2);   // 0.01 m³: below a hand shovel's bite, above float noise in the sum
+    this.pendT.set(w, pt);
+    b.classList.toggle('pending', pt > 0);
+    const n = b.firstChild; if (n) n.textContent = st === 'dug' ? (def.dir === 'bury' ? 'BURIED' : 'OUT') : pctText(shown);
+    man.className = 'man ' + (sup ? 'super' : st) + (state === 'ahead' ? ' ahead' : state === 'rest' ? ' rest' : '');
+    // the line under the name: the biggest thing true about the pile right now
+    const L = layerOf(def, row);
+    // OWNER: placard wording
+    tag.textContent = st === 'dug' ? (def.dir === 'bury' ? 'buried' : def.kind === 'event' ? 'won' : def.legacy ? 'dug out in time' : 'dug out')
+      : st === 'lost' ? (def.kind === 'event' ? 'lost' : 'too late: he is in') : sup ? 'out in real life: finish it'
+      : st === 'closed' ? 'permit pending'
+      : state === 'ahead' ? 'digging ahead'
+      : state === 'rest' ? `layer done · next ${fmtDay(L?.due || row?.dueMs, true)}`
+      : state === 'final' ? 'final layer: waits for the primary'
+      : g.net?.online && g.dg[i] > 0 ? `${g.dg[i].toLocaleString()} digging` : '';
+  }
+
+  // the here-card: the pile nearest you on this page
+  here() {
+    const g = this.game, box = $('here'), lines = this.hereLines;
+    if (!box || !lines) return;
+    const list = g.piles?.list || [], pos = g.player?.pos;
+    let best = null, d = Infinity;
+    for (const p of list) { if (!p.giant) continue; const dd = pos ? Math.hypot(pos.x - p.giant.x, pos.z - p.giant.z) : 0; if (dd < d) { d = dd; best = p; } }
+    this.hereW = best?.w ?? null;
+    box.hidden = !best;
+    if (!best) { if (lines.textContent) lines.replaceChildren(); return; }
+    const def = best.def, row = g.piles.reg.row(best.w), state = stateOf(def, row), i = best.i, out = [];
+    // OWNER: here-card wording
+    if (def.kind === 'event' || def.mode === 'deadline') {
+      const c = g.clock(i);
+      if (c && g.status(i) === 'buried') out.push(['', `${def.kind === 'event' ? 'VOTE CLOSES' : 'CLOCK'} ${c}`]);
+      if (def.kind === 'event') out.push(['dim', def.dir === 'bury' ? 'HEAP IT ON' : 'DIG IT AWAY']);
+    } else {
+      const L = layerOf(def, row);
+      if (state === 'ahead') out.push(['ahead', `DIGGING AHEAD · ${aheadPace()} PACE`]);
+      else if (state === 'rest') out.push(['rest', 'LAYER DONE: RESTING']);
+      else if (state === 'final') out.push(['rest', 'FINAL LAYER']);
+      // only a pile still being dug at a live site gets a layer and a next load (the World delivers to nothing else)
+      const live = LIVE.has(state) && g.status(i) !== 'dug';
+      if (L && live) out.push(['', `LAYER ${L.k + 1}/${L.n} · DUE ${fmtDay(L.due, true)}`]);
+      const nd = live ? nextDelivery(def) : null;
+      if (nd) out.push(['load', `NEXT LOAD ${fmtDay(nd.at, true)} +${fmtM3(nd.vol)}`]);
+    }
+    const key = out.map((l) => l.join(':')).join('|');
+    if (key === this.hereKey) return;
+    this.hereKey = key;
+    lines.replaceChildren(...out.map(([cls, t]) => { const e = document.createElement('div'); if (cls) e.className = cls; e.textContent = t; return e; }));
+  }
+
+  // the strip: other open sites' piles (m.piles rows), so you can see the whole map moving
+  strip() {
+    const g = this.game, box = $('strip');
+    if (!box) return;
+    const here = new Set((g.piles?.list || []).map((p) => p.w)), rows = g.piles?.reg.siteRows || [], chips = [];
+    for (const a of rows) {
+      const w = Array.isArray(a) ? a[0] : a?.w, rec = pileByW.get(w);
+      if (!rec || rec.legacy || here.has(w)) continue;
+      const r = Array.isArray(a) ? { w, st: a[1], k: a[6], prog1e5: a[8], layerProg1e5: a[9] } : a, state = stateOf({ mode: 'quota', kind: 'person' }, r);
+      chips.push([w, rec.name, ((r.prog1e5 || 0) / 1e5 / CFG.dirt.doneAt * 100).toFixed(2) + '%', state]);
+    }
+    const key = JSON.stringify(chips);
+    if (key === this.stripKey) return;
+    this.stripKey = key;
+    box.replaceChildren(...chips.map(([w, name, pct, state]) => {
+      const c = document.createElement('span'); c.dataset.w = w; c.className = 'chip ' + state; c.title = state === 'ahead' ? 'digging ahead' : state;
+      const nm = document.createElement('b'); nm.textContent = name; c.append(nm, ' ' + pct); return c;
+    }));
+  }
+
   map() {
     const g = this.game, c = $('map'), x = c.getContext('2d'), S = c.width, k = S / 450;
     // Drawn the way you first see it from the lawn: the Capitol at the top, the Mall below, Hakeem's side on the right.
     const at = (wx, wz) => [S / 2 + wx * k, S / 2 + (wz - 40) * k];
     x.clearRect(0, 0, S, S);
-    x.fillStyle = '#ead9b0'; let [a, b] = at(-70, -22); x.fillRect(a, b, 140 * k, 44 * k);
-    for (const f of g.fields) { [a, b] = at(f.giant.x, f.giant.z); x.fillStyle = f.done ? '#3fae5a' : '#8a5a2c'; x.beginPath(); x.arc(a, b, 5, 0, 7); x.fill(); }
+    let a, b;
+    if (!g.site || g.site.hub) { x.fillStyle = '#ead9b0'; [a, b] = at(-70, -22); x.fillRect(a, b, 140 * k, 44 * k); }   // the Capitol, at the hub only
+    for (const f of g.fields) { [a, b] = at(f.giant.x, f.giant.z); x.fillStyle = f.done ? '#3fae5a' : '#8a5a2c'; x.beginPath(); x.arc(a, b, 5 * Math.max(1, f.L || 1), 0, 7); x.fill(); }
     for (const m of g.lobby.mounds) if (m.hp > 0) { [a, b] = at(m.x, m.z); x.fillStyle = '#000'; x.fillRect(a - 4, b - 4, 9, 9); x.fillStyle = m.lobby.color === '#222222' ? '#777' : m.lobby.color; x.fillRect(a - 3, b - 3, 7, 7); }
     x.fillStyle = '#fff'; for (const r of g.net.remotes.values()) if (!(r.flags & 4)) { [a, b] = at(r.pos.x, r.pos.z); x.fillRect(a - 1, b - 1, 2, 2); }   // everyone else in your room
     x.fillStyle = '#f33'; for (const ag of g.lobby.agents) { [a, b] = at(ag.pos.x, ag.pos.z); x.fillRect(a - 1, b - 1, 3, 3); }

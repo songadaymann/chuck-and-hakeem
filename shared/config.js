@@ -68,7 +68,8 @@ export const CFG = {
            // Big machines draw them. By tool tier: how many more lobbyists (and how much faster they come), and how much
            // further they throw (so they can hit you before you run them over). Never more than `most` around anyone,
            // and a phone or tablet gets `touch` of everything, because each one is a whole animated person to draw.
-           tools: { n: [1, 1, 1, 1, 1.25, 1.5, 1.75, 2, 2.5, 3], range: [1, 1, 1, 1, 1, 1.2, 1.2, 1.4, 1.4, 1.6] },
+           // OWNER: tiers 10-12 (dragline, Bagger 293, tunnel borer) keep tier 9's count and throw further (first pass).
+           tools: { n: [1, 1, 1, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 3, 3, 3], range: [1, 1, 1, 1, 1, 1.2, 1.2, 1.4, 1.4, 1.6, 1.8, 2, 2.2] },
            most: 50, touch: 0.67,
            // Swarms are shared: a lobbyist sent after you is drawn on the screens of the people near you, and anyone can
            // swat it (the kill is passed round the room). So the numbers above are a crowd's worth, meant to be fought

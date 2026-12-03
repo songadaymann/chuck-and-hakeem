@@ -10,7 +10,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { makeSql } from './lib/sqlite.mjs';
 import * as S from '../../worker/players/schema.js';
 import { unlocksFor, eqAllowed, eqShape, MACHINE_TIER, GOLDEN_M3, EQ_NONE } from '../../shared/unlocks.js';
-import { NEEDS } from '../../shared/ladder.js';
+import { NEEDS, tierOf } from '../../shared/ladder.js';
 import { CFG } from '../../shared/config.js';
 
 const STUB = 'export class DurableObject { constructor(ctx, env) { this.ctx = ctx; this.env = env; } }';
@@ -338,7 +338,7 @@ test('hist: tier histogram by the ladder (or given needs) and the top ten totals
   assert.equal(h.codes, 4);
   assert.equal(h.tiers.length, NEEDS.length);
   assert.equal(h.tiers.reduce((x, y) => x + y, 0), 4);
-  assert.equal(h.tiers[NEEDS.length - 1], 1, '98.7M is at the top tier');
+  assert.equal(h.tiers[tierOf(98765432.125)], 1, '98.7M sits at its tier');
   assert.deepEqual(h.top, [98765432.125, 1234.5, 0.25, 0]);
   const h2 = a.hist([0, 1, 1e6]);
   assert.deepEqual(h2.tiers, [2, 1, 1]);
@@ -349,7 +349,7 @@ test('unlocks: derived from facts only', () => {
   assert.deepEqual(unlocksFor({}).drives, [0]);
   assert.deepEqual(unlocksFor({}).plates, [0]);
   const top = unlocksFor({ dug: 25e6, founder: 1, st2: 'NY', inv: { 'done:2': 1, 'visit:ny': 3, 'vote:abc': 1, 'visit:pa': 0 } });
-  assert.equal(top.tier, NEEDS.length - 1);
+  assert.equal(top.tier, tierOf(25e6));
   assert.equal(top.stars, CFG.paints.length);
   assert.deepEqual(top.paints, [...Array(CFG.paints.length + 1).keys()]);
   assert.deepEqual(top.plates, [0, 1, 2]);
@@ -361,7 +361,7 @@ test('unlocks: derived from facts only', () => {
   assert.equal(unlocksFor({ dug: 10, shovelDug: GOLDEN_M3 }).golden, false, 'golden needs a machine');
   assert.ok(eqShape([0, 0, 0, 0, 0, 0, 0, 0]));
   assert.ok(eqAllowed([0, 0, 0, 0, 0, 0, 0, 0], {}));
-  assert.ok(eqAllowed([NEEDS.length - 1, CFG.paints.length, 0, 0, 0, 0, 0, 0], { dug: 25e6 }));
+  assert.ok(eqAllowed([tierOf(25e6), CFG.paints.length, 0, 0, 0, 0, 0, 0], { dug: 25e6 }));
   assert.ok(!eqAllowed([0, CFG.paints.length, 0, 0, 0, 0, 0, 0], { dug: CFG.paints.at(-1).at - 1 }), 'the last paint needs its total');
   assert.ok(!eqAllowed([1, 0, 0, 0, 0, 0, 0, 0], { dug: NEEDS[1] - 1 }), 'a tool needs its total');
 });

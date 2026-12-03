@@ -33,7 +33,7 @@ export function siteRows(core, now) {
 
 export function pileStatus(core, rt) {
   const st = stOf(core, rt);
-  return { id: rt.id, w: rt.w, name: rt.def.name, site: rt.site, kind: rt.kind, st, state: ST_NAMES[st] ?? String(st), progress: +rt.grid.progress.toFixed(4),
+  return { id: rt.id, w: rt.w, name: rt.def.name, site: rt.site, kind: rt.kind, st, state: ST_NAMES[st] ?? String(st), progress: +rt.grid.progress.toFixed(6),
     done: rt.grid.done, L: +rt.def.L.toFixed(3), size: +rt.def.size.toFixed(3), dg: Math.round(rt.diggers), here: rt.here, gen: rt.gen, co: rt.s.co.slice() };
 }
 
@@ -46,6 +46,7 @@ export function status(core, now) {
     giants: giantsOf(core),
     events: statusEvents(core, now),
     season: seasonOf(core, now),
+    states: typeof core.stateBoard === 'function' ? core.stateBoard() : [],   // w-plates state board: [[ST, m3]], most first
     moundsOpen: [...core.mounds.values()].reduce((n, m) => n + m.hp.filter((h) => h > 0).length, 0),
   };
 }

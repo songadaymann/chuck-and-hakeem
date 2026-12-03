@@ -2,15 +2,17 @@ import * as THREE from 'three';
 import { CFG } from '../config.js';
 import { ps1ify } from '../ps1.js';
 import { FX } from '../net.js';
+import { fxOf } from '../../shared/proto.js';
 import { box, merge } from '../scenery/kit.js';
 import './social.css';
 
 // The crowd, made visible. Everyone in your room who has no full body gets a blocky stand-in; the people digging each
-// pile from OTHER rooms stand on it as pale figures (as many as the server counts, at made-up spots); the nearest few
+// pile here from OTHER rooms stand on it as pale figures (as many as the server counts, at made-up spots); the nearest few
 // get a name you can actually read; and what happens to the people around you is shown and told.
 // All the figures are one instanced mesh: a frame costs matrix writes only, everything else runs four times a second.
 
-const ROOM = CFG.net.roomSize, GHOSTS = 60, MAX = ROOM + GHOSTS * CFG.giants.length, LABELS = 6;
+// Ghosts: at most GHOSTS on one pile, and GHOST_MAX shared between all the piles on this page (one instanced mesh, one draw call).
+const ROOM = CFG.net.roomSize, GHOSTS = 60, GHOST_MAX = 120, MAX = ROOM + GHOST_MAX, LABELS = 6;
 const SHIRTS = [0xffc21a, 0xe8622a, 0x3a6ea8, 0xb3261a, 0x3f8f5a, 0xe9e2d0, 0x6d6f78, 0x7a4fa0, 0x2a8c8c, 0x8a5a2c].map((c) => new THREE.Color(c));
 const SPARKS = [0xffc21a, 0xead9b0, 0xffffff];
 // what a lobby is doing to someone else, held over their head while it lasts
@@ -87,22 +89,30 @@ export function init(game) {
   const relist = () => { list.length = 0; for (const r of net.remotes.values()) list.push(r); };
   const within = (r, m) => r.pos.distanceToSquared(game.player.pos) < m * m;
 
-  // ---- ghosts: game.dg[i] people dig pile i across every room; the ones who are not in yours stand on it, pale
-  const ghosts = [];
-  CFG.giants.forEach((_, pile) => { for (let j = 0; j < GHOSTS; j++) ghosts.push({ pile, j, x: 0, y: 0, z: 0, yaw: 0, s: 1, k: 0, ph: Math.random(), per: 3, t: 0, wait: Math.random() * 3 }); });
-  const want = CFG.giants.map(() => 0), own = CFG.giants.map(() => 0), close = CFG.giants.map(() => false);
-  let live = false, explained = false, clods = 0;
+  // ---- ghosts: game.dg[i] people dig pile i across every room; the ones who are not in yours stand on it, pale.
+  // Made again whenever the piles here are (any number of them, none at all included).
+  let ghosts = [], want = [], own = [], close = [], live = false, explained = false, clods = 0;
+  function reghost() {
+    const n = game.fields.length, per = n ? Math.min(GHOSTS, Math.floor(GHOST_MAX / n)) : 0;
+    ghosts = [];
+    for (let pile = 0; pile < n; pile++) for (let j = 0; j < per; j++) ghosts.push({ pile, j, x: 0, y: 0, z: 0, yaw: 0, s: 1, k: 0, ph: Math.random(), per: 3, t: 0, wait: Math.random() * 3 });
+    want = game.fields.map(() => 0); own = game.fields.map(() => 0); close = game.fields.map(() => false);
+  }
+  reghost();
+  bus.on('piles', reghost);
   // A new spot for one ghost, for 15 to 30 seconds: the front of the pile (the lawn side) more often than the back, and
   // never on top of you or anybody else. Two in three work the foot of the pile, where the dirt meets the lawn and
   // where you dig too; the rest are up on it.
   function roll(g) {
-    const f = game.fields[g.pile], c = f.giant, p = game.player.pos;
+    const f = game.fields[g.pile], c = f?.giant, p = game.player.pos;
+    if (!c) return false;
+    const L = f.L || 1, face = c.facing || 0;   // sizes are for an L = 1 pile; "the front" is the way the pile faces
     for (let tries = 0; tries < 4; tries++) {
-      const a = (Math.random() < 0.7 ? Math.random() - 0.5 : Math.random() + 0.5) * Math.PI, sx = Math.sin(a), cz = Math.cos(a);
+      const a = face + (Math.random() < 0.7 ? Math.random() - 0.5 : Math.random() + 0.5) * Math.PI, sx = Math.sin(a), cz = Math.cos(a);
       const dirt = (d) => f.heightAt(c.x + sx * d, c.z + cz * d) - f.floorAt(c.x + sx * d, c.z + cz * d) > 0.6;
-      let d = 36;
+      let d = 36 * L;
       if (g.j % 3) { while (d > 4 && !dirt(d)) d--; d++; }
-      if (d < 6 || !(g.j % 3)) { d = 6 + Math.sqrt(Math.random()) * 20; if (!dirt(d)) continue; }
+      if (d < 6 * L || !(g.j % 3)) { d = (6 + Math.sqrt(Math.random()) * 20) * L; if (!dirt(d)) continue; }
       const x = c.x + sx * d, z = c.z + cz * d;
       let free = Math.hypot(x - p.x, z - p.z) > 3;
       for (let i = 0; free && i < ghosts.length; i++) { const o = ghosts[i]; free = o === g || o.k <= 0 || Math.abs(o.x - x) + Math.abs(o.z - z) > 1.8; }
@@ -131,7 +141,7 @@ export function init(game) {
     for (const r of list) {
       if (r.flags & 4) continue;
       // within 30 m; someone under a lobby effect counts as nearer, and whoever has a label keeps it a little longer
-      const d = r.pos.distanceToSquared(p) * (held.has(r) ? 0.8 : 1) * ((r.flags >> 4) & 7 ? 0.45 : 1);
+      const d = r.pos.distanceToSquared(p) * (held.has(r) ? 0.8 : 1) * (fxOf(r.flags) ? 0.45 : 1);
       if (d > 900 || (m === most && d >= bestD[m - 1])) continue;
       let k = m < most ? m++ : m - 1;
       for (; k > 0 && bestD[k - 1] > d; k--) { best[k] = best[k - 1]; bestD[k] = bestD[k - 1]; }
@@ -141,7 +151,7 @@ export function init(game) {
     for (const s of slots) if (s.r && !best.includes(s.r)) release(s);
     for (const r of best) if (!held.has(r)) { const s = slots.find((o) => !o.r); s.r = r; s.e = -1; s.b.textContent = r.name; held.add(r); }
     for (const s of slots) {
-      const r = s.r, a = r?.avatar, e = r ? (r.flags >> 4) & 7 : 0;
+      const r = s.r, a = r?.avatar, e = r ? fxOf(r.flags) : 0;
       if (!r) continue;
       // avatar.update sizes the sprite from tagW every frame, so a width of nothing hides it for as long as we hold it
       if (a && a.tagW) { s.a = a; s.w = a.tagW; a.tagW = 0; }
@@ -233,13 +243,14 @@ export function init(game) {
       for (const r of list) if ((r.flags & 14) === 2 && f.inside(r.pos.x, r.pos.z)) mine++;
       own[i] = live ? own[i] + (mine - own[i]) * Math.min(1, dt / 5) : mine;
       want[i] = on && game.status(i) === 'buried' ? Math.max(0, Math.min(GHOSTS, Math.round((game.dg[i] || 0) - own[i]))) : 0;
-      close[i] = Math.hypot(cam.position.x - f.giant.x, cam.position.z - f.giant.z) < 130;
+      close[i] = Math.hypot(cam.position.x - f.giant.x, cam.position.z - f.giant.z) < 130 * (f.L || 1);
       if (want[i] && !explained) { explained = true; hud.feed('pale diggers = real people, other crews'); }
     });
     live = on;
     for (const g of ghosts) {
       if (g.k <= 0) continue;
       const f = game.fields[g.pile], bx = g.x + Math.sin(g.yaw) * 1.2, bz = g.z + Math.cos(g.yaw) * 1.2;
+      if (!f) { g.k = 0; continue; }
       g.y = game.surface(g.x, g.z);
       if (f.heightAt(bx, bz) - f.floorAt(bx, bz) < 0.15 || Math.hypot(g.x - p.pos.x, g.z - p.pos.z) < 1.5) g.t = 0;   // nothing left in front of them to dig, or you are standing in them: move along
     }

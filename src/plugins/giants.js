@@ -1,232 +1,108 @@
-// The two men, alive. They watch you cross the lawn, flinch when a tool lands by the head, fidget harder as the dirt
-// drops (arms past half way, a real wobble past three quarters), shed dirt off their shoulders, peek at their own
-// clocks, and talk: one speech bubble at a time, hung under the chin, or docked at the top of the screen with his name
-// on it when he is out of the picture. All of it is for show, in this browser only; nothing here touches the dig.
+// The buried giants, alive: every bust on this page (any number of them, at any size L and any facing). They watch you
+// cross the ground, flinch when a tool lands by the head, fidget harder as the dirt drops (arms past half way, a real
+// wobble past three quarters), shed dirt off their shoulders, peek at their own clocks, and talk: one speech bubble at a
+// time, hung under the chin, or docked at the top of the screen with his name on it when he is out of the picture.
+// An event pile (a prop, not a person) says nothing, but plays its song (def.song, v-song) to whoever stands near it.
+// All of it is for show, in this browser only; nothing here touches the dig. The piles here can be rebuilt at any time
+// (the `piles` event): everything held per pile is made again then.
 // Other add-ons may call game.plugins.giants.say(i, text) and .react(i, context, fill); each bubble is announced on the
-// bus as 'giantSay' { i, giant, text, secs }.
+// bus as 'giantSay' { i, w, giant, text, secs }.
 import './giants.css';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { CFG } from '../config.js';
+import { at } from '../base.js';
 
-// ---- COPY: every word either man says is in this block. All of it is PARODY written for this game: jokes about a
-// man refusing to leave a pile of dirt, never anything he said, never about anyone's body, age, health, religion or
-// ethnicity. {N} = people digging right now, {TOOL} = your new tool, {LOBBY} = the lobby whose nest opened or fell
-// (any of the six: keep lines that name one neutral, so the joke stays about lobbying and never about who).
-// Chuck: folksy procedural stalling. Letters, committees, the next cycle, glasses down the nose.
-const CHUCK = {
-  idle: [
-    'I WILL STEP ASIDE RIGHT AFTER THE NEXT CYCLE. AND THE ONE AFTER.',
-    'HAVE YOU TRIED A STRONGLY WORDED LETTER TO THE DIRT?',
-    'LOOK. FOLKS. I HEAR YOU. I AM ALSO STAYING.',
-    'I AM DRAFTING A LETTER ABOUT YOU. IT IS VERY STRONGLY WORDED.',
-    'THIS IS NOT THE MOMENT. THE MOMENT IS NEXT CYCLE.',
-    'I WOULD HOLD A PRESS CONFERENCE BUT THE PODIUM IS UNDER HERE SOMEWHERE.',
-    'I LIKE IT IN HERE. GOOD VIEW OF THE DONORS.',
-    'LET US NOT RUSH. WE ONLY STARTED DISCUSSING THIS LAST CYCLE.',
-    'MY FLIP PHONE IS DOWN HERE SOMEWHERE. NOBODY DIG NEAR THE FLIP PHONE.',
-    'I AM PEERING AT YOU OVER MY GLASSES. THAT IS A FORMAL WARNING.',
-    'WE WILL REVISIT THE SHOVEL QUESTION IN COMMITTEE.',
-  ],
-  early: [   // barely dug: he is not worried
-    "THAT'S ADORABLE. KEEP GOING. I'LL WAIT.",
-    'A SHOVEL. AGAINST ALL THIS. I ADMIRE THE PAPERWORK YOU ARE ABOUT TO NEED.',
-    'AT THIS RATE I AM OUT BY NEVER. PENCIL IT IN.',
-    'I HAVE SAT THROUGH FILIBUSTERS LONGER THAN THIS PILE.',
-    'YOU MOVED A CLOD. I HAVE REFERRED IT TO THE RULES COMMITTEE.',
-    'THE DIRT AND I HAVE A LONG-STANDING WORKING RELATIONSHIP.',
-  ],
-  mid: [   // getting worried
-    'I FEEL A DRAFT. I OPPOSE THE DRAFT.',
-    "OKAY. FOLKS. LET'S NOT DO ANYTHING HASTY, LIKE WHAT YOU ARE DOING.",
-    'I AM DEEPLY CONCERNED ABOUT THAT SHOVEL.',
-    'WHO APPROVED THIS MUCH DIGGING? I WANT IT IN WRITING.',
-    'I PROPOSE A BIPARTISAN PAUSE ON THE DIGGING.',
-    'THE PILE IS GETTING SHORTER. I WILL BE WRITING TO THE PILE.',
-  ],
-  late: [   // nearly out
-    'LET US FORM A COMMITTEE TO STUDY HOW OUT I AM.',
-    'I CAN SEE MY OWN LAPELS. THIS HAS GONE TOO FAR.',
-    'FINE. ONE MORE CYCLE AND THEN I PROMISE TO CONSIDER THINKING ABOUT IT.',
-    'PUT SOME BACK. I WILL CO-SPONSOR PUTTING SOME BACK.',
-    'I AM WOBBLING IN A DELIBERATE AND PROCEDURAL MANNER.',
-  ],
-  flinch: [   // a tool landed right by his head
-    'HEY! MIND THE GLASSES. THE GLASSES ARE LOAD-BEARING.',
-    'THAT ONE WAS CLOSE. I FELT IT IN MY DONOR LIST.',
-    'EASY! THAT IS SENATE DIRT.',
-    'I WILL REMEMBER THAT CLOD AT THE NEXT MARKUP.',
-  ],
-  milestone: [
-    'A MILESTONE? I DO NOT RECOGNIZE THE MILESTONE.',
-    'NOTED. I WILL RESPOND TO THIS PROGRESS WITH A LETTER.',
-    'LET THE RECORD SHOW I DID NOT AGREE TO THAT MUCH.',
-  ],
-  moundOpen: [   // relief: help has arrived
-    'OH GOOD. MY FRIENDS FROM {LOBBY} ARE HERE.',
-    'FINALLY. SOME ADULTS WITH BRIEFCASES.',
-    'THE CAVALRY. AND THEY BROUGHT BROCHURES.',
-  ],
-  moundDown: [   // dismay
-    'THAT WAS MY FAVORITE LOBBY. WHO WILL TELL ME WHAT I THINK?',
-    'NOT {LOBBY}! WE HAD A LUNCH ON THE CALENDAR.',
-    'THAT WAS A PERFECTLY GOOD NEST. I HAD MEETINGS IN THERE.',
-  ],
-  toolUp: [   // you earned a bigger tool
-    'A {TOOL}? IS THAT PERMITTED? SOMEBODY CHECK IF THAT IS PERMITTED.',
-    'WHO GAVE THE VOTER A {TOOL}?',
-    'I WOULD LIKE TO SEE THE PERMIT FOR THAT {TOOL}. IN TRIPLICATE.',
-  ],
-  dead: [   // the lobbyists knocked you down: smug
-    'SEE? THE SYSTEM WORKS.',
-    'TAKE A REST. I DID. I AM STILL TAKING IT.',
-    'THAT IS WHAT WE CALL CONSTITUENT SERVICES.',
-  ],
-  called: [   // you phoned Congress: alarm
-    'ARE YOU CALLING MY OFFICE? DO NOT CALL MY OFFICE.',
-    'NOT THE PHONES. LETTERS I CAN IGNORE.',
-    'WHO GAVE THEM THE SWITCHBOARD NUMBER?',
-  ],
-  few: ['ONLY {N} OF YOU? I HAVE HAD BIGGER SUNDAY PRESS CONFERENCES.', '{N} DIGGERS. I HAVE MORE COMMITTEES THAN THAT.'],
-  crowd: ['{N} PEOPLE DIGGING. THAT IS A LOT OF LETTERS TO NOT ANSWER.', '{N} OF YOU? DOES NOBODY HAVE A FUNDRAISER TO GET TO?'],
-  horde: ['{N} OF YOU. HAS ANYONE CONSIDERED A SMALLER, MORE MANAGEABLE MOVEMENT?'],
-  day: ['ONE DAY LEFT. I CAN STALL FOR ONE DAY WITHOUT NOTES.', 'LESS THAN A DAY. I HAVE HAD QUORUM CALLS LONGER THAN THAT.'],
-  hour: ['ONE HOUR. I HAVE GIVEN LONGER OPENING REMARKS.', 'UNDER AN HOUR. NOBODY LOOK AT THE SIGN.'],
-  ten: ['TEN MINUTES. I AM NOT LOOKING AT THE SIGN. YOU ARE LOOKING AT THE SIGN.'],
-  rest: ['TIRED? GOOD. TIRED IS HOW THIS USUALLY ENDS.', 'PUTTING THE SHOVEL DOWN IS THE RESPONSIBLE CHOICE.'],   // you stopped digging
-  swat: ["HE HAD A FOUR O'CLOCK WITH ME.", 'THAT WAS A VALUED STAKEHOLDER.'],   // you flattened a lobbyist
-  cheer: ['PLEASE HOLD YOUR APPLAUSE UNTIL I HAVE NOT LEFT.'],
-  otherOut: ['HAKEEM? HAKEEM! HE DID NOT EVEN FILE A MOTION.'],   // the other man was dug out
-  otherIn: ['HAKEEM HELD ON. THAT IS LEADERSHIP. NOBODY MOVE.'],   // the other man ran out his clock
-  dug: ['THIS IS NOT GOODBYE. I AM MERELY YIELDING THE REMAINDER OF MY TIME.', 'I WILL BE SENDING A STRONGLY WORDED LETTER FROM UP HERE.'],   // his last line, floating off
-  lost: ['WELL. THE PROCESS HAS SPOKEN. THANK YOU ALL FOR YOUR INTEREST IN DIGGING.', 'NO HARD FEELINGS. SAME TIME NEXT CYCLE?'],   // his clock ran out: gracious winner
-  won: ['STILL HERE. FUNNY HOW THAT WORKS.', 'YOU MAY KEEP THE SHOVEL AS A SOUVENIR.', 'I DID SAY NEXT CYCLE.'],   // and afterwards
+// ---- WORDS: every line a giant says lives in content/ (content/README.md), stamped by the owner, and is published
+// to public/content/people/<person>.json by tools/content/build.mjs. This add-on fetches the file of each person who
+// has a pile on this page: `lines` (his own, by situation), `shared` (lines any giant may say) and `duets` (spoken in
+// turn, only where every voice in one has a pile on this site). A person with no stamped lines stays silent but still
+// moves. Situations: idle early mid late flinch milestone moundOpen moundDown toolUp dead called few crowd horde day
+// hour ten rest swat cheer otherOut otherIn dug lost won. {N} = people digging right now, {TOOL} = your new tool,
+// {LOBBY} = the lobby whose nest opened or fell.
+// A pile's person is its pile id, except an archived pile whose man has moved on to a new pile (the file says so in
+// its `piles` list): Chuck's old Capitol pile is Schumer's file.
+const ALIAS = { 'chuck-capitol': 'schumer-ny' };
+const files = new Map();   // person id -> Promise of the published file (or null)
+const fileOf = (id) => {
+  if (!files.has(id)) files.set(id, fetch(at(`/content/people/${encodeURIComponent(id)}.json`)).then((r) => (r.ok ? r.json() : null)).then((j) => (j && typeof j === 'object' ? j : null)).catch(() => null));
+  return files.get(id);
 };
-// Hakeem: measured, alliterative, on message. Statements about statements.
-const HAKEEM = {
-  idle: [
-    'LET ME BE CLEAR: I AM NOT CLEAR OF THIS PILE.',
-    'DIGGING. DELVING. DISRUPTIVE. DISAPPOINTING.',
-    'WE WILL MEET THIS MOMENT AT A LATER MOMENT.',
-    'THE PILE AND I ARE IN CONVERSATION.',
-    'I HAVE NO ANNOUNCEMENT ABOUT ANNOUNCING AN ANNOUNCEMENT.',
-    'STEADY. STABLE. STATIONARY. THAT IS THE STRATEGY.',
-    'THAT IS A QUESTION FOR ANOTHER DAY. SO IS THE NEXT ONE.',
-    'WE ARE GOING TO CONTINUE TO CONTINUE.',
-    'I WANT TO THANK THE DIRT FOR ITS PARTNERSHIP.',
-    'LEAVING IS NOT ON THE AGENDA. THE AGENDA IS UNDER THE DIRT.',
-    'PATIENT. PRINCIPLED. PARKED.',
-  ],
-  early: [
-    'A SHOVEL. HOW SPIRITED. WE WELCOME YOUR ENERGY AND DECLINE YOUR PREMISE.',
-    'MINIMAL. MARGINAL. MANAGEABLE.',
-    'I HAVE SEEN THE NUMBERS. THE NUMBERS HAVE FIVE DECIMAL PLACES.',
-    'WE HAVE REVIEWED YOUR PROGRESS AND FOUND IT PRELIMINARY.',
-    'TAKE YOUR TIME. WE CERTAINLY INTEND TO.',
-    'THE PILE REMAINS UNIFIED.',
-  ],
-  mid: [
-    'THIS IS FINE. I PREFER IT HALF BURIED.',
-    'LET ME BE CLEAR: I CAN SEE DAYLIGHT AND I DO NOT ENDORSE IT.',
-    'CONCERNING. CONSEQUENTIAL. COLDER THAN IT WAS.',
-    'WE ARE MONITORING THE SHOVEL SITUATION CLOSELY.',
-    'THE PILE IS EVOLVING. OUR POSITION IS NOT.',
-    'I WOULD CHARACTERIZE THIS AS A TEMPORARY EXCAVATION.',
-  ],
-  late: [
-    'BUT WHO KEEPS MY PARKING SPOT?',
-    'EXPOSED. EXCAVATED. EXTREMELY NOT LEAVING.',
-    'AT THE APPROPRIATE TIME I WILL SAY THE APPROPRIATE TIME HAS NOT COME.',
-    'LET ME BE CLEAR: THIS WOBBLE IS A PIVOT.',
-    'WE ARE ONE CONVERSATION AWAY FROM ANOTHER CONVERSATION.',
-  ],
-  flinch: [
-    'CAREFUL. CAUTIOUS. CLOSER THAN I WOULD LIKE.',
-    'THAT WAS A SHOVEL. I WILL NOT BE TAKING QUESTIONS ON THE SHOVEL.',
-    'NOTED. NOT APPRECIATED. NOTED.',
-    'LET ME BE CLEAR: OW.',
-  ],
-  milestone: [
-    'PROGRESS? I WOULD CALL IT A PROCESS.',
-    'WE ACKNOWLEDGE THE MILESTONE AND MOVE NO FURTHER.',
-    'MEASURABLE. MEMORABLE. MILDLY ALARMING.',
-  ],
-  moundOpen: [
-    'REINFORCEMENTS. RESOURCES. RECEIPTS.',
-    'AH. {LOBBY} HAS JOINED THE CONVERSATION.',
-    'HELP HAS ARRIVED, AND IT IS WEARING A SUIT.',
-  ],
-  moundDown: [
-    '{LOBBY} HAS LEFT THE CONVERSATION. WE WERE MID-SENTENCE.',
-    'A VALUED PARTNER IS DOWN. WE ARE HEARTBROKEN AND UNDERFUNDED.',
-    'DISMANTLED. DEFUNDED. DEEPLY INCONVENIENT.',
-  ],
-  toolUp: [
-    'A {TOOL}. BOLD. BRASH. BADLY TIMED.',
-    'WE ARE NOT GOING TO COMMENT ON THE {TOOL}.',
-    'LET ME BE CLEAR: THAT {TOOL} WAS NOT IN THE TALKING POINTS.',
-  ],
-  dead: [
-    'REST. RECOVER. RECONSIDER.',
-    'WE THANK THE LOBBYIST FOR HIS SERVICE.',
-    'A TEACHABLE MOMENT. THE LESSON IS STOP.',
-  ],
-  called: [
-    'CALLS? COORDINATED? TO CONGRESS? CONCERNING.',
-    'PLEASE HOLD. YOUR CALL IS IMPORTANT TO SOMEONE.',
-    'THE PHONES ARE RINGING. NOBODY RECOGNIZE THE NUMBER.',
-  ],
-  few: ['{N} DIGGERS. A SMALL BUT VOCAL MINORITY OF EVERYONE.', '{N} OF YOU. WE WELCOME ALL {N} VOICES TO THE CONVERSATION WE ARE NOT HAVING.'],
-  crowd: ['{N} PEOPLE WITH SHOVELS. WE HEAR YOU. WE ARE NOT MOVING, BUT WE HEAR YOU.', '{N} DIGGERS. DEDICATED. DETERMINED. DULY NOTED.'],
-  horde: ['{N}. NUMEROUS. NOISY. NOTED.'],
-  day: ['ONE DAY. DISCIPLINED. DETERMINED. DUG IN.', 'LESS THAN A DAY. WE REMAIN CONFIDENT AND UNDERGROUND.'],
-  hour: ['ONE HOUR UNTIL THE VOTE. NOBODY TOUCH ANYTHING.', 'UNDER AN HOUR. CALM. COLLECTED. COUNTING.'],
-  ten: ['TEN MINUTES. LET ME BE BRIEF: NO.'],
-  rest: ['A PAUSE. PRUDENT. PLEASE EXTEND IT.', 'WE WELCOME THIS PERIOD OF REFLECTION AND NO DIGGING.'],
-  swat: ['THAT WAS A STAKEHOLDER. HE HELD A STAKE.', 'WE CONDEMN THE SWATTING IN THE STRONGEST POSSIBLE BROCHURE.'],
-  cheer: ['CHEERING. CHANTING. NOT CHANGING ANYTHING.'],
-  otherOut: ['CHUCK? THE SENATE SIDE WILL BE ISSUING NO STATEMENT.'],
-  otherIn: ['CHUCK STAYED. STEADFAST. STUBBORN. SAME.'],
-  dug: ['UP. UP. AND UNAVAILABLE FOR COMMENT.', 'LET ME BE CLEAR: THIS IS A LATERAL MOVE. UPWARD.'],
-  lost: ['A HARD-FOUGHT DIG. GRACIOUS. GRATEFUL. GOING NOWHERE.', 'WE THANK THE DIGGERS FOR THEIR INPUT. THE INPUT HAS BEEN FILED.'],
-  won: ['STILL HERE. STILL CLEAR.', 'THE DIRT HAS BEEN RE-ELECTED.', 'WE LOOK FORWARD TO NOT REVISITING THIS.'],
-};
-// Across the building, to each other: [who, line], spoken in turn.
-const DUETS = [
-  [['chuck', 'HAKEEM! THEY STILL DIGGING OVER THERE?'], ['hakeem', 'DILIGENTLY. DISTRESSINGLY.']],
-  [['hakeem', 'CHUCK. DO WE HAVE A PLAN?'], ['chuck', 'WE HAVE A LETTER. IT IS IN DRAFT.']],
-  [['chuck', 'HAKEEM, YOU LEAVING?'], ['hakeem', 'NOT AT THIS TIME. YOU?'], ['chuck', 'NEXT CYCLE.']],
-  [['hakeem', 'SENATE SIDE: STATUS?'], ['chuck', 'BURIED. COMFORTABLE. YOURS?'], ['hakeem', 'ON MESSAGE.']],
-  [['chuck', 'I AM THINKING WE ISSUE A JOINT STATEMENT.'], ['hakeem', 'SAYING WHAT?'], ['chuck', 'NOTHING. BUT JOINTLY.']],
-  [['hakeem', 'CHUCK, THEY HAVE SHOVELS.'], ['chuck', 'WE HAVE SENIORITY.']],
-];
-const VOICE = { chuck: CHUCK, hakeem: HAKEEM }, BOTH = { voice: { duet: DUETS } };
-// ---- end of COPY
+// One voice from a person's file: his own lines, then the shared ones, per situation. null when there is nothing to say.
+function voiceOf(doc) {
+  if (!doc) return null;
+  const v = {}, add = (set) => { for (const [k, list] of Object.entries(set || {})) if (Array.isArray(list)) (v[k] ||= []).push(...list.filter((t) => typeof t === 'string' && t)); };
+  add(doc.lines); add(doc.shared);
+  return Object.keys(v).length ? v : null;
+}
+// The legacy pair carry no chamber in their defs; their old ids say which side of the building they were on.
+const SIDE = { chuck: 'senate', hakeem: 'house' };
+// ---- end of WORDS
 
 const G = CFG.giant, DONE = CFG.dirt.doneAt;
-const SEE = 105;      // he watches you inside this many metres (the spawn point is 99 m from either man)...
+// Distances are for an L = 1 pile and grow with each pile's L.
+const SEE = 105;      // he watches you inside this many metres (the spawn point is 99 m from either man at the Capitol)...
 const FRONT = 1.3;    // ...while you are within this angle of straight ahead of him (radians); NECK = how far the head turns
 const NECK = 1.05, HEAR = 115, FAR = 170;   // he talks with you inside HEAR; beyond FAR he is left alone entirely
 const OUCH = 13;      // a bite this close to the middle of his head makes him flinch
 const GAP = [12, 25]; // seconds of quiet between two bubbles
-// CHIN: the highest a bubble hangs (his nose: with him buried to the eyes that is the dirt in front of his face).
-// JAW: the underside of his chin on the models, where it hangs once the dirt is below it (see chinY).
-const CHIN = G.baseY + 27.5, JAW = G.baseY + 22.5, EYE = G.baseY + 33, SIDES = [-1, 1];
+// Heights above the pile's base, at L = 1. CHIN: the highest a bubble hangs (his nose: with him buried to the eyes that
+// is the dirt in front of his face). JAW: the underside of his chin on the models, where it hangs once the dirt is below it.
+const CHIN = 27.5, JAW = 22.5, EYE = 30, SIDES = [-1, 1];
+const SONG_R = 90, SONG_VOL = 0.7;   // an event's song: heard inside this many metres (times L), this loud at the pile
 // bubble states: where it sits (0 under his chin, 1 docked and he is up ahead, 2 docked: he is to the left, 3: to the right) x hidden behind a toast
 const CLS = ['', ' gdock', ' gdock gl', ' gdock gr'].flatMap((c) => ['say gsay' + c, 'say gsay' + c + ' ghush']);
 const rnd = (a, b) => a + Math.random() * (b - a), unit = (x) => Math.max(0, Math.min(1, x));
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const CAPTURE = new URLSearchParams(location.search).has('capture');
 
 export function init(game) {
-  const { bus, hud } = game, p = game.player, v = new Vector3(), eye = new PerspectiveCamera(), who = {}, bags = new Map(), cool = {}, todo = [];
-  const S = game.giants.map((gi, i) => {
-    const L = gi.root.getObjectByName('Arm_L') || null, R = gi.root.getObjectByName('Arm_R') || null;   // the models will be swapped: nothing here needs these to exist
-    return who[gi.cfg.id] = { i, gi, f: game.fields[i], voice: VOICE[gi.cfg.id] || null, L, R, lx: L ? L.rotation.x : 0, rx: R ? R.rotation.x : 0, tx: gi.root.rotation.x, tz: gi.root.rotation.z,
-      d: Infinity, live: false, arms: false, tilt: false, att: 0, yaw: 0, pitch: 0, up: 0, glance: 0, peek: 0, flinch: 0, jolt: 0, crumbT: -9, ph: Math.random() * 6, wp: 0, band: -1 };
-  });
+  const { bus, hud } = game, p = game.player, v = new Vector3(), eye = new PerspectiveCamera(), bags = new Map(), cool = {}, todo = [];
+  let S = [], who = {}, BOTH = { duet: [] }, rev = 0;
   const cur = { on: false, s: null, el: null, t: 0, w: 0, h: 0, x: 0, y: 0, mode: 0, state: -1, dockY: 0, low: false };   // the one bubble
   let toastT = 0, bigT = 0, idleAt = Infinity, gapAt = 0, tick = 0, lastBite = -1e9, duet = null, bye = null, sx = 0, sy = 0, W = innerWidth, H = innerHeight;
   addEventListener('resize', () => { W = innerWidth; H = innerHeight; });
 
+  // ---- who is here: one record per pile on this page, made again whenever the piles are
+  function make(gi, i) {
+    const c = gi.cfg, k = gi.L || c.L || 1, face = gi.root.userData.facing ?? c.facing ?? 0;
+    const person = c.kind === 'event' || c.prop ? null : ALIAS[c.pid] || c.pid || c.id;
+    return { i, gi, f: game.fields[i], person, chamber: c.chamber || SIDE[c.id] || null, voice: null, w: c.w,
+      k, face, fx: Math.sin(face), fz: Math.cos(face), cs: Math.cos(face), base: gi.root.userData.baseY ?? G.baseY, x: gi.x ?? c.x, z: gi.z ?? c.z,
+      L: undefined, R: undefined, lx: 0, rx: 0, tx: gi.root.rotation.x, tz: gi.root.rotation.z,
+      d: Infinity, live: false, arms: false, tilt: false, att: 0, yaw: 0, pitch: 0, up: 0, glance: 0, peek: 0, flinch: 0, jolt: 0, crumbT: -9, ph: Math.random() * 6, wp: 0, band: -1 };
+  }
+  function rebuild() {
+    const gen = ++rev;
+    for (const s of S) rest(s);
+    drop(); duet = null; bye = null; todo.length = 0;
+    S = game.giants.map(make);
+    who = {};
+    for (const s of S) { who[s.gi.cfg.id] = s; if (s.person) who[s.person] ||= s; }
+    BOTH = { duet: [] };
+    // the words arrive when they arrive; until then he only moves
+    const ids = [...new Set(S.map((s) => s.person).filter(Boolean))];
+    Promise.all(ids.map(fileOf)).then((docs) => {
+      if (gen !== rev) return;   // the piles changed again meanwhile
+      const doc = new Map(ids.map((id, n) => [id, docs[n]])), seen = new Set();
+      for (const s of S) if (s.person) s.voice = voiceOf(doc.get(s.person));
+      // duets whose every voice has a pile here, each once (both people's files carry the same block)
+      for (const d of docs) for (const b of d?.duets || []) {
+        const roles = b?.voices || {}, key = JSON.stringify(b?.set);
+        if (!Array.isArray(b?.set) || seen.has(key) || !Object.values(roles).every((id) => who[id])) continue;
+        seen.add(key);
+        for (const lines of b.set) if (Array.isArray(lines) && lines.length) BOTH.duet.push(lines.map(([role, text]) => [roles[role] || role, text]));
+      }
+    });
+  }
+
   // ---- the body
+  const lx = (s, dx, dz) => dx * s.cs - dz * s.fx;   // a world offset from his middle, as metres to his left (-) or right (+)
+  // His arms, once his model has loaded (the models will be swapped: nothing here needs them to exist).
+  function arms(s) {
+    if (s.L !== undefined || !s.gi.root.children.length) return;
+    s.L = s.gi.root.getObjectByName('Arm_L') || null; s.R = s.gi.root.getObjectByName('Arm_R') || null;
+    s.lx = s.L ? s.L.rotation.x : 0; s.rx = s.R ? s.R.rotation.x : 0;
+  }
   // Back exactly as the model was made: head straight, arms down, bust upright.
   function rest(s) {
     s.gi.turn = s.gi.nod = 0; s.live = s.arms = false; s.att = s.flinch = s.jolt = s.up = 0;
@@ -235,17 +111,17 @@ export function init(game) {
     if (s.tilt) { s.gi.root.rotation.x = s.tx; s.gi.root.rotation.z = s.tz; s.tilt = false; }
   }
   function body(s, dt) {
-    const gi = s.gi, c = gi.cfg, root = gi.root, dx = p.pos.x - c.x, dz = p.pos.z - c.z, d = s.d = Math.hypot(dx, dz), aloft = gi.was === 'dug';
-    if (!root.visible || (d > FAR && !aloft)) { if (s.live) rest(s); return; }
-    s.live = true;
+    const gi = s.gi, c = gi.cfg, root = gi.root, dx = p.pos.x - s.x, dz = p.pos.z - s.z, d = s.d = Math.hypot(dx, dz), aloft = gi.was === 'dug';
+    if (c.prop || !root.visible || (d > FAR * s.k && !aloft)) { if (s.live) rest(s); return; }
+    s.live = true; arms(s);
     // how rattled he is: 0 buried and comfortable .. 1 nearly out. A man whose clock ran out has nothing left to worry about.
     const a = aloft ? 1 : gi.was === 'lost' ? 0 : unit(s.f.progress / DONE);
     // He watches you while you are in front of him; the core's own idle sway is what he does otherwise.
-    const want = Math.atan2(dx, dz), sees = !aloft && d < SEE && Math.abs(want) < FRONT && p.dead <= 0 && s.glance <= 0;
+    const want = wrap(Math.atan2(dx, dz) - s.face), sees = !aloft && d < SEE * s.k && Math.abs(want) < FRONT && p.dead <= 0 && s.glance <= 0;
     s.att += ((sees ? 1 : 0) - s.att) * Math.min(1, dt * 2.5);
     if (sees) {
       s.yaw += (Math.max(-NECK, Math.min(NECK, want)) - s.yaw) * Math.min(1, dt * 4);
-      s.pitch += (Math.min(0.22, Math.atan2(EYE - p.pos.y, Math.max(8, d)) * 0.45) - s.pitch) * Math.min(1, dt * 4);   // and down at you, a little: his chin is in the dirt
+      s.pitch += (Math.min(0.22, Math.atan2(s.base + EYE * s.k - p.pos.y, Math.max(8, d)) * 0.45) - s.pitch) * Math.min(1, dt * 4);   // and down at you, a little: his chin is in the dirt
     }
     s.ph += dt * (0.9 + a * 2.8);   // the fidget: faster and wider as the dirt drops
     s.glance -= dt; s.up += ((s.glance > 0 ? -0.5 : 0) - s.up) * Math.min(1, dt * 7);   // a look up at the sign over his head
@@ -266,20 +142,23 @@ export function init(game) {
       root.rotation.z = s.tz + Math.sin(s.wp) * 0.035 * wk; root.rotation.x = s.tx + Math.sin(s.wp * 0.73 + 1) * 0.02 * wk;
     }
   }
+  // A point `side` metres to his right and `front` metres ahead of his middle (both at L = 1), in the world.
+  const off = (s, side, front) => [s.x + (side * s.cs + front * s.fx) * s.k, s.z + (-side * s.fx + front * s.fz) * s.k];
   // Dirt slides off his shoulders.
   function shed(s) {
-    const c = s.gi.cfg;
-    for (const side of SIDES) { const x = c.x + side * 9.3, z = c.z + 1; game.puff(x, Math.max(G.baseY + G.shoulderY, game.surface(x, z)) + 0.5, z, 7, 3); }
+    for (const side of SIDES) { const [x, z] = off(s, side * 9.3, 1); game.puff(x, Math.max(s.base + G.shoulderY * s.k, game.surface(x, z)) + 0.5, z, 7, 3); }
   }
   function flinchAt(x, z, kick, mine) {
     for (const s of S) {
-      const c = s.gi.cfg, dx = x - c.x, dz = z - c.z;
-      if (!s.live || s.gi.was === 'dug' || dx * dx + dz * dz > OUCH * OUCH) continue;
-      s.flinch = -kick; s.jolt = (dx > 0 ? -0.8 : 0.8) * kick;   // the head snaps back and away from the blow
-      if (game.time - s.crumbT > 1.5) { s.crumbT = game.time; game.puff(c.x, G.baseY + G.height, c.z + 1, 4, 5); }   // and loses a few crumbs
+      const dx = x - s.x, dz = z - s.z, r = OUCH * s.k;
+      if (!s.live || s.gi.was === 'dug' || dx * dx + dz * dz > r * r) continue;
+      s.flinch = -kick; s.jolt = (lx(s, dx, dz) > 0 ? -0.8 : 0.8) * kick;   // the head snaps back and away from the blow
+      if (game.time - s.crumbT > 1.5) { s.crumbT = game.time; const [cx, cz] = off(s, 0, 1); game.puff(cx, s.base + G.height * s.k, cz, 4, 5); }   // and loses a few crumbs
       if (mine && Math.random() < 0.5 && ok('flinch', 30)) react('flinch', s, 2, 5);
     }
   }
+  // a pile that lives by one clock (a vote pile), as opposed to a senator's layer dates
+  const oneClock = (s) => game.piles?.list[s.i]?.def?.mode === 'deadline';
   function slowly() {
     for (const s of S) {
       if (!s.live || s.gi.was !== 'buried') continue;
@@ -288,17 +167,17 @@ export function init(game) {
       s.band = band;
       // on his last day he keeps checking his own clock; in the last hour, when it flashes, he cannot stop
       const left = game.deadlines[s.i] - Date.now();
-      if (left < 86400e3 && !game.supercharged(s.i) && (s.peek -= 0.25) <= 0) { s.glance = 0.9; s.peek = left < 3600e3 ? rnd(4, 7) : rnd(16, 30); }
+      if (Number.isFinite(left) && left < 86400e3 && !game.supercharged(s.i) && (s.peek -= 0.25) <= 0) { s.glance = 0.9; s.peek = left < 3600e3 ? rnd(4, 7) : rnd(16, 30); }
     }
   }
 
   // ---- the talking
   const able = (s) => !!s && !!s.voice && s.gi.root.visible && s.gi.was !== 'dug';
   const ok = (ctx, secs) => (game.time < (cool[ctx] || 0) ? false : ((cool[ctx] = game.time + secs), true));
-  function nearest() { let best = null; for (const s of S) if (able(s) && s.d < HEAR && (!best || s.d < best.d)) best = s; return best; }
+  function nearest() { let best = null; for (const s of S) if (able(s) && s.d < HEAR * s.k && (!best || s.d < best.d)) best = s; return best; }
   // The next line from one of his lists, working through the list in a shuffled order so nothing repeats until all are used.
-  function line(s, ctx) {
-    const pool = s.voice[ctx];
+  function line(src, ctx) {
+    const pool = src?.[ctx];
     if (!pool || !pool.length) return '';
     let b = bags.get(pool);
     if (!b) bags.set(pool, b = { order: pool.map((_, k) => k), k: pool.length, last: -1 });
@@ -312,7 +191,7 @@ export function init(game) {
   function drop() { if (cur.on) { cur.el.remove(); cur.on = false; } }
   // Where his bubble hangs from: the dirt line in front of his face, between his nose and the underside of his chin, so
   // that it never sits over his mouth once he is dug out (and rises with him when he floats off).
-  const chinY = (s) => { const c = s.gi.cfg; return Math.max(JAW, Math.min(CHIN, game.surface(c.x, c.z + 7))) + s.gi.root.position.y - G.baseY; };
+  const chinY = (s) => { const [x, z] = off(s, 0, 7); return Math.max(s.base + JAW * s.k, Math.min(s.base + CHIN * s.k, game.surface(x, z))) + s.gi.root.position.y - s.base; };
   // The camera this frame will be drawn with. The core applies a free camera (game.cam) after the add-ons have run,
   // and its own camera's matrices are a step behind until the picture is drawn.
   function view() {
@@ -326,14 +205,14 @@ export function init(game) {
   // screen, under the HUD or too near an edge, the bubble docks at the top instead, with a tail toward where he is.
   // The HUD gives the bubble its lifetime (game time); where it sits is decided here (see giants.css).
   function say(s, text) {
-    const c = s.gi.cfg, secs = Math.max(3.2, Math.min(6.5, 2 + text.length * 0.055));
+    const c = s.gi.cfg, secs = Math.max(3.2, Math.min(6.5, 2 + text.length * 0.055)), [bx, bz] = off(s, 0, 5);
     drop();
-    const el = hud.say?.(text, c.x, chinY(s), c.z + 5, secs, 'gsay gdock');
+    const el = hud.say?.(text, bx, chinY(s), bz, secs, 'gsay gdock');
     if (!el) return;
     el.dataset.who = c.name;
     // docked: under the notice line (which grows and shrinks), clear of the placards
     cur.dockY = Math.max(H <= 500 ? 44 : W <= 700 ? 216 : 52, (document.getElementById('timer')?.getBoundingClientRect().bottom || 0) + 21);
-    // Under mann.cool's shell MENU, SOUND and the two men hang a row lower (style.css), and on a phone on its side the
+    // Under mann.cool's shell MENU, SOUND and the placards hang a row lower (style.css), and on a phone on its side the
     // notice line is at the bottom of the screen, which put the dock below it and out of sight: there it docks under
     // whatever of ours the centred bubble would cross (131: half the widest bubble and a little).
     const shell = !!game.shellRects?.().length, box = (sel) => { const r = document.querySelector(sel)?.getBoundingClientRect(); return r && r.width && r.height ? r : null; };
@@ -350,12 +229,12 @@ export function init(game) {
     cur.low = !!reps && cur.dockY + cur.h > reps.top && W / 2 + cur.w / 2 > reps.left;
     idleAt = game.time + secs + rnd(GAP[0], GAP[1]) * (s.gi.was === 'lost' ? 2 : 1);
     track();
-    bus.emit('giantSay', { i: s.i, giant: c, text, secs });
+    bus.emit('giantSay', { i: s.i, w: s.w, giant: c, text, secs });
   }
   // Where a bubble of this size can go for him: 0 = under his chin (at sx, sy), 1-3 = docked.
   function spot(s, w, h) {
-    const c = s.gi.cfg, narrow = W <= 700 && H > 500, half = w / 2;
-    v.set(c.x, chinY(s), c.z + 5).project(view());
+    const narrow = W <= 700 && H > 500, half = w / 2, [bx, bz] = off(s, 0, 5);
+    v.set(bx, chinY(s), bz).project(view());
     const on = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
     sx = Math.round((v.x + 1) * 0.5 * W); sy = Math.round((1 - v.y) * 0.5 * H) + 14;
     const under = game.shellRects?.().length ? 56 : 0;   // under mann.cool's shell the placards and the list hang that much lower (style.css)
@@ -380,18 +259,20 @@ export function init(game) {
     todo.push({ ctx, s, pri, fill, at: game.time + wait, until: game.time + wait + shelf });
   }
   const put = (text, fill) => (fill == null ? text : text.replace(/\{[A-Z]+\}/g, fill));
+  // Two (or more) of them, across the site, to each other. Only giants who share this site, all still buried.
   function startDuet() {
-    if (S.length < 2 || !S.every((s) => able(s) && s.gi.was === 'buried')) return false;
+    if (S.length < 2 || !BOTH.duet.length) return false;
     const lines = line(BOTH, 'duet');
-    if (lines) duet = { lines, n: 0 };
-    return !!lines;
+    if (!lines || !lines.every(([id]) => able(who[id]) && who[id].gi.was === 'buried')) return false;
+    duet = { lines, n: 0 };
+    return true;
   }
-  // The ordinary chatter, every so often: how the dig is going for him, the crowd, his clock, or the other man.
+  // The ordinary chatter, every so often: how the dig is going for him, the crowd, his clock, or another giant here.
   function chat(t) {
     let s = nearest();
     if (!s) { idleAt = t + 4; return; }
-    if (Math.random() < 0.45) { const o = S[(s.i + 1 + Math.floor(Math.random() * (S.length - 1))) % S.length]; if (o !== s && able(o) && o.d < HEAR) s = o; }
-    const st = s.gi.was, left = game.deadlines[s.i] - Date.now(), hot = st === 'buried' && !game.supercharged(s.i) && left < 86400e3;
+    if (S.length > 1 && Math.random() < 0.45) { const o = S[(s.i + 1 + Math.floor(Math.random() * (S.length - 1))) % S.length]; if (o !== s && able(o) && o.d < HEAR * o.k) s = o; }
+    const st = s.gi.was, left = game.deadlines[s.i] - Date.now(), hot = st === 'buried' && oneClock(s) && !game.supercharged(s.i) && left < 86400e3;
     const n = game.net?.online ? game.net.count : 0, a = s.f.progress / DONE, idle = t - lastBite, maybe = (k) => Math.random() < k;
     let ctx = maybe(0.5) ? 'idle' : a < 0.1 ? 'early' : a < 0.6 ? 'mid' : 'late';
     if (st === 'lost') ctx = 'won';
@@ -399,7 +280,7 @@ export function init(game) {
     else if (maybe(0.12) && startDuet()) return;
     else if (idle > 25 && idle < 150 && maybe(0.4)) ctx = 'rest';
     else if (n >= 2 && maybe(0.2)) ctx = n < 25 ? 'few' : n < 1000 ? 'crowd' : 'horde';
-    const text = line(s, ctx) || line(s, 'idle');
+    const text = line(s.voice, ctx) || line(s.voice, 'idle');
     if (text) say(s, put(text, n ? n.toLocaleString() : null)); else idleAt = t + 10;
   }
   function talk(dt) {
@@ -408,15 +289,15 @@ export function init(game) {
     if (bigT > 0) bigT -= dt;
     if (cur.on) { if ((cur.t -= dt) <= 0) { cur.on = false; gapAt = t + (duet ? 0.5 : 2.5); } else track(); }
     if ((tick += dt) < 0.25) return;
-    tick = 0; slowly();
+    tick = 0; slowly(); music();
     // His last line, on the way up, once the big news of his going has had the screen to itself. Nobody talks before it.
     if (bye) {
       const s = bye, gone = !s.gi.root.visible;
-      if (gone || toastT <= 0) { bye = null; const text = gone ? '' : line(s, 'dug'); if (text) say(s, text); }
+      if (gone || toastT <= 0) { bye = null; const text = gone ? '' : line(s.voice, 'dug'); if (text) say(s, text); }
       return;
     }
     if (cur.on || t < gapAt || toastT > 0 || (game.over && !game.looking)) return;
-    if (duet) {   // the answer from across the building
+    if (duet) {   // the answer from across the site
       const [id, text] = duet.lines[duet.n], s = who[id];
       if (!able(s) || s.gi.was !== 'buried') duet = null;
       else { say(s, text); if (++duet.n >= duet.lines.length) duet = null; }
@@ -424,13 +305,45 @@ export function init(game) {
     }
     let best = null;
     for (let k = todo.length - 1; k >= 0; k--) if (t > todo[k].until || !able(todo[k].s)) todo.splice(k, 1);
-    for (const q of todo) if (t >= q.at && q.s.d < HEAR && (q.pri > 2 || t >= gapAt + 4) && (!best || q.pri > best.pri)) best = q;   // small remarks leave a longer pause
-    if (best) { todo.splice(todo.indexOf(best), 1); const text = line(best.s, best.ctx); if (text) say(best.s, put(text, best.fill)); return; }
+    for (const q of todo) if (t >= q.at && q.s.d < HEAR * q.s.k && (q.pri > 2 || t >= gapAt + 4) && (!best || q.pri > best.pri)) best = q;   // small remarks leave a longer pause
+    if (best) { todo.splice(todo.indexOf(best), 1); const text = line(best.s.voice, best.ctx); if (text) say(best.s, put(text, best.fill)); return; }
     if (t >= idleAt) chat(t);
   }
 
+  // ---- an event pile's song (v-song: def.song = { url, title }): it plays while you are near that pile and it is
+  // still open, louder as you get closer. Only if the player has the music on (the SOUND tab), never under ?capture.
+  // game.plugins.giants.song says what is playing, so the soundtrack can step aside for it (audio.js, C9).
+  const song = { el: null, url: '', title: '', w: -1, vol: 0, playing: false };
+  // A hidden tab runs no animation frames, so music() would never see it: stop the song here (as audio.js does).
+  document.addEventListener('visibilitychange', () => { if (document.hidden && song.el) { song.el.pause(); song.vol = 0; song.playing = false; } });
+  function music() {
+    if (CAPTURE) return;
+    let best = null, want = 0;
+    const m = game.plugins.audio?.music, allowed = game.started && document.visibilityState !== 'hidden' && (!m || m.on !== false);
+    if (allowed) for (const s of S) {
+      const u = s.gi.cfg.song?.url;
+      if (typeof u !== 'string' || !/^(https:\/\/|\/)/.test(u) || game.status(s.i) !== 'buried') continue;
+      const d = Math.hypot(p.pos.x - s.x, p.pos.z - s.z), r = SONG_R * s.k, k = unit(1 - d / r);
+      if (k > want) { want = k; best = s; }
+    }
+    if (best && best.gi.cfg.song.url !== song.url) {
+      song.el?.pause();
+      const u = best.gi.cfg.song.url;
+      song.el = new Audio(u.startsWith('/') ? at(u) : u); song.el.loop = true; song.el.volume = 0; song.vol = 0;
+      song.url = u; song.title = String(best.gi.cfg.song.title || ''); song.w = best.w;
+    }
+    if (!song.el) return;
+    song.vol += ((best ? SONG_VOL * want * want : 0) - song.vol) * 0.35;
+    if (song.vol < 0.01 && !best) { song.el.pause(); song.vol = 0; song.playing = false; return; }
+    song.el.volume = Math.min(1, Math.max(0, song.vol));
+    if (song.el.paused) song.el.play().catch(() => {});
+    song.playing = !song.el.paused;
+  }
+
   // ---- what he hears about
-  const mine = () => nearest() || S[0];
+  const mine = () => nearest() || S.find((s) => s.voice) || S[0];
+  bus.on('piles', rebuild);
+  bus.on('pilesGone', () => { for (const s of S) rest(s); drop(); duet = null; bye = null; todo.length = 0; S = []; who = {}; });
   bus.on('start', () => { idleAt = game.time + rnd(5, 8); });
   bus.on('toast', (e) => { toastT = e.secs; if (e.pri >= 3) bigT = e.secs; });
   bus.on('bite', () => { lastBite = game.time; });
@@ -447,7 +360,8 @@ export function init(game) {
   bus.on('dead', () => { if (ok('dead', 45)) react('dead', mine(), 4, 6); });
   bus.on('agentDown', () => { if (Math.random() < 0.3 && ok('swat', 40)) react('swat', mine(), 2, 5); });
   bus.on('cheer', (e) => { if (e.self && ok('cheer', 40)) react('cheer', mine(), 2, 5); });
-  bus.on('called', (e) => { if (ok('called', 20)) react('called', who[e.chamber === 'senate' ? 'chuck' : 'hakeem'] || mine(), 4, 10); });
+  // you phoned Congress: the giant of that chamber, if one is here, else whoever is nearest
+  bus.on('called', (e) => { if (ok('called', 20)) react('called', S.find((s) => s.voice && s.chamber && s.chamber === e.chamber) || mine(), 4, 10); });
   bus.on('clock', (e) => { const s = S[e.i]; if (!s) return; s.glance = 1.4; react(e.secs <= 600 ? 'ten' : e.secs <= 3600 ? 'hour' : 'day', s, 7, 20); });
   bus.on('giant', (e) => {
     const s = S[e.i], dug = e.status === 'dug';
@@ -457,6 +371,7 @@ export function init(game) {
     if (dug) bye = s; else react('lost', s, 9, 40, null, 1);
     for (const o of S) if (o !== s) react(dug ? 'otherOut' : 'otherIn', o, 8, 60, null, 10);
   });
+  rebuild();
   if (game.started) idleAt = game.time + rnd(5, 8);
 
   return {
@@ -467,5 +382,9 @@ export function init(game) {
     },
     say(i, text) { if (S[i] && text) say(S[i], String(text)); },
     react(i, ctx, fill = null) { react(ctx, S[i], 9, 12, fill); },   // fill: what goes in the line's {N} / {TOOL} / {LOBBY}, if it has one
+    get song() { return { playing: song.playing, title: song.title, w: song.w, url: song.url }; },
+    // for tests: who is here and whether their words have arrived
+    get voices() { return S.map((s) => ({ i: s.i, w: s.w, id: s.gi.cfg.id, person: s.person, lines: s.voice ? Object.values(s.voice).reduce((n, l) => n + l.length, 0) : 0 })); },
+    get duets() { return BOTH.duet.length; },
   };
 }

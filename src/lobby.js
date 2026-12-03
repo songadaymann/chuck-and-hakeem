@@ -38,9 +38,12 @@ export class Lobby {
 
   async build(saved) {
     const proto = await model('/models/world/lobby_mound.glb');
-    for (const { i, lobby, x, z } of moundSpots()) {
+    // a flat site's mounds are the registry's (shared/piles.js SITES[id].mounds, the same list the Room counts by index);
+    // the hub keeps the 18 legacy spots (Wave 3 integration, C4's request)
+    const spots = Array.isArray(this.game.site?.mounds) ? this.game.site.mounds.map(([x, z], i) => ({ i, lobby: CFG.lobbies[i % CFG.lobbies.length], x, z })) : moundSpots();
+    for (const { i, lobby, x, z } of spots) {
       const root = new THREE.Group();
-      root.position.set(x, worldH(x, z), z);
+      root.position.set(x, this.game.ground ? this.game.ground(x, z) : worldH(x, z), z);
       root.rotation.y = Math.atan2(-x, 30 - z);
       if (proto) root.add(proto.root.clone());
       else { const m = new THREE.Mesh(new THREE.ConeGeometry(4.5, 5, 7), ps1ify(new THREE.MeshLambertMaterial({ color: 0x6b4f2e }))); m.position.y = 2.5; root.add(m); }

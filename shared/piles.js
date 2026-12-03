@@ -41,7 +41,7 @@ const flat = (id, n, name, st, miles, extra = {}) => ({
 export const SITES = [
   { id: 'capitol', n: 0, name: 'THE CAPITOL', hub: true, terrain: 'capitol', radius: CFG.worldRadius, spawn: { ...CFG.spawn },
     slots: [{ id: 'senate-floor', x: -50, z: 10, facing: 0, chamber: 'senate' }, { id: 'house-floor', x: 50, z: 10, facing: 0, chamber: 'house' }],
-    mounds: 'legacy' /* moundSpots() in config.js, unchanged: 18 */, busStop: { x: 40, z: 120 }, booth: { x: -40, z: 118 }, commons: { x: 50, z: 10, r: 40 } },
+    mounds: 'legacy' /* moundSpots() in config.js, unchanged: 18 */, busStop: { x: 84, z: 101 }, booth: { x: 44, z: 82 }, commons: { x: 63, z: 73, r: 24 } },   // Wave 3 C3: the commons on the House-side lawn
   flat('ny', 1, 'NEW YORK', 'NY', 225),
   flat('oh', 2, 'OHIO', 'OH', 395),
   flat('pa', 3, 'PENNSYLVANIA', 'PA', 140),

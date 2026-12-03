@@ -10,6 +10,9 @@
   #ui { position: fixed; left: 8px; top: 8px; right: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
   button, a { font: inherit; background: #222; color: #ddd; border: 1px solid #555; padding: 4px 8px; cursor: pointer; text-decoration: none; }
   button.on { background: #ddd; color: #111; }
+  #paints { position: fixed; left: 8px; right: 8px; bottom: 30px; display: flex; flex-wrap: wrap; gap: 4px; }
+  #paints button { padding: 2px 6px; }
+  #paints i { display: inline-block; width: 9px; height: 9px; margin-right: 4px; border: 1px solid #000; vertical-align: -1px; }
   #info { position: fixed; left: 8px; bottom: 8px; white-space: pre; text-shadow: 0 1px 0 #000; }
 </style>
 <script type="importmap">
@@ -22,6 +25,7 @@
 <body>
 <canvas id="c"></canvas>
 <div id="ui"></div>
+<div id="paints"></div>
 <div id="info"></div>
 <script type="module">
 import * as THREE from 'three';
@@ -29,11 +33,57 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
-const LADDER = [
+// The ladder and the paint jobs, as in shared/ladder.js and shared/config.js. Under `npx vite` those files are read
+// directly (so this page always shows the real ladder); a built copy of this page has only the lists below.
+let LADDER = [
   ['shovel', 'hand', 'dig'], ['pickaxe', 'hand', 'swing'], ['jackhammer', 'hand', 'jackhammer'], ['trencher', 'hand', 'push'],
   ['skid_steer', 'vehicle'], ['backhoe_loader', 'vehicle'], ['excavator', 'vehicle'], ['bulldozer', 'vehicle'],
   ['mining_shovel', 'vehicle'], ['bucket_wheel_excavator', 'vehicle'],
+  ['dragline', 'vehicle'], ['bagger_293', 'vehicle'], ['tunnel_borer', 'vehicle'],
 ];
+let PAINTS = [
+  { name: 'Fire Engine Red', color: '#e0342b' }, { name: 'Royal Blue', color: '#3a6be0' }, { name: 'Kelly Green', color: '#2fb352' },
+  { name: 'Grape', color: '#8a46d6' }, { name: 'Hot Pink', color: '#ff58b0' }, { name: 'Gold Leaf', color: '#f0c020' }, { name: 'Rainbow', rainbow: true },
+];
+try {
+  // only under vite dev (it injects its client); a built copy has no /shared/ and would log a 404
+  if (!document.querySelector('script[src^="/@vite/client"]')) throw new Error('built');
+  const { CFG } = await import('/shared/config.js');
+  LADDER = CFG.tools.map((t) => (t.kind === 'hand' ? [t.id, 'hand', t.clip] : [t.id, 'vehicle']));
+  PAINTS = CFG.paints;
+} catch (e) { /* a built copy: the lists above */ }
+// The tier 9 machine stands in for a model that is not there yet (src/avatar.js does the same in the game).
+const STAND_IN = 'bucket_wheel_excavator';
+// Which parts take paint: nodes named Paint_*, else these by machine (keep in step with src/avatar.js paintParts).
+const PAINTED = {
+  skid_steer: ['Body', 'Arms'], backhoe_loader: ['Body', 'LoaderArms', 'Boom', 'Stick'], excavator: ['Upper', 'Boom', 'Stick'],
+  bulldozer: ['Body'], mining_shovel: ['Upper', 'Boom', 'Saddle'], bucket_wheel_excavator: ['Upper', 'CounterBoom', 'DischargeBoom', 'WheelBoom'],
+};
+function paintParts(root, id) {
+  const marked = [], named = new Set(PAINTED[id] || ['Upper', 'Body', 'Boom']), byName = [];
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const own = o.name, up = o.parent && !o.parent.isMesh ? o.parent.name : '';
+    if (/^Paint_/.test(own) || /^Paint_/.test(up)) marked.push(o);
+    else if (named.has(own) || (up && named.has(up) && o.parent !== root && (!own || own.startsWith(up) || /^mesh_/.test(own)))) byName.push(o);
+  });
+  return marked.length ? marked : byName;
+}
+const GREY = new Map();
+function greyOf(tex) {
+  if (!tex?.image) return null;
+  if (GREY.has(tex)) return GREY.get(tex);
+  const img = tex.image, c = document.createElement('canvas');
+  c.width = img.width; c.height = img.height;
+  const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height), a = d.data;
+  for (let i = 0; i < a.length; i += 4) { const l = Math.min(255, (0.3 * a[i] + 0.59 * a[i + 1] + 0.11 * a[i + 2]) * 1.4); a[i] = a[i + 1] = a[i + 2] = l; }
+  g.putImageData(d, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.flipY = tex.flipY; t.colorSpace = tex.colorSpace; t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
+  GREY.set(tex, t);
+  return t;
+}
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
 const scene = new THREE.Scene();
@@ -76,10 +126,31 @@ const dark = ps1ify(new THREE.MeshLambertMaterial({ color: 0x2b2b2b }));
 const ring = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.02, 4, 10), dark); ring.rotation.x = Math.PI / 2;
 wheel.add(ring, new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.03, 0.03), dark));
 
-let current = null, mixer = null, vmixer = null, spin = [];
+let current = null, mixer = null, vmixer = null, spin = [], vroot = null, vmodel = '', painted = [], paintN = Number(new URLSearchParams(location.search).get('paint')) || 0, hue = 0;
+// n = 0: the machine's own colours; else PAINTS[n - 1], on the parts paintParts picks (hand tools are never painted)
+function paint(n) {
+  paintN = n;
+  for (const [o, base] of painted) { o.material.dispose(); o.material = base; }
+  painted = [];
+  const job = PAINTS[n - 1];
+  if (vroot && job) for (const o of paintParts(vroot, vmodel)) {
+    const base = o.material, m = ps1ify(base.clone());
+    m.map = greyOf(base.map) || base.map;
+    if (!job.rainbow) m.color.set(job.color);
+    o.material = m; painted.push([o, base]);
+  }
+  document.querySelectorAll('button[data-p]').forEach((b) => b.classList.toggle('on', Number(b.dataset.p) === n));
+  return painted.length;
+}
+async function loadTool(name) {
+  try { return [await loader.loadAsync('models/tools/' + name + '.glb'), name]; }
+  catch (e) { if (name === STAND_IN || LADDER.find((l) => l[0] === name)?.[1] !== 'vehicle') throw e; }
+  return [await loader.loadAsync('models/tools/' + STAND_IN + '.glb'), STAND_IN];
+}
 async function show(name, kind, clip) {
   if (current) scene.remove(current);
-  current = new THREE.Group(); scene.add(current); spin = []; vmixer = null;
+  for (const [o, base] of painted) { o.material.dispose(); o.material = base; }
+  current = new THREE.Group(); scene.add(current); spin = []; vmixer = null; vroot = null; painted = [];
   const person = SkeletonUtils.clone(personGltf.scene);
   mixer = new THREE.AnimationMixer(person);
   const play = (c) => mixer.clipAction(personGltf.animations.find((a) => a.name === c)).play();
@@ -87,11 +158,11 @@ async function show(name, kind, clip) {
   const fit = (prop) => { person.updateMatrixWorld(true); const ws = new THREE.Vector3(); toolBone.getWorldScale(ws); prop.scale.setScalar(1 / ws.x); toolBone.add(prop); };
   let info = '';
   try {
-    const g = await loader.loadAsync('models/tools/' + name + '.glb');
+    const [g, got] = await loadTool(name);
     retro(g.scene, false);
     let tris = 0; g.scene.traverse((o) => { if (o.isMesh) tris += o.geometry.index ? o.geometry.index.count / 3 : o.geometry.attributes.position.count / 3; });
     const box = new THREE.Box3().setFromObject(g.scene), size = box.getSize(new THREE.Vector3());
-    info = `${name}   ${tris} tris   ${size.x.toFixed(1)} x ${size.y.toFixed(1)} x ${size.z.toFixed(1)} m (w x h x l)`;
+    info = `${name}${got !== name ? ` (model not there yet: the ${got.replaceAll('_', ' ')} stands in)` : ''}   ${tris} tris   ${size.x.toFixed(1)} x ${size.y.toFixed(1)} x ${size.z.toFixed(1)} m (w x h x l)`;
     if (kind === 'hand') {
       current.add(person); fit(g.scene); play(clip);
       camera.position.set(3, 1.6, 3.5); controls.target.set(0, 0.9, 0);
@@ -106,6 +177,9 @@ async function show(name, kind, clip) {
       const c = box.getCenter(new THREE.Vector3()), r = size.length() / 2;
       camera.position.set(c.x + r * 1.1, c.y + r * 0.5, c.z + r * 1.3); controls.target.copy(c);
       window.__seat = seat ? seat.getWorldPosition(new THREE.Vector3()) : null;
+      vroot = g.scene; vmodel = got;
+      const n = paint(paintN);
+      if (paintN) info += `   paint: ${PAINTS[paintN - 1].name} on ${n} part${n === 1 ? '' : 's'}`;
     }
   } catch (e) { info = name + ': model file not found'; current.add(person); play('idle'); }
   document.getElementById('info').textContent = info;
@@ -114,6 +188,13 @@ async function show(name, kind, clip) {
 const ui = document.getElementById('ui');
 LADDER.forEach(([n, k, c], i) => { const b = document.createElement('button'); b.textContent = (i + 1) + ' ' + n.replaceAll('_', ' '); b.dataset.n = n; b.onclick = () => show(n, k, c); ui.append(b); });
 const back = document.createElement('a'); back.href = 'people.html'; back.textContent = 'people'; ui.append(back);
+const pbox = document.getElementById('paints');
+[{ name: 'own colours' }, ...PAINTS].forEach((j, i) => {
+  const b = document.createElement('button'); b.dataset.p = i;
+  b.innerHTML = (j.color ? `<i style="background:${j.color}"></i>` : j.rainbow ? '<i style="background:linear-gradient(90deg,red,orange,yellow,green,blue,violet)"></i>' : '') + j.name;
+  b.onclick = () => { paint(i); const cur = document.querySelector('button[data-n].on'); if (cur) cur.click(); };
+  pbox.append(b);
+});
 
 function resize() {
   const w = innerWidth, h = innerHeight, rw = 400, rh = Math.round(400 * h / w);
@@ -122,11 +203,15 @@ function resize() {
 addEventListener('resize', resize); resize();
 const first = LADDER.find((l) => l[0] === new URLSearchParams(location.search).get('show')) || LADDER[0];
 await show(...first);
-window.__garage = { show, LADDER, camera, controls };
+window.__garage = { show, paint, LADDER, PAINTS, camera, controls, get painted() { return painted.length; }, get model() { return vmodel; } };
 const clock = new THREE.Clock(); let acc = 0;
 renderer.setAnimationLoop(() => {
   const dt = clock.getDelta(); acc += dt;
-  if (acc >= 1 / 15) { if (mixer) mixer.update(acc); if (vmixer) vmixer.update(acc); for (const o of spin) o.rotation.x += acc * 0.8; acc = 0; }
+  if (acc >= 1 / 15) {
+    if (mixer) mixer.update(acc); if (vmixer) vmixer.update(acc); for (const o of spin) o.rotation.x += acc * 0.8;
+    if (PAINTS[paintN - 1]?.rainbow) { hue = (hue + acc * 0.12) % 1; painted.forEach(([o], i) => o.material.color.setHSL((hue + i * 0.22) % 1, 0.85, 0.55)); }
+    acc = 0;
+  }
   controls.update(); renderer.render(scene, camera);
 });
 </script>

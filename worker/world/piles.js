@@ -4,7 +4,7 @@
 // Storage per pile (non-legacy):
 //   p:<id>:def  the def (frozen L, cells, size...), written once when its site first opens
 //   p:<id>:s    { st, hold, mode, since, base, for, left, gen, k, kAt, openedAt, pausedMs, deliveries, missed, bombs,
-//                 lastBomb, credited, co:[s,m,f], resolved, lastTick, changedAt }
+//                 lastBomb, credited, co:[noAnswer,message,spoke], resolved, lastTick, changedAt }
 //   p:<id>:t    Float32 thickness per cell (metres)
 //   top:<w>     top 20 diggers of the pile: [[hid, name, dug]]
 import { CFG, digMul } from '../../shared/config.js';

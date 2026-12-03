@@ -12,15 +12,15 @@ import { CFG, validName } from '../../shared/config.js';
 import { siteById, PILES } from '../../shared/piles.js';
 import { NONE_W } from '../../shared/proto.js';
 import { migrate } from './migrate.js';
-import { initSites, openMaxOf, openIds, isOpen, knownSite, tickSites, convoyOf, seasonOf, HUB } from './sites.js';
+import { initSites, openMaxOf, openMaxAuto, convoyTargets, openIds, isOpen, knownSite, tickSites, convoyOf, seasonOf, HUB } from './sites.js';
 import { ensurePiles, tunePile, tickPile, activeOf, digAt, cellsSince, healPile, plRow, clientDef, offerTop, saveEntries, ctlOf } from './piles.js';
 import { bombTick, storming, siteStorm, bombNews } from './bombs.js';
 import { makeMounds, mKey, saveOf, shown, hit, openWaves } from './mounds.js';
 import { nextDue, runDue, upcoming, SAVE_MS } from './calendar.js';
 import { status, siteRows } from './status.js';
-import { applyAdmin, legacyAdmin, adminKeys } from './admin.js';
+import { applyAdmin, legacyAdmin, adminKeys, pileRows, kindsAdmin } from './admin.js';
 import { event as eventCall, evRows, resRows, loadEvents, ringIn, adminEvents } from './events.js';
-import { voiceIn, voiceOut } from './voice.js';
+import { voiceIn, voiceOut, voiceAdmin } from './voice.js';
 
 const N = CFG.net, C = CFG.cost, P = CFG.pace;
 const FOLD = { under: 12, settleMs: 60000, everyMs: 3000, spare: 4, startMs: 90000 };
@@ -29,6 +29,12 @@ export const MAX_KEYS = 128;   // Cloudflare's limit on keys in one get/put/dele
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const fin = (v, lo, hi) => (typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? v : null);
 const dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);
+// w-plates state board (S9): per-state m3 the rooms report (`sx: [[ST, m3]]`), kept in storage key `states`.
+const ST2 = /^[A-Z]{2}$/;
+export const STATE_MAX = 60;   // most rows taken from one sync (50 states, DC, territories)
+// News a player may see (away digest): never an event draft, a dropped draft, or a draft pile's state.
+export const publicNews = (news) => (news || []).filter((x) => Array.isArray(x) && !(x[1] === 'event' && /:(draft|dropped)$/.test(x[2])) && !(x[1] === 'st' && /:8$/.test(x[2])));
+export const NEWS_OUT = 30;    // news lines sent to a room with the map (the away digest shows at most 20)
 
 // The error an old caller gets (no `v: 2`). Across RPC the message survives; `stale` survives where properties do.
 export function staleError() { return Object.assign(new Error('stale: this World speaks v2 only'), { stale: true }); }
@@ -47,7 +53,7 @@ export class WorldCore {
     this.bomb2 = { n: 0, last: 0 };
     this.reg = { nextW: 32768, rv: 1 };
     this.ctl2 = { kind: { event: {}, person: {} }, pile: {}, site: {}, voice: {} };
-    this.sites = {}; this.convoy = null; this.hist = { piles: [], events: [] }; this.news = [];
+    this.sites = {}; this.convoy = null; this.hist = { piles: [], events: [] }; this.news = []; this.states = {};
     this.tot = 0; this.calls = 0; this.peak = { n: 0, at: 0 }; this.spend = { day: dayOf(this.born), usd: 0 }; this.counted = null;
     this.ctr = { kills: 0, nests: 0 }; this.peaks = {};
     this.flush = 0; this.foldAt = 0; this.lastCharge = this.born;
@@ -58,7 +64,7 @@ export class WorldCore {
   async load() {
     const t = this.now(), st = this.storage;
     const mig = await migrate(st, t);
-    const g = await st.get(['reg', 'ctl2', 'sites', 'convoy', 'bomb2', 'news', 'hist', 'tot', 'calls', 'peak', 'spend', 'counted', 'ctr', 'peaks']);
+    const g = await st.get(['reg', 'ctl2', 'sites', 'convoy', 'bomb2', 'news', 'hist', 'tot', 'calls', 'peak', 'spend', 'counted', 'ctr', 'peaks', 'states']);
     if (g.get('reg')) this.reg = { nextW: 32768, rv: 1, ...g.get('reg') };
     const c = g.get('ctl2');
     if (c && typeof c === 'object') this.ctl2 = { ...this.ctl2, ...c, kind: { event: {}, person: {}, ...(c.kind || {}) }, pile: c.pile || {}, site: c.site || {}, voice: c.voice || {} };
@@ -74,6 +80,8 @@ export class WorldCore {
     this.counted = g.get('counted') || null;
     if (g.get('ctr')) this.ctr = { kills: fin(g.get('ctr').kills, 0, 1e15) ?? 0, nests: fin(g.get('ctr').nests, 0, 1e15) ?? 0 };
     if (g.get('peaks') && typeof g.get('peaks') === 'object') this.peaks = g.get('peaks');
+    const sx = g.get('states');
+    if (sx && typeof sx === 'object') for (const [k, v] of Object.entries(sx)) if (ST2.test(k) && fin(v, 0, 1e15) !== null) this.states[k] = v;
     const s = initSites(g.get('sites'), t, openMaxOf(this));
     this.sites = s.sites;
     if (s.changed) await st.put('sites', this.sites);
@@ -199,6 +207,9 @@ export class WorldCore {
       let n = 0;
       for (const c of arg.co) { if (n >= cap || !Array.isArray(c)) break; const rt = this.byW.get(c[0]); if (rt && rt.site === site && Number.isInteger(c[1]) && c[1] >= 0 && c[1] <= 2) { rt.s.co[c[1]]++; rt.dirty = true; n++; } }
     }
+    if (Array.isArray(arg.sx)) for (const x of arg.sx.slice(0, STATE_MAX)) {   // w-plates: real m3 dug by players of each home state
+      if (Array.isArray(x) && ST2.test(x[0]) && fin(x[1], 0, 1e6) !== null && x[1] > 0) { this.states[x[0]] = (this.states[x[0]] || 0) + x[1]; this.dirty = true; }
+    }
     if (Array.isArray(arg.here)) for (const h of arg.here.slice(0, 64)) { const rt = Array.isArray(h) && this.byW.get(h[0]); if (rt && rt.site === site && fin(h[1], 0, 1e5) !== null) { rt.here = Math.floor(h[1]); rt.hereAt = now; } }
     if (Array.isArray(arg.tp)) for (const x of arg.tp.slice(0, 200)) {
       const rt = Array.isArray(x) && this.byW.get(x[0]);
@@ -239,6 +250,7 @@ export class WorldCore {
       fold: !!here && count > 0 && (this.limited(now) > 1 || this.fold(room, here, now)),
       bomb: bombNews(this, site, now), pm: [ev.min ?? P.min, ev.max ?? P.max, ev.boost ?? P.boost], notice: this.ctl2.notice || '',
       ev: evRows(this, site, now), res: resRows(this, site, now), ...voiceOut(this, site, now),
+      shut: !isOpen(this, site),   // the site was closed: the room sends its people to the hub (S9)
     };
     if (arg.rv !== this.reg.rv) out.reg = list.map((rt) => clientDef(this, rt));
     if (here && now - (here.mapAt || 0) >= MAP_MS) { here.mapAt = now; out.map = this.map(now); }
@@ -249,8 +261,12 @@ export class WorldCore {
   map(now) {
     const open = new Set(openIds(this));
     return { sites: siteRows(this, now), piles: [...this.piles.values()].filter((rt) => open.has(rt.site)).map((rt) => plRow(this, rt, now)),
-      openMax: openMaxOf(this), convoy: convoyOf(this), cal: upcoming(now), season: { ...seasonOf(this, now), left: undefined } };   // left ticks every ms: not in `m`
+      openMax: openMaxOf(this), convoy: convoyOf(this), cal: upcoming(now), season: { ...seasonOf(this, now), left: undefined },   // left ticks every ms: not in `m`
+      states: this.stateBoard(), news: publicNews(this.news).slice(-NEWS_OUT) };   // news: the away digest (inv.js reads room.map.news)
   }
+
+  // The state board (w-plates): [[ST, m3]], most first, m3 rounded.
+  stateBoard() { return Object.entries(this.states).map(([k, v]) => [k, Math.round(v)]).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)); }
 
   // A room's copy of its site's piles after we restarted: { v:2, piles: [[w, gen, Uint16Array]] }.
   async heal(arg) {
@@ -295,7 +311,10 @@ export class WorldCore {
     for (const m of mounds) { groups.push([[mKey(m.site), saveOf(m)]]); m.dirty = false; }
     const wasDirty = this.dirty;
     if (wasDirty) {
-      const g = [['tot', this.tot], ['calls', this.calls], ['peak', this.peak], ['spend', this.spend], ['bomb2', this.bomb2], ['ctr', this.ctr], ['peaks', this.peaks]];
+      const g = [['tot', this.tot], ['calls', this.calls], ['peak', this.peak], ['spend', this.spend], ['bomb2', this.bomb2], ['ctr', this.ctr], ['peaks', this.peaks], ['states', this.states]];
+      // sites.js also writes these itself on a site change; the core's save keeps them with everything else (S9)
+      if (this.sites && Object.keys(this.sites).length) g.push(['sites', this.sites]);
+      if (this.convoy && typeof this.convoy === 'object') g.push(['convoy', this.convoy]);
       if (this.newsDirty) { g.push(['news', this.news]); this.newsDirty = false; }
       if (this.regDirty) { g.push(['reg', this.reg]); this.regDirty = false; }
       groups.push(g);
@@ -330,8 +349,9 @@ export class WorldCore {
 
   async control(patch) {
     const now = this.now();
+    let done = null;   // the keys the switch took (null on a plain read): the page says which were refused
     if (patch) {
-      const done = await applyAdmin(this, patch, now);
+      done = await applyAdmin(this, patch, now);
       if (done.length) {
         await this.storage.put('ctl2', this.ctl2);
         this.dirty = true;
@@ -346,6 +366,8 @@ export class WorldCore {
       bomb: null, bombs: this.bomb2.n, lastBomb: this.bomb2.last, bombs2: openIds(this).flatMap((id) => bombNews(this, id, now)),
       moundHp: this.mounds.get(HUB)?.hp || [], waves: [...this.mounds.values()].reduce((n, m) => n + m.waves, 0),
       ctl2: this.ctl2, reg: this.reg, sitesState: this.sites, adminKeys: adminKeys(), news: this.news.slice(-20), adminEvents: adminEvents(this, now),
+      piles: pileRows(this, now), kinds: kindsAdmin(this), voiceAdmin: voiceAdmin(this, now), states: this.stateBoard(),
+      applied: done, openMaxAuto: openMaxAuto(this), convoyTargets: convoyTargets(this),
       pileCtl: Object.fromEntries([...this.piles.values()].map((rt) => [rt.id, { ctl: ctlOf(this, rt), pl: plRow(this, rt, now), s: rt.s, layers: rt.layers, deliveries: rt.deliveries }])) };
   }
 }

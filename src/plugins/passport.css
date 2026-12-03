@@ -1,0 +1,24 @@
+/* The passport (passport.js): a book of site pages, each with its stamps, and the list of votes attended; plus the slip
+   that slides in when a new stamp lands. */
+.passline { font-size: 12px; margin: 6px 0 0; }
+.passline button { font-size: 11px; padding: 2px 6px; }
+.passbook .sum { margin-top: 0; }
+.passbook .pages { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.passbook .page { position: relative; min-height: 58px; padding: 4px 6px; border: 3px solid #14110d55; background: #fff4; }
+.passbook .page.in { border-color: var(--ink); background: #fff9; }
+.passbook .page.hub { grid-column: 1 / -1; }
+.passbook .page .name { display: block; font: 15px/1 var(--big); letter-spacing: .5px; }
+.passbook .page .st { position: absolute; right: 6px; top: 4px; font-size: 10px; opacity: .7; }
+.passbook .marks { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.passbook .mk { font: 700 9px/1 var(--px); font-style: normal; padding: 3px 4px; border: 2px solid currentColor; transform: rotate(-4deg); }
+.passbook .mk.visit { color: var(--red); }
+.passbook .mk.dug { color: #1d6b33; transform: rotate(3deg); }
+.passbook .mk.founder { color: #6b3aa0; }
+.passbook .mk.none { color: #14110d77; border-style: dashed; transform: none; font-weight: 400; }
+.passbook h4 { margin: 12px 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--dirt); }
+.passbook .votes { margin: 0; padding-left: 18px; font-size: 12px; }
+.passslip .bigstamp { display: inline-block; margin: 2px 0 4px; padding: 6px 10px; border: 4px double var(--red); color: var(--red); font: 20px/1 var(--big);
+  transform: rotate(-6deg); animation: thump .45s steps(3) .2s both; }
+.passslip.vote .bigstamp { border-color: #1d4fa0; color: #1d4fa0; font-size: 15px; }
+@media (max-width: 380px) { .passbook .pages { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .passslip .bigstamp { animation: none; } }

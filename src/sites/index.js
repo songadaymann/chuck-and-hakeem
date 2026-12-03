@@ -1,25 +1,27 @@
-// STUB (C1); C4 takes this file over (site kit, site defs in src/sites/defs/<id>.js, sky per site).
+// Building the site this page shows (C4; the boot path is C1's).
 //
 //   buildSite(game, site) -> Promise<{ scenery: Promise<{ update(dt) } | null>, extras }>
 //       site: a record from shared/piles.js SITES. Puts the ground, light, fog and anything solid in the scene.
 //       Resolves once the ground is there (the game can start); `scenery` resolves when the dressing is in.
 //   groundAt(site) -> (x, z) => metres: what you stand on away from any pile (shared/terrain.js siteH).
+//   preloads(site) -> model URLs to start downloading first.
 //
-// The hub is the Capitol exactly as before (src/world.js and src/scenery), plus hub-extras.js (C3). Every other site,
-// until C4, is level grass under the same sky: enough to boot, walk and dig.
-import * as THREE from 'three';
-import { CFG } from '../config.js';
-import { ps1ify, noiseTex } from '../ps1.js';
+// The hub is the Capitol exactly as before (src/world.js and src/scenery, whose 40-sky.js is the hub's sky), plus
+// hub-extras.js (C3). Every other site is level ground dressed by the site kit (src/sites/kit) from its def in
+// src/sites/defs/<id>.js: its sky, landmark, kit pieces and horizon. A site with no def gets a plain one (kit only).
 import { buildWorld } from '../world.js';
 import { buildScenery } from '../scenery/index.js';
-import { SKY } from '../scenery/plan.js';
 import { siteH } from '../../shared/terrain.js';
 import { build as buildHubExtras } from './hub-extras.js';
+import { buildFlatSite, modelsOf } from './kit/index.js';
+
+const DEFS = import.meta.glob('./defs/*.js', { eager: true, import: 'default' });
+export const defOf = (id) => DEFS[`./defs/${id}.js`] || { seed: 1000, loose: [{ id: 'pine', n: 30, rMin: 190, rMax: 290 }] };
 
 export const groundAt = (site) => (x, z) => siteH(site.terrain, x, z);
 
 // The models a site needs before it can be shown; main.js asks for them first so they download in parallel.
-export function preloads(site) { return site.hub ? ['/models/world/capitol.glb'] : []; }
+export function preloads(site) { return site.hub ? ['/models/world/capitol.glb'] : modelsOf(defOf(site.id)); }
 
 export async function buildSite(game, site) {
   if (site.hub) {
@@ -28,16 +30,9 @@ export async function buildSite(game, site) {
     const extras = await buildHubExtras(game, site).catch((e) => { console.warn('hub extras failed:', e); return null; });
     return { scenery, extras };
   }
-  const scene = game.scene;
-  scene.background = new THREE.Color(SKY.horizon);
-  scene.fog = new THREE.Fog(SKY.horizon, SKY.fogNear, SKY.fogFar);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x556644, 1.5));
-  const sun = new THREE.DirectionalLight(0xfff2dd, 1.5);
-  sun.position.set(...SKY.sunDir);
-  scene.add(sun);
-  const R = Math.max(site.radius || CFG.worldRadius, 300);
-  const lawn = new THREE.Mesh(new THREE.PlaneGeometry(R * 2.4, R * 2.4, 48, 48), ps1ify(new THREE.MeshLambertMaterial({ map: noiseTex([78, 120, 62], 0.22, 180, 3) })));
-  lawn.rotation.x = -Math.PI / 2;
-  scene.add(lawn);
-  return { scenery: Promise.resolve(null), extras: null };
+  // ?mods=none (as at the hub) leaves a site bare: ground and light only
+  const bare = new URLSearchParams(location.search).get('mods') === 'none';
+  const built = await buildFlatSite(game, site, bare ? { seed: 1 } : defOf(site.id), { bare });
+  built.scenery = built.scenery.catch((e) => { console.warn('site dressing failed:', site.id, e); return null; });
+  return built;
 }

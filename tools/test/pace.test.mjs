@@ -274,7 +274,7 @@ test('layers mode: deadline maths aimed at the layer in force; tuneFor(deadline)
 });
 
 test('tune.js: every calibration key the other packages read is there and sane', () => {
-  for (const k of ['quotaQ', 'deliveryFrac', 'missMinDays', 'missFrac', 'missCap', 'layerTop', 'finalHold', 'openMax', 'openMaxCap', 'perOpen', 'sustainMin',
+  for (const k of ['quotaQ', 'deliveryFrac', 'missMinDays', 'missFrac', 'missCap', 'layerTop', 'finalHold', 'openMax', 'openMaxCap', 'perOpen',
     'convoyMilesPerM3', 'convoyMilesPerSiteHour', 'sustainDays', 'aheadMul', 'awayDays', 'awayMul', 'awayMin', 'homeMul', 'boostCap', 'onrampTier', 'onrampMin', 'refAvg', 'hubShare', 'quietMul', 'busyMul']) assert.ok(k in TUNE, k);
   assert.ok(TUNE.quotaQ > 0 && TUNE.quotaQ < 1);
   assert.ok(TUNE.layerTop < D.doneAt - TUNE.finalHold);
@@ -298,7 +298,7 @@ test('starsFor / rankFor / tierFor unchanged against the live commit for a sampl
   const dir = mkdtempSync(join(tmpdir(), 'kd-live-')), f = join(dir, 'config.mjs');
   writeFileSync(f, src);
   return import(pathToFileURL(f).href).then((old) => {
-    for (const d of [0, 1, 99, 100, 650, 2400, 8999, 9000, 31000, 77999, 190000, 489999, 1.6e6, 2.5e6, 4e6, 7e6, 11.5e6, 19.9e6, 20e6, 61e6]) {
+    for (const d of [0, 1, 99, 100, 650, 2400, 8999, 9000, 31000, 77999, 190000, 489999, 1.6e6, 2.5e6, 4e6, 7e6, 11.5e6, 19.9e6, 20e6, 61e6].filter((d) => d < NEEDS[10])) {   // tiers 10-12 (Wave 3 C9) are new above NEEDS[10]
       assert.equal(tierFor(d), old.tierFor(d), `tier ${d}`);
       assert.equal(starsFor(d), old.starsFor(d), `stars ${d}`);
       assert.equal(rankFor(tierFor(d), starsFor(d)), old.rankFor(old.tierFor(d), old.starsFor(d)), `rank ${d}`);

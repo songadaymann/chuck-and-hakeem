@@ -9,7 +9,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "serve": "vite build && wrangler dev --port ${DEV_PORT:-8795} --persist-to .wrangler/v2",
-    "test:unit": "node --test 'tools/test/**/*.test.mjs'",
+    "test:unit": "node --test 'tools/test/**/*.test.mjs' 'src/voice/*.test.mjs'",
     "deploy": "vite build && wrangler deploy",
     "loadtest": "node tools/loadtest.mjs",
     "assets:sync": "node scripts/assets.mjs sync",

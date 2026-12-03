@@ -17,7 +17,7 @@
 // The record:
 //   { w, id, st, title, prop, slot, chamber, dir, size, mode, preset, lay:[[dueMs,to]]|null, opensAt, deadline,
 //     song:{url,title}|null, note, buzz, src:[{url,label}], createdAt, approvedAt, openedAt, resolvedAt, result,
-//     archivedAt, co:[s,m,f], progress }
+//     archivedAt, co:[noAnswer,message,spoke], progress }
 // `buzz` (0-100) and `src` are for the later scout (decision 14, D2): drafts carry them; nothing here computes buzz,
 // and buzz never leaves the admin view.
 //

@@ -4,6 +4,7 @@ import { CFG } from '../config.js';
 import { FONT } from '../ps1.js';
 import { ST } from '../../shared/proto.js';
 import { pctText } from '../hud.js';
+import { isAhead } from './board.js';
 
 const W = 256, H = 96;
 
@@ -24,6 +25,7 @@ export function signText(game, i, gi) {
   if (st === 'closed') return 'PERMIT PENDING';
   if (game.supercharged(i)) return "HE'S OUT! DIG!";
   if (code === ST.rest) return 'LAYER DONE';   // resting until the next layer is due; the clock is on his board
+  { const p = game.piles?.list[i]; if (p && isAhead(game.piles.reg.row(p.w), p.def)) return 'DIGGING AHEAD'; }   // OWNER: wording (C6's state)
   return game.clock(i);
 }
 
@@ -39,8 +41,11 @@ export function drawSign(game, i, gi) {
   c.fillStyle = '#14110d'; c.fillRect(0, 0, W, H);
   c.fillStyle = col; c.fillRect(0, 0, W, 4); c.fillRect(0, H - 4, W, 4);
   c.textBaseline = 'middle';
+  // the name gets what the percentage leaves (a long name and a 0.000000% both fit on a phone)
+  c.font = `bold 16px ${FONT.px}`;
+  const room = W - 32 - c.measureText(st === 'dug' ? '100%' : pctText(pct)).width;
   let np = 24;
-  do { c.font = `${np}px ${FONT.big}`; } while (c.measureText(gi.cfg.name).width > W - 96 && (np -= 2) > 12);
+  do { c.font = `${np}px ${FONT.big}`; } while (c.measureText(gi.cfg.name).width > room && (np -= 2) > 10);
   c.fillStyle = '#ead9b0'; c.textAlign = 'left'; c.fillText(gi.cfg.name, 12, 20);
   c.fillStyle = col; c.font = `bold 16px ${FONT.px}`; c.textAlign = 'right'; c.fillText(st === 'dug' ? '100%' : pctText(pct), W - 12, 20);
   // the bar: hazard stripes for what has been dug away (or heaped on)

@@ -26,9 +26,8 @@ export const TUNE = {
   // the final layer is held this share of the pile short of done until the primary (k-primary): 0.96 of 0.97
   finalHold: 0.01,
   // sites open at once (w-three), and how the crowd raises it (pace.js sites.openMax): one more per `perOpen` people
-  // online on average over the last `sustainDays` days (an exponential average), at most openMaxCap. sustainMin is
-  // S3's old window (lowest online figure over that many minutes), kept only until worker/world/sites.js moves over.
-  openMax: 3, openMaxCap: 7, perOpen: 50, sustainDays: 7, sustainMin: 60, // OWNER: perOpen, sustainDays
+  // online on average over the last `sustainDays` days (an exponential average), at most openMaxCap.
+  openMax: 3, openMaxCap: 7, perOpen: 50, sustainDays: 7, // OWNER: perOpen, sustainDays
   // convoy (t-convoy, pace.js sites.convoyMiles): road miles per person-hour spent at the senator sites (digging or
   // not), so a sustained crowd of 60 (45 at the sites) drives the first leg (Arizona, 2300 miles) in about 4 weeks
   // (28.4 days) and 15 online in about 16 weeks (then it parks: 15 never raises openMax). simweek's "avg 60" runs

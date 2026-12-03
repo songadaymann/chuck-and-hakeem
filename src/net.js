@@ -30,13 +30,13 @@ export class Net {
     this.flagBits = 0;   // flag bits 8-15 add-ons set (talking, on a call); bits 0-7 are the core's
     this.stale = false;  // the server closed us with 4426: this page is older than the protocol it speaks
     try { this.code = localStorage.getItem(CODE_KEY); } catch (e) { /* private window */ }
-    game.bus.on('called', () => { this.calls++; });   // a phone call to a real office, counted for the whole country
+    this.callQ = []; game.bus.on('called', (e) => { this.calls++; this.callQ.push(typeof e?.office === 'string' ? e.office : 1); });   // each call names its office (Bioguide id) so the room counts one per office
   }
 
   setCode(code) { this.code = code; try { localStorage.setItem(CODE_KEY, code); } catch (e) { /* ignore */ } }
 
   connect() {
-    if (this.ws || this.game.solo) return;
+    if (this.ws || this.game.solo || this.game.watching) return;   // a ?watch page opens its own socket (plugins/watch.js)
     if (this.stale) return;
     const p = this.game.player, q = new URLSearchParams({ v: String(PROTO), site: this.game.site.id, name: p.name || '', char: p.char || '' });
     this.replaced = false; this.waitT = 0; this.heard = 0; this.pingT = 0;
@@ -203,7 +203,7 @@ export class Net {
       if (this.digs.length) { m.d = this.digs.splice(0, 12); }
       if (this.hits.length) { m.h = this.hits.splice(0, 4); }
       if (this.bought && (m.d || m.h)) m.b = 1;
-      if (this.calls) { m.c = Math.min(3, this.calls); this.calls = 0; }
+      if (this.callQ.length) { m.c = this.callQ.shift(); this.calls = 0; }   // one call per message: the room counts each office once a day
       if (this.ls.length) m.s = this.ls.splice(0, 6);
       if (this.lk.length) m.k = this.lk.splice(0, 12);
       this.bought = false;
@@ -249,7 +249,7 @@ export class Net {
       const tool = CFG.tools[r.tier];
       if ((r.flags & 2) && !(r.flags & 12) && tool) { if ((r.beat = (r.beat ?? Math.random()) + dt / tool.period) >= 1) { r.beat -= 1; g.remoteBite(r, tool); } }
       if (!r.avatar) continue;
-      if (r.look !== r.tier + ':' + r.stars) { r.look = r.tier + ':' + r.stars; r.avatar.setName(r.name, rankFor(r.tier, r.stars)); r.avatar.setPaint(r.stars); }   // their rank and paint job
+      { const paint = Array.isArray(r.eq) ? r.eq[1] : r.stars, look = r.tier + ':' + r.stars + ':' + paint; if (r.look !== look) { r.look = look; r.avatar.setName(r.name, rankFor(r.tier, r.stars)); r.avatar.setPaint(paint); } }   // their rank and chosen paint job   // their rank and paint job
       const fxi = fxOf(r.flags);
       r.avatar.setVisible(!(r.flags & 4));
       r.avatar.setTier(Math.max(0, r.tier - (fxi === 5 ? 1 : 0)));   // bought out: one tool down, like the owner sees

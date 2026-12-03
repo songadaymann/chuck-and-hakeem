@@ -1,0 +1,117 @@
+/* THE DIG BUS: a small BUS tab under SOUND (MENU, SOUND, BUS: one stack), the atlas (a tile map of the states and the
+   list of sites), and the ride. Colours by what you can do: yellow = you are here, green = open (ride), stripes = the
+   convoy's next stop, plywood = PERMIT PENDING, grey = closed. */
+#hud > #busbtn { pointer-events: auto; touch-action: none; text-shadow: none; top: calc(max(12px, env(safe-area-inset-top)) + 56px); left: calc(max(14px, env(safe-area-inset-left)) + 286px);
+  font-size: 11px; padding: 3px 7px; box-shadow: 2px 2px 0 var(--ink); opacity: .85; }
+#busbtn i { margin-left: 5px; padding: 0 3px; font-style: normal; font-size: 9px; background: var(--ink); color: var(--card); }
+body.touch #busbtn i { display: none; }
+#busbtn.near { opacity: 1; background: var(--green); animation: busnudge 1.2s steps(1) infinite; }
+@keyframes busnudge { 0%, 100% { transform: none; } 50% { transform: translateY(-3px); } }
+@media (max-width: 700px), (max-height: 500px) { #hud > #busbtn { left: calc(max(14px, env(safe-area-inset-left)) + 206px); } }
+/* an upright phone: SOUND and CHEER go to the stack by the map; BUS sits left of CALL YOUR REPS */
+@media (max-width: 700px) and (orientation: portrait) {
+  #hud > #busbtn { top: auto; left: auto; right: max(14px, env(safe-area-inset-right)); bottom: calc(max(12px, env(safe-area-inset-bottom)) + 196px); }
+  body.touch #hud > #busbtn { right: calc(120px + env(safe-area-inset-right)); bottom: calc(266px + env(safe-area-inset-bottom)); }
+}
+/* under mann.cool's shell (style.css): the stack is one row down on a wide screen; on a phone on its side it sits
+   beside the shell's left button */
+@media (min-height: 501px) and (min-width: 701px), (min-height: 501px) and (orientation: landscape) { html:has(> mann-cool-game-shell) #hud > #busbtn { top: calc(max(12px, env(safe-area-inset-top)) + 112px); } }
+@media (max-height: 500px) and (orientation: landscape) { html:has(> mann-cool-game-shell) #hud > #busbtn { left: var(--mc-home, calc(max(12px, env(safe-area-inset-left)) + 214px)); } }
+
+/* ---- the atlas */
+#atlas { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: #000a; }
+#atlas .box { width: min(560px, calc(100vw - 16px)); transform: none; padding-bottom: 10px; }
+#atlas h2 { margin: 2px 60px 4px 0; font: 34px/0.95 var(--big); text-transform: uppercase; color: var(--red); }
+#atlas .x { position: absolute; right: 12px; top: 22px; }
+#atlas .intro { margin: 4px 0 10px; font-size: 12px; }
+#atlas h3 { display: inline-block; margin: 12px 0 6px; padding: 2px 8px; font-size: 13px; text-transform: uppercase; background: var(--ink); color: var(--card); }
+#atlas h3.back { cursor: pointer; } #atlas h3.back::before { content: "< "; }
+
+/* the tile map: one square per state, roughly where it sits */
+.amap { display: grid; grid-template-columns: repeat(var(--cols), 1fr); grid-template-rows: repeat(var(--rows), auto); gap: 3px; }
+.amap .tile { position: relative; aspect-ratio: 1; min-width: 0; padding: 0; box-shadow: none; border: 2px solid #14110d55; background: #14110d14; color: #14110d77;
+  font: 700 11px/1 var(--px); display: flex; align-items: center; justify-content: center; }
+.amap .tile:disabled { cursor: default; }
+.amap .tile:active:not(:disabled) { transform: translate(1px, 1px); }
+.amap .tile i { position: absolute; right: -5px; top: -6px; min-width: 9px; padding: 0 2px; font: 9px/12px var(--px); font-style: normal; background: var(--ink); color: var(--card); }
+.amap .tile i:empty { display: none; }
+.amap .tile.sel { outline: 3px solid var(--red); outline-offset: 1px; z-index: 1; }
+.t-here.tile, .alegend .t-here i { background: var(--yellow); border: 3px solid var(--ink); color: var(--ink); }
+.t-here.tile::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 6px; height: 6px; margin-left: -3px; background: var(--red); border: 2px solid var(--ink); animation: blink .8s steps(2) infinite; }
+.t-ride.tile, .alegend .t-ride i { background: var(--green); border: 3px solid var(--ink); color: var(--ink); }
+.t-convoy.tile, .alegend .t-convoy i { background: var(--stripes); border: 3px solid var(--ink); color: var(--card); text-shadow: 1px 1px 0 var(--ink), -1px -1px 0 var(--ink); }
+/* plywood: tan board with grain lines */
+.t-sealed.tile, .alegend .t-sealed i { background: repeating-linear-gradient(90deg, #c99f62 0 5px, #b88d52 5px 6px); border: 3px solid var(--dirt); color: var(--ink); }
+.t-closed.tile, .alegend .t-closed i { background: #8a8378; border: 3px solid var(--ink); color: #14110daa; }
+.alegend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0 0; font-size: 10px; text-transform: uppercase; }
+.alegend span { display: inline-flex; align-items: center; gap: 4px; }
+.alegend i { display: inline-block; width: 10px; height: 10px; box-sizing: border-box; border-width: 2px !important; }
+
+/* the list */
+.alist .site { position: relative; display: flex; align-items: center; gap: 8px; margin: 0 0 6px; padding: 6px 6px 6px 19px; background: #fff6; border: 3px solid var(--ink); }
+.alist .site::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 10px; border-right: 3px solid var(--ink); background: #777; }
+.alist .site.t-here::before { background: var(--yellow); } .alist .site.t-ride::before { background: var(--green); }
+.alist .site.t-convoy::before { background: var(--stripes); } .alist .site.t-closed::before { background: #8a8378; }
+.alist .site.t-sealed::before { background: repeating-linear-gradient(90deg, #c99f62 0 3px, #b88d52 3px 4px); }
+.alist .nm { flex: 1; min-width: 0; }
+.alist .nm b { display: block; font: 20px/1 var(--big); }
+.alist .nm span { display: block; margin-top: 2px; font-size: 11px; text-transform: uppercase; overflow-wrap: anywhere; }
+.alist .nm em { display: block; margin-top: 2px; font-style: normal; font-size: 10px; color: var(--dirt); text-transform: uppercase; }
+.alist .nm .bar { height: 6px; margin: 4px 0 0; max-width: 220px; box-shadow: none; border-width: 2px; }
+.alist .nm .bar i { background: var(--stripes); }
+.alist .go { flex: none; white-space: nowrap; background: var(--green); font-size: 13px; }
+.alist .go:disabled { background: var(--card); opacity: .7; cursor: default; }
+.alist .tag { flex: none; padding: 3px 6px; font: 700 11px/1 var(--px); white-space: nowrap; transform: rotate(-3deg); border: 3px solid var(--ink); }
+.alist .t-here .tag { background: var(--yellow); }
+.alist .t-sealed .tag, .alist .t-convoy .tag { background: repeating-linear-gradient(90deg, #c99f62 0 5px, #b88d52 5px 6px); color: var(--ink); }
+.alist .t-closed .tag { background: #8a8378; color: var(--card); }
+.alist .more { margin: 4px 0; font-size: 11px; text-transform: uppercase; }
+
+@media (max-width: 700px) {
+  /* a phone: the atlas hangs from the top edge and scrolls */
+  #atlas { align-items: flex-start; }
+  #atlas .box { width: 100%; max-height: 100vh; max-height: 100dvh; border-width: 0 0 4px; box-shadow: none; padding-left: 12px; padding-right: 12px; }
+  #atlas h2 { font-size: 28px; }
+  .amap { gap: 2px; } .amap .tile { font-size: 9px; border-width: 2px !important; }
+}
+@media (max-height: 500px) and (orientation: landscape), (min-width: 980px) and (min-height: 501px) {
+  /* a phone on its side, or a wide screen: map and list side by side */
+  #atlas .box { width: min(940px, calc(100vw - 16px)); display: grid; grid-template-columns: 46% 1fr; column-gap: 14px; align-content: start; }
+  #atlas h2, #atlas .intro, #atlas .x { grid-column: 1; }
+  #atlas .amap { grid-column: 1; } #atlas .alegend { grid-column: 1; }
+  #atlas h3 { grid-column: 2; grid-row: 1; justify-self: start; margin-top: 0; }
+  #atlas .alist { grid-column: 2; grid-row: 2 / span 4; overflow-y: auto; }
+}
+@media (max-height: 500px) and (orientation: landscape) { #atlas h2 { font-size: 24px; } #atlas .box { width: min(760px, calc(100vw - 16px)); } }
+@media (min-width: 980px) and (min-height: 501px) { #atlas .alist { max-height: calc(100vh - 140px); } }
+html:has(> mann-cool-game-shell) #atlas { padding-top: 56px; box-sizing: border-box; }
+
+/* ---- the ride: the game dims behind a strip of road with the bus on it and a ticket of where you are going.
+   --x (set every frame from game time) slides the road, the posts and the hills at their own speeds. */
+#travel { position: fixed; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: #14110de6; --x: 0; }
+#travel .road { position: relative; width: min(640px, 92vw); height: 150px; overflow: hidden; border: 4px solid var(--ink); box-shadow: 6px 6px 0 #000;
+  background:
+    linear-gradient(90deg, var(--card) 0 22px, transparent 22px) calc(var(--x) * -1px) 126px / 40px 4px repeat-x,   /* centre line */
+    linear-gradient(#5b544a 0 0) 0 100% / 100% 44px no-repeat,                                         /* tarmac */
+    linear-gradient(90deg, var(--ink) 0 6px, transparent 6px) calc(var(--x) * -0.6px) 78px / 120px 28px repeat-x,   /* mile posts */
+    linear-gradient(#4f7a3a 0 0) 0 70px / 100% 40px no-repeat,                                         /* verge */
+    radial-gradient(circle at 50% 100%, #3f6a35 0 40px, transparent 41px) calc(var(--x) * -0.15px) 42px / 140px 40px repeat-x,   /* hills */
+    linear-gradient(#7fb0d8 0 0) 0 0 / 100% 100% no-repeat; }
+#travel.sea .road { background:
+    linear-gradient(#ffffff88 0 0) calc(var(--x) * -1px) 120px / 30px 2px repeat-x,
+    linear-gradient(#2f6fc4 0 0) 0 100% / 100% 80px no-repeat,
+    linear-gradient(#7fb0d8 0 0) 0 0 / 100% 100% no-repeat; }
+#travel .bus { position: absolute; left: 50%; bottom: 14px; width: 120px; height: 60px; margin-left: -60px; image-rendering: pixelated; }
+#travel .bus svg { display: block; width: 100%; height: 100%; }
+#travel .card { position: relative; width: min(420px, 88vw); box-sizing: border-box; padding: 18px 16px 12px; text-align: center; background: var(--card); color: var(--ink); border: 4px solid var(--ink); box-shadow: 6px 6px 0 #000; transform: rotate(-0.7deg); }
+#travel .card::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 10px; background: var(--stripes); border-bottom: 3px solid var(--ink); }
+#travel .card small { display: block; margin-top: 4px; font-size: 11px; letter-spacing: 2px; }
+#travel .card b { display: block; margin: 4px 0; font: 30px/1 var(--big); color: var(--red); text-transform: uppercase; }
+#travel .card span { display: block; font-size: 12px; text-transform: uppercase; }
+#travel .card .left { font: 400 18px/1.2 var(--px); }
+#travel .card .ferry { font-size: 10px; color: var(--dirt); }
+#travel .card .bar { margin: 8px 0 10px; }
+#travel .card .bar i { background: var(--green); }
+#travel .tstamp { position: absolute; left: 50%; top: 22%; padding: 6px 14px; font: 34px/1 var(--big); color: var(--red); border: 5px solid var(--red); background: #fffb; transform: translateX(-50%) rotate(-10deg); animation: busstamp .3s steps(4); white-space: nowrap; }
+@keyframes busstamp { from { transform: translateX(-50%) rotate(-10deg) scale(3); opacity: 0; } }
+@media (max-height: 500px) and (orientation: landscape) { #travel { gap: 8px; } #travel .road { height: 120px; } #travel .card { padding-top: 14px; } #travel .card b { font-size: 22px; } }

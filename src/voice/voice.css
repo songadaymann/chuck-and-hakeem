@@ -1,0 +1,42 @@
+/* Proximity voice (V2): a VOICE tab under SOUND (only while the server has voice on), its card, and a hold-to-talk
+   button for thumbs. Same look as the MENU and SOUND tabs. */
+#hud > #voice { top: calc(max(12px, env(safe-area-inset-top)) + 56px); left: calc(max(14px, env(safe-area-inset-left)) + 286px); pointer-events: none; text-shadow: none; z-index: 2; }
+#voice .vctab { pointer-events: auto; touch-action: none; font-size: 11px; padding: 3px 7px; box-shadow: 2px 2px 0 var(--ink); opacity: .85; background: var(--card); }
+#voice .vctab.on { background: var(--yellow); opacity: 1; }
+#voice .vctab.talk { background: var(--red); color: #fff; }
+#voice .vccard { pointer-events: auto; touch-action: manipulation; margin-top: 6px; box-sizing: border-box; width: 290px; max-height: calc(100vh - 140px); max-height: calc(100dvh - 140px); overflow-y: auto; padding: 12px 8px 7px; position: relative;
+  background: var(--card); color: var(--ink); border: 3px solid var(--ink); box-shadow: 4px 4px 0 #000; font: 700 12px/1.2 var(--px); }
+#voice .vccard::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 6px; background: var(--stripes); border-bottom: 3px solid var(--ink); }
+#voice .vcrow { display: flex; gap: 6px; }
+#voice .vcrow button { flex: 1; font-size: 11px; padding: 4px 4px; }
+#voice .vcrow button[aria-checked="false"] { background: #fff8; }
+#voice .vchint { margin: 6px 0 4px; font-size: 11px; }
+#voice .vclist { list-style: none; margin: 0; padding: 0; }
+#voice .vclist li { display: flex; align-items: center; gap: 3px; padding: 3px 0; border-top: 2px dashed var(--ink); }
+#voice .vclist li b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+#voice .vclist li.talking b::before { content: "\25B6 "; color: var(--red); }
+#voice .vclist li.blk b { opacity: .5; text-decoration: line-through; }
+#voice .vclist li.none { font-weight: 400; opacity: .7; }
+#voice .vclist button { flex: none; font-size: 9px; padding: 2px 3px; box-shadow: 1px 1px 0 var(--ink); }
+#voice .vclist button[data-a="report"] { background: var(--red); color: #fff; }
+#voice .vcnote { margin: 4px 0 0; min-height: 0; color: var(--red); font-size: 11px; }
+#voice .vcnote:empty { display: none; }
+#voice .vcfoot { display: block; margin-top: 6px; font-weight: 400; font-size: 9px; opacity: .75; }
+
+/* hold to talk: on a keyboard it only lights up (V does the talking); on a touch screen it is the button, above the stick */
+#hud > #vctalk { pointer-events: none; touch-action: none; text-shadow: none; left: calc(max(14px, env(safe-area-inset-left)) + 286px); top: calc(max(12px, env(safe-area-inset-top)) + 84px); font-size: 11px; padding: 3px 7px; box-shadow: 2px 2px 0 var(--ink); opacity: .6; background: var(--card); }
+#hud > #vctalk.on { background: var(--red); color: #fff; opacity: 1; }
+body.touch #hud > #vctalk { pointer-events: auto; top: auto; left: calc(30px + env(safe-area-inset-left)); bottom: calc(266px + env(safe-area-inset-bottom)); width: 104px; height: 44px; font: 20px/1 var(--big); opacity: .9; background: var(--yellow); }
+body.touch #hud > #vctalk.on { background: var(--red); }
+
+@media (max-width: 700px), (max-height: 500px) { #hud > #voice, #hud > #vctalk { left: calc(max(14px, env(safe-area-inset-left)) + 206px); } }
+/* an upright phone: SOUND has moved to the stack by the map, so VOICE goes there too, one row up */
+@media (max-width: 700px) and (orientation: portrait) {
+  #hud > #voice { top: auto; left: auto; right: max(14px, env(safe-area-inset-right)); bottom: calc(max(12px, env(safe-area-inset-bottom)) + 190px); display: flex; flex-direction: column-reverse; align-items: flex-end; }
+  body.touch #hud > #voice { right: calc(120px + env(safe-area-inset-right)); bottom: calc(222px + env(safe-area-inset-bottom)); }
+  #voice .vccard { position: fixed; margin: 0; left: max(8px, env(safe-area-inset-left)); top: calc(max(12px, env(safe-area-inset-top)) + 44px); width: min(290px, calc(100vw - 16px)); max-height: 50vh; }
+}
+/* a phone on its side: the stick is hidden until touched, so TALK sits low on the left */
+@media (max-height: 500px) and (orientation: landscape) { body.touch #hud > #vctalk { bottom: calc(150px + env(safe-area-inset-bottom)); left: calc(20px + env(safe-area-inset-left)); height: 36px; font-size: 16px; } #voice .vccard { max-height: calc(100vh - 100px); } }
+/* under mann.cool's shell, SOUND moves one row down: so does VOICE */
+@media (min-height: 501px) and (min-width: 701px), (min-height: 501px) and (orientation: landscape) { html:has(> mann-cool-game-shell) #hud > #voice { top: calc(max(12px, env(safe-area-inset-top)) + 112px); } html:has(> mann-cool-game-shell) #hud > #vctalk { top: calc(max(12px, env(safe-area-inset-top)) + 140px); } }

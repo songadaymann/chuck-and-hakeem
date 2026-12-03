@@ -4,9 +4,29 @@ import { ps1ify, canvasTex, crisp, FONT } from './ps1.js';
 import { person, model, attach } from './assets.js';
 
 const MEASURE = document.createElement('canvas').getContext('2d');
+export const TAG3_MAX = 24;   // characters on a name tag's third line
 const ARMS = ['L_UpperArm', 'R_UpperArm'], UP_Z = new THREE.Vector3(0, 0, 1);
-// Paint jobs (CFG.paints) go on these parts of the Bucket-Wheel: the body and its booms, not the tracks or the wheel.
-const PAINTED = new Set(['Upper', 'CounterBoom', 'DischargeBoom', 'WheelBoom']);
+// Paint jobs (CFG.paints) go on a machine's body and booms, never its tracks, wheels or buckets. A model marks those parts
+// with nodes named Paint_* (K5's machines); the ten older models have no such nodes, so they are listed here by name.
+const PAINTED = {
+  skid_steer: ['Body', 'Arms'], backhoe_loader: ['Body', 'LoaderArms', 'Boom', 'Stick'], excavator: ['Upper', 'Boom', 'Stick'],
+  bulldozer: ['Body'], mining_shovel: ['Upper', 'Boom', 'Saddle'], bucket_wheel_excavator: ['Upper', 'CounterBoom', 'DischargeBoom', 'WheelBoom'],
+};
+const PAINT_ANY = ['Upper', 'Body', 'Boom'];   // a model with neither: its main body
+// The meshes of this machine that take paint. A node with one primitive is the mesh itself; with several it is a group
+// of meshes, which all count. Children further down (a Boom's Stick and Bucket) are their own parts and are not swept in.
+export function paintParts(root, id) {
+  const marked = [], named = new Set(PAINTED[id] || PAINT_ANY), byName = [];
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const own = o.name, up = o.parent && !o.parent.isMesh ? o.parent.name : '';
+    if (/^Paint_/.test(own) || /^Paint_/.test(up)) marked.push(o);
+    else if (named.has(own) || (up && named.has(up) && o.parent !== root && (!own || own.startsWith(up) || /^mesh_/.test(own)))) byName.push(o);
+  });
+  return marked.length ? marked : byName;
+}
+// The machine to draw when a tier's own model cannot be loaded (a new one not shipped yet): the tier 9 machine.
+const STAND_IN = CFG.tools.findIndex((t) => t.id === 'bucket_wheel_excavator');
 // A grey copy of a texture, so a paint colour multiplied over it keeps the panel lines and grime. One per texture.
 const GREY = new Map();
 function greyOf(tex) {
@@ -54,7 +74,8 @@ export class Avatar {
     this.tier = idx;
     if (!this.body) return;
     const cfg = CFG.tools[idx], ticket = ++this.toolLoad;
-    const m = await model(`/models/tools/${cfg.id}.glb`);
+    let m = await model(`/models/tools/${cfg.id}.glb`), model_ = cfg.id;
+    if (!m && cfg.kind === 'vehicle' && STAND_IN >= 0 && idx !== STAND_IN) { m = await model(`/models/tools/${CFG.tools[STAND_IN].id}.glb`); model_ = CFG.tools[STAND_IN].id; }
     if (ticket !== this.toolLoad || !this.body || this.gone) return;
     this.dropTool();
     const bone = this.body.bone('Tool');
@@ -67,8 +88,11 @@ export class Avatar {
       if (bone) { this.tool = wheel; attach(bone, wheel); }
       if (m) {
         const mixer = new THREE.AnimationMixer(m.root), clip = m.clips.find((c) => c.name === 'dig');
-        this.vehicle = { root: m.root, mixer, clip, action: clip ? mixer.clipAction(clip) : null, seat: m.root.getObjectByName('Seat') };
+        this.vehicle = { root: m.root, mixer, clip, action: clip ? mixer.clipAction(clip) : null, seat: m.root.getObjectByName('Seat'), model: model_ };
         if (this.vehicle.action) { this.vehicle.action.play(); this.vehicle.action.paused = true; }
+        // a machine that walks (the dragline's shoes) plays its `walk` clip while it moves and is not digging
+        const walk = m.clips.find((c) => c.name === 'walk');
+        if (walk && this.vehicle.action) { const a = this.vehicle.walk = mixer.clipAction(walk); a.play(); a.paused = true; a.weight = 0; }
         this.applyPaint();
         m.root.visible = this.visible;
         this.scene.add(m.root);
@@ -76,22 +100,50 @@ export class Avatar {
     }
   }
 
-  // The name tag: the name, and under it in gold the rank (see rankFor), if given.
+  // The name tag: the name, under it in gold the rank (see rankFor), if given, and under that the third line, if one is
+  // set (setLine3). All of it is one sprite, one draw call, however many lines.
   setName(text, rank) {
     if (text === this.tagText && rank === this.tagRank && (this.tag || !text)) return;
     this.tagText = text; this.tagRank = rank;
+    this.drawTag();
+  }
+
+  // The name tag's third line (BUILD-SPEC C9 hook; C12 Locals puts its Local number and emblem here). Game-made text
+  // only, never anything a player typed. spec = { text, color?, icon?: { img, sx, sy, sw, sh } } (icon: a loaded image or
+  // canvas and the square of it to draw before the text), or null to take the line away. Cheap to call every frame:
+  // nothing is redrawn unless the line changed.
+  setLine3(spec) {
+    const text = spec && spec.text != null ? String(spec.text).slice(0, TAG3_MAX) : '', ic = spec?.icon || null;
+    const key = text || ic ? [text, spec.color || '', ic ? [ic.img?.src || ic.img?.id || 'img', ic.sx, ic.sy, ic.sw, ic.sh].join(',') : ''].join('|') : '';
+    if (key === (this.line3Key || '') && (!ic || ic.img === this.line3?.icon?.img)) return;
+    this.line3Key = key; this.line3 = key ? { text, color: spec.color || '#9fe3ff', icon: ic } : null;
+    if (ic?.img && ic.img.complete === false && ic.img.addEventListener) ic.img.addEventListener('load', () => { if (this.line3?.icon === ic) this.drawTag(); }, { once: true });
+    this.drawTag();
+  }
+
+  drawTag() {
+    const text = this.tagText, rank = this.tagRank, l3 = this.line3;
     if (this.tag) { this.scene.remove(this.tag); this.tag.material.map.dispose(); this.tag.material.dispose(); this.tag = null; }
-    if (!text) return;
-    // as wide as the name (or rank) needs, so neither is cropped
+    if (!text || this.gone) return;
+    // as wide as the name (or rank, or third line) needs, so none is cropped
     MEASURE.font = `16px ${FONT.px}`;
     let tw = Math.ceil(MEASURE.measureText(text).width) + 12;
     if (rank) { MEASURE.font = `11px ${FONT.px}`; tw = Math.max(tw, Math.ceil(MEASURE.measureText(rank).width) + 12); }
-    const th = rank ? 38 : 24;
+    const iw = l3?.icon ? 13 : 0;
+    if (l3) { MEASURE.font = `11px ${FONT.px}`; tw = Math.max(tw, Math.ceil(MEASURE.measureText(l3.text).width) + iw + 12); }
+    const th = 24 + (rank ? 14 : 0) + (l3 ? 14 : 0), y3 = rank ? 43 : 29;
     const tex = canvasTex(tw, th, (g, w, h) => {
       g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillStyle = '#000a'; g.fillRect(0, 0, w, h);
       g.font = `16px ${FONT.px}`; g.fillStyle = '#fff'; g.fillText(text, w / 2, 13);
       if (rank) { g.font = `11px ${FONT.px}`; g.fillStyle = '#ffc21a'; g.fillText(rank, w / 2, 29); }
+      if (l3) {
+        g.font = `11px ${FONT.px}`;
+        const lw = l3.text ? g.measureText(l3.text).width : 0, x0 = (w - lw - iw) / 2;
+        const ic = l3.icon;
+        if (ic?.img) { try { g.imageSmoothingEnabled = false; g.drawImage(ic.img, ic.sx || 0, ic.sy || 0, ic.sw || ic.img.width, ic.sh || ic.img.height, Math.round(x0), y3 - 6, 11, 11); } catch (e) { /* not loaded yet */ } }
+        if (l3.text) { g.textAlign = 'left'; g.fillStyle = l3.color; g.fillText(l3.text, x0 + iw, y3); }
+      }
     });
     this.tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex }));
     this.tagW = 0.285 * tw / 24; this.tagH = 0.285 * th / 24;
@@ -140,6 +192,10 @@ export class Avatar {
     if (this.painted && CFG.paints[this.paint - 1]?.rainbow) { this.hue = (this.hue + dt * 0.12) % 1; this.painted.forEach(([o], i) => o.material.color.setHSL((this.hue + i * 0.22) % 1, 0.85, 0.55)); }
     if (veh && v) {
       v.root.position.copy(s.pos); v.root.rotation.y = s.yaw;
+      if (v.walk) {   // walking and digging use the same parts: one clip at a time, never a blend of the two
+        const walking = s.moving && !s.digging;
+        v.walk.paused = !walking; v.walk.weight = walking ? 1 : 0; v.action.weight = walking ? 0 : 1;
+      }
       if (v.action) {
         v.action.paused = !s.digging;
         v.action.timeScale = cfg.loopClip ? 1 : v.clip.duration / cfg.period;
@@ -153,23 +209,24 @@ export class Avatar {
     if (this.tag && veh) { this.tag.position.x = b.root.position.x; this.tag.position.y += b.root.position.y - s.pos.y; this.tag.position.z = b.root.position.z; }   // over the driver's seat
   }
 
-  // Stars past the top machine: the Bucket-Wheel wears the paint job of the last one earned (CFG.paints).
+  // The paint job on whatever machine you drive: n = 0 for the machine's own colours, else CFG.paints[n - 1] (eq[1],
+  // shared/unlocks.js; earned as stars). Hand tools are never painted. Painting swaps the material on parts that are
+  // already their own meshes, so it adds no draw calls.
   setPaint(n) { n = Math.max(0, Math.min(CFG.paints.length, n | 0)); if (n !== this.paint) { this.paint = n; this.applyPaint(); } }
   applyPaint() {
     const v = this.vehicle;
     if (this.painted) for (const [o, base] of this.painted) { o.material.dispose(); o.material = base; }
     this.painted = null;
-    if (!v || !this.paint || CFG.tools[this.tier]?.id !== 'bucket_wheel_excavator') return;
+    if (!v || !this.paint || CFG.tools[this.tier]?.kind !== 'vehicle') return;
     const job = CFG.paints[this.paint - 1];
     this.painted = [];
-    v.root.traverse((o) => {
-      if (!o.isMesh || !PAINTED.has(o.name)) return;
+    for (const o of paintParts(v.root, v.model)) {
       const base = o.material, m = ps1ify(base.clone());
       m.map = greyOf(base.map) || base.map;
       if (!job.rainbow) m.color.set(job.color);
       o.material = m;
       this.painted.push([o, base]);
-    });
+    }
   }
 
   dropTool() {
@@ -183,5 +240,8 @@ export class Avatar {
     if (this.body) { this.body.mixer.stopAllAction(); this.body.root.traverse((o) => { if (o.isSkinnedMesh) o.skeleton.dispose(); }); this.scene.remove(this.body.root); }
     this.body = null;
   }
-  dispose() { this.gone = true; this.dropBody(); this.setName(null); }
+  dispose() { this.gone = true; this.dropBody(); this.setName(null); this.line3 = null; }
 }
+
+// The name-tag third-line hook as a plain function, for plugins that would rather not reach into the class.
+export const setTagLine = (avatar, spec) => avatar?.setLine3?.(spec);

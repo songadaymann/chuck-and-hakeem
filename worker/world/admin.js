@@ -10,12 +10,14 @@
 // mode, fixed, note, song, <pacing>}}, `drop` <id> (a bomb by hand). `restore: 'pre2'` is handled by the shell
 // (worker/world.js), which owns the Durable Object context.
 //
-// The admin page keeps reading the legacy arrays (giants, ahead, left, diggers, shovelMul...) for the archived pair
-// until S9 replaces the page; legacyAdmin() builds them from `hist`.
+// The S9 page (public/admin.html) reads `piles` (pileRows), `kinds`, `adminEvents`, `sitesState`, `voiceAdmin` and the
+// status fields. legacyAdmin() still builds the v1 arrays (giants, ahead, left, diggers, shovelMul...) for the archived
+// pair from `hist`, for a cached old page and tools that read a v1 server; nothing in this build reads them.
 import { CFG } from '../../shared/config.js';
-import { ST } from '../../shared/proto.js';
-import { setSt } from './piles.js';
+import { ST, ST_NAMES } from '../../shared/proto.js';
+import { setSt, paceState, ctlOf, modeOf, mulOf, autoOf, deadlineOf, stOf } from './piles.js';
 import { startBomb } from './bombs.js';
+import * as pace from '../../shared/pace.js';
 
 const P = CFG.pace, N = CFG.net, C = CFG.cost, B = CFG.bomb;
 const fin = (v, lo, hi) => (typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? v : null);
@@ -108,6 +110,44 @@ registerAdmin('drop', (core, v, p, now) => {
 });
 
 // ---- what the admin page reads
+// One row per pile in memory (S9): the status row plus what the page and tools/pacetest.mjs need to see the pacing:
+// left/total (m3), diggers, the bite of a shovel and of the top machine (shovelMul/topMul, times normal depth), how
+// far ahead of its schedule it is (ahead: share of the pile, or of the layer for layered piles; < 0 behind), what it
+// needs and what a crowd may take now (m3/s), its mode, hold, layer, settings set by hand and the sign's note/song.
+const sig = (v) => (Number.isFinite(v) ? Number(v.toPrecision(4)) : null);
+export function pileRows(core, now) {
+  const top = CFG.tools.length - 1;
+  return [...core.piles.values()].sort((a, b) => a.w - b.w).map((rt) => {
+    const s = rt.s, mode = modeOf(core, rt), c = ctlOf(core, rt), st = stOf(core, rt);
+    let ahead = null, need = null, speed = null;
+    try {
+      const ps = paceState(core, rt, now);
+      if (mode === 'deadline') { ahead = pace.deadline.ahead(ps, c, now); need = pace.deadline.need(ps, c, now); speed = pace.deadline.speed(ps, c, now); }
+      else {
+        const L = rt.layers || [], k = Math.min(s.k | 0, Math.max(0, L.length - 1)), l = L[k];
+        if (l) { ahead = pace.layers.ahead(ps, c, now, l, s.kAt, s.kBase || 0); need = pace.layers.need(ps, c, now, l, s.kAt); speed = pace.layers.speed(ps, c, now, l, s.kAt, s.kBase || 0); }
+      }
+    } catch (e) { /* a pile pace.js cannot read: shown without these */ }
+    const hand = core.ctl2.pile?.[rt.id] || {};
+    return {
+      id: rt.id, w: rt.w, name: rt.def.name, site: rt.site, kind: rt.kind, st, state: ST_NAMES[st] ?? String(st), hold: s.hold ?? null,
+      x: rt.def.x, z: rt.def.z, L: +(+rt.def.L).toFixed(3), size: +(+rt.def.size).toFixed(3),
+      progress: +rt.grid.progress.toFixed(6), done: rt.grid.done, left: +rt.grid.left.toFixed(2), total: +rt.grid.total.toFixed(1),
+      diggers: +(+rt.diggers || 0).toFixed(2), dg: Math.round(rt.diggers || 0), here: rt.here | 0, gen: rt.gen,
+      shovelMul: sig(mulOf(core, rt, 0, now)), topMul: sig(mulOf(core, rt, top, now)), ahead: sig(ahead), need: sig(need), speed: sig(speed),
+      mode, auto: autoOf(core, rt), q: sig(rt.q), fixed: c.fixed, deadline: deadlineOf(core, rt) || 0, k: s.k | 0, layers: (rt.layers || []).length,
+      due: rt.layers?.[Math.min(s.k | 0, Math.max(0, (rt.layers || []).length - 1))]?.dueMs || 0,
+      deliveries: (s.deliveries || []).length, missed: s.missed || 0, credited: Math.round(s.credited || 0), co: (s.co || [0, 0, 0]).slice(),
+      note: hand.note || '', song: hand.song || null, hand: Object.fromEntries(Object.entries(hand).filter(([k2]) => k2 !== 'note' && k2 !== 'song')),
+    };
+  });
+}
+
+// Pacing per kind for the S9 page: the code's numbers (CFG.pace, the bomb, then CFG.kinds[kind]) and those set by hand.
+export function kindsAdmin(core) {
+  return Object.fromEntries(['person', 'event'].map((kind) => [kind, { code: { ...P, bombAt: B.at, bombEvery: B.gapSec / 60, ...(CFG.kinds?.[kind] || {}) }, hand: { ...(core.ctl2.kind?.[kind] || {}) } }]));
+}
+
 // The settings in force, as the v1 page expects them (`control`, `setByHand`), plus the v2 settings.
 export function legacyAdmin(core, now) {
   const hist = core.hist?.piles || [];

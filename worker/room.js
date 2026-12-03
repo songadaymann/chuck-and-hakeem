@@ -38,6 +38,7 @@ export class Room extends DurableObject {
     this.perIp = N.perIp; this.fl = null; this.bornAt = Date.now(); this.foldAt = 0;
     this.ls = []; this.lk = [];                 // the shared swarm, passed round with the next positions
     this.callN = 0; this.callers = new Map(); this.coRows = []; this.killN = 0; this.newDay = 0;
+    this.sx = new Map(); this.shutAt = 0;   // state totals not yet sent to the World, when our site closed
     this.inv = makeInv(this); this.voice = makeVoice({ env }); this.rang = [];
     // Locals (S7): the one Locals object, and how crew.js talks back to players here
     this.crewCtx = { locals: () => this.env.LOCALS.get(this.env.LOCALS.idFromName(localsName)), send: (p, m) => { if (p.ws) send(p.ws, m); },
@@ -256,9 +257,11 @@ export class Room extends DurableObject {
     this.callN = 0; this.killN = 0; this.newDay = 0;
     const seated = [...this.players.values()], count = this.players.size + joining, tp = topRows(seated);
     const rings = ringRows(this.rang, this.defs);   // f-shovel: piles a counted call rang this second
+    for (const [st, v] of this.inv.stateRows()) this.sx.set(st, (this.sx.get(st) || 0) + v);   // w-plates: per-state m3 for the state board
+    const sx = [...this.sx].map(([st, v]) => [st, Math.round(v * 10) / 10]); this.sx = new Map();
     const ask = (since, first) => ({ v: PROTO, room: this.name, site: this.site, count, since, rv: this.rv,
       ops: first ? list.map((o) => [o[0], o[1], o[2], o[3], o[5]]) : [], hits: first ? hits : [], calls: first ? calls : 0, co: first ? co : [],
-      kills: first ? kills : 0, newDay: first ? newDay : 0, here: hereRows(seated, this.defs), tp: first ? tp : [], rp: first ? this.voice.reports() : [], rings: first ? rings : [] });
+      kills: first ? kills : 0, newDay: first ? newDay : 0, here: hereRows(seated, this.defs), tp: first ? tp : [], rp: first ? this.voice.reports() : [], rings: first ? rings : [], sx: first ? sx : [] });
     const v2 = (r) => { if (!r || r.v !== PROTO) throw staleReply(); return r; };   // a World from another build: drop its answer whole
     let sent = false;
     try {
@@ -300,21 +303,32 @@ export class Room extends DurableObject {
         if (!(this.mounds[i] > 0) || h > 0) return;
         for (const q of this.players.values()) { const at = q.hit.get(i); if (at && now0 - at < CFG.stats.nestWindowSec * 1000) { q.st[1]++; q.stNew = true; } q.hit.delete(i); }
       });
-      const { pace, key } = worldPayload(res);
+      this.voice.fromWorld(res.voice, res.vmute);   // first, so the w below carries the switch as it is now
+      const { pace, key: k0 } = worldPayload(res);
+      pace.voice = this.voice.on ? 1 : 0;   // V2: a joined player learns at once when voice is switched on or off
+      const key = k0 + '|v' + pace.voice;
       if (key !== this.worldKey) { this.worldKey = key; this.mounds = res.mounds ?? null; this.online = res.online | 0; this.wpay = pace; this.cast(JSON.stringify({ t: 'w', mounds: this.mounds, online: this.online, ...pace })); }
       if (res.map && typeof res.map === 'object') {
         const mk = JSON.stringify(res.map);
         if (mk !== this.mapKey) { this.mapKey = mk; this.map = res.map; if (res.map.sites) this.sites = res.map.sites; this.cast(JSON.stringify({ t: 'm', ...res.map })); }
       }
-      this.voice.fromWorld(res.voice, res.vmute);
       this.ready = true;
       if (res.perIp > 0) this.perIp = res.perIp;
       // the "save everyone now" lever on the switch, pulled before a deploy
       if (this.fl !== null && res.fl > this.fl) for (const [ws, p] of this.players) if (unsaved(p)) this.persist(ws, p);
       this.fl = res.fl ?? this.fl;
+      const now = Date.now();
+      // Our site was closed by hand: save everyone, then close each seat as a fold does (4302: redial in a second or
+      // two). The World seats them at the hub, whose `hi` names another site, and the page reloads there with its
+      // "<site> IS NOT OPEN" toast (net.js, main.js). Watch sockets stay. Not twice in ten seconds.
+      if (res.shut && !leaving && this.players.size && now - this.shutAt > 10000) {
+        this.shutAt = now;
+        await Promise.all([...this.players].filter(([, p]) => unsaved(p)).map(([ws, p]) => this.persist(ws, p)));
+        for (const ws of [...this.players.keys()]) this.kick(ws, 4302, 'site closed');
+        return;
+      }
       // The World says fuller rooms at this site have space for all of us: close up, and everyone redials. Not while
       // anything is unsettled, and not twice in half a minute.
-      const now = Date.now();
       if (res.fold && !leaving && !joining && !restarted && now - this.bornAt > 60000 && now - this.foldAt > 30000) {
         this.foldAt = now;
         await Promise.all([...this.players].filter(([, p]) => unsaved(p)).map(([ws, p]) => this.persist(ws, p)));
@@ -327,6 +341,7 @@ export class Room extends DurableObject {
       // without limit, and not if it said it is overloaded.
       if (!sent && !(e && e.overloaded) && this.ops.length + list.length <= 4000) {
         this.ops.unshift(...list); this.hits.unshift(...hits.slice(-400)); this.callN += calls; this.coRows.unshift(...co); this.killN += kills; this.newDay += newDay;
+        for (const [st, v] of sx) this.sx.set(st, (this.sx.get(st) || 0) + v);
         const byHid = new Map(seated.map((p) => [p.hid, p]));
         for (const [w, hid] of tp) byHid.get(hid)?.pcTop.add(w);
       }

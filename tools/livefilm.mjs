@@ -1,7 +1,11 @@
 // Film the LIVE dig: real piles, real players. Joins the live server as one hidden "camera" player, flies scripted
 // camera moves over the dig sites and records the game's own canvas in real time (MediaRecorder), then upscales with
 // nearest-neighbour so the pixels stay crisp.
-//   node tools/livefilm.mjs [--tall] [--only a,b] [--stills] [--presenter] [--url https://...] [--out shots/live/DATE]
+//   node tools/livefilm.mjs [--tall] [--only a,b] [--stills] [--presenter] [--url https://...] [--site ny] [--list] [--out shots/live/DATE]
+// --site: which site to film (the Capitol if left out). The moves come from the piles the page actually shows there
+// (src/shots.js: a grand orbit and an overhead of the site, then a dive, orbit, rise and face move for each pile). At
+// the Capitol, while the old Chuck and Hakeem piles are on show, the named moves below are used instead.
+// --list: print the moves for that site and stop.  --url: e.g. http://localhost:8795 for a local wrangler dev.
 // --tall: 1080 x 1920 instead of 1920 x 1080.  --stills: also save a PNG at the start, middle and end of each move.
 // --presenter: leave room for somebody keyed over the picture, as the staged shots do (tools/SHOTS.md, "The framing
 // rule"): upright, the picture is lifted so the subject sits in the top half; in 16:9 it slides into the left two thirds.
@@ -10,20 +14,22 @@ import { chromium } from 'playwright-core';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { siteMoves } from '../src/shots.js';
 
 const a = process.argv.slice(2), has = (k) => a.includes('--' + k), opt = (k, d) => { const i = a.indexOf('--' + k); return i >= 0 ? a[i + 1] : d; };
 const tall = has('tall'), stills = has('stills'), presenter = has('presenter');
 const VW = tall ? 540 : 960, VH = tall ? 960 : 540, SCALE = 2;
 const day = new Date().toISOString().slice(0, 10);
 const out = opt('out', join('shots', 'live', day)); mkdirSync(out, { recursive: true });
-const site = opt('url', 'https://dig-them-out.novox-robot.workers.dev/');
+const site = opt('url', 'https://dig-them-out.novox-robot.workers.dev/'), siteId = opt('site', ''), list = has('list');
 const FFMPEG = process.env.FFMPEG || 'ffmpeg';
 
 // Piles: Chuck at (-50, 10), Hakeem at (50, 10); +z is the west front (the Mall side), the dome is at the origin.
 // Each key: [camX, camY, camZ, lookX, lookY, lookZ, fov]. The move runs through the keys on a smooth curve.
 const C = [-50, 10], H = [50, 10];
 const orbitKeys = (cx, cz, r, h, ly, a0, a1, fov, n = 7) => Array.from({ length: n }, (_, i) => { const t = a0 + (a1 - a0) * i / (n - 1); return [cx + Math.sin(t) * r, h, cz + Math.cos(t) * r, cx, ly, cz, fov]; });
-const SHOTS = [
+// The old Capitol pair's moves (the live dig of November 2026).
+const LEGACY = [
   { name: 'grand-orbit', secs: 14, near: H, keys: orbitKeys(0, 10, 165, 95, 12, -0.9, 0.9, 50) },
   { name: 'dive-hakeem', secs: 11, near: H, keys: [[190, 150, 230, 50, 15, 10, 55], [130, 80, 150, 50, 18, 10, 55], [80, 30, 75, 50, 22, 10, 58], [62, 20, 52, 48, 26, 8, 62]] },
   { name: 'dive-chuck', secs: 11, near: C, keys: [[-190, 150, 230, -50, 15, 10, 55], [-130, 80, 150, -50, 18, 10, 55], [-80, 30, 75, -50, 22, 10, 58], [-62, 20, 52, -48, 26, 8, 62]] },
@@ -41,12 +47,12 @@ const SHOTS = [
   { name: 'empty-to-chuck', secs: 13, near: C, keys: [[104, 14, 84, 50, 22, 8, 60], [44, 16, 92, 30, 22, 8, 60], [-20, 18, 92, -36, 24, 10, 60], [-78, 20, 78, -50, 28, 10, 58]] },
 ];
 const only = opt('only', '') ? opt('only').split(',') : null;
-const todo = SHOTS.filter((s) => !only || only.includes(s.name));
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu', '--mute-audio', '--autoplay-policy=no-user-gesture-required'] });
 const page = await browser.newPage({ viewport: { width: VW, height: VH }, deviceScaleFactor: SCALE });
 page.on('pageerror', (e) => console.error('page error:', e.message));
-await page.goto(`${site}?rh=${VH}`, { waitUntil: 'load' });
+const u = new URL(site); u.searchParams.set('rh', VH); if (siteId) u.searchParams.set('site', siteId);
+await page.goto(u.href, { waitUntil: 'load' });
 await page.waitForFunction(() => window.__game && !document.getElementById('play').disabled, null, { timeout: 90000 });
 await page.evaluate(() => document.getElementById('play').click());
 await page.waitForFunction(() => window.__game.started && window.__game.net.online, null, { timeout: 60000 });
@@ -79,12 +85,23 @@ await page.evaluate((view) => {
     return () => new Promise((res) => { r.onstop = async () => { const b = new Blob(chunks, { type: 'video/webm' }); const buf = new Uint8Array(await b.arrayBuffer()); let s = ''; for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000)); res(btoa(s)); }; r.stop(); });
   };
 }, presenter ? (tall ? [0, 0.16] : [0.14, 0.05]) : null);
-console.log(JSON.stringify({ online: true, room: await page.evaluate(() => window.__game.net.room), remotes: await page.evaluate(() => window.__game.net.remotes.size) }));
+// what is here: the piles as this page shows them (src/shots.js pilesOf, inlined: the page has its own copy of that module)
+const here = await page.evaluate(() => {
+  const g = window.__game;
+  return { site: g.site.id, piles: (g.piles?.list || []).map((p) => ({ id: p.id, name: p.giant?.cfg?.name, x: p.giant?.x ?? 0, z: p.giant?.z ?? 0, L: p.giant?.L || 1, facing: p.giant?.root?.userData.facing ?? 0, base: p.giant?.root?.userData.baseY ?? 0 })) };
+});
+const legacy = here.site === 'capitol' && here.piles.some((p) => p.id === 'chuck-capitol') && here.piles.some((p) => p.id === 'hakeem-capitol');
+const SHOTS = legacy ? LEGACY : siteMoves(here.piles, { site: here.site });
+const todo = SHOTS.filter((s) => !only || only.includes(s.name));
+if (only && here.site === 'capitol') for (const l of LEGACY) if (only.includes(l.name) && !todo.includes(l)) todo.push(l);   // the old moves on request, whatever is on show
+console.log(JSON.stringify({ online: true, site: here.site, piles: here.piles.map((p) => p.id), room: await page.evaluate(() => window.__game.net.room), remotes: await page.evaluate(() => window.__game.net.remotes.size), moves: todo.map((s) => s.name) }));
+if (list) { await browser.close(); process.exit(0); }
 
 const W = VW * SCALE, Hh = VH * SCALE;
 for (const s of todo) {
-  // stand the hidden camera player by the pile in frame, so its diggers are the ones drawn
-  await page.evaluate(([x, z]) => { const g = window.__game, p = g.player; const zz = z + 42; p.pos.set(x, g.surface(x, zz), zz); p.vel.set(0, 0, 0); }, s.near);
+  // stand the hidden camera player by the pile in frame, so its diggers are the ones drawn (the old moves name the
+  // pile's middle, and stand 42 m in front of it; the site moves name the spot itself)
+  await page.evaluate(([[x, z], ahead]) => { const g = window.__game, p = g.player; const zz = z + ahead; p.pos.set(x, g.surface(x, zz), zz); p.vel.set(0, 0, 0); }, [s.near, LEGACY.includes(s) ? 42 : 0]);
   await page.evaluate(([k]) => { const g = window.__game; g.cam = { pos: k.slice(0, 3), look: k.slice(3, 6), fov: k[6] }; }, [s.keys[0]]);
   await page.waitForTimeout(2500);   // let the nearby diggers come into view
   const stop = await page.evaluateHandle(() => window.__rec());

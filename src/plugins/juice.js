@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { CFG } from '../config.js';
 import { ps1ify } from '../ps1.js';
 import { roadAt, inPool, POOL, CIRCLES } from '../scenery/plan.js';
+import { at } from '../base.js';
+import { TAGLINES } from '../../shared/ladder.js';
 
 // Juice: everything YOU do answers back. Weight on every bite, a word for a bite that found nothing, streaks, small
 // goals and things turned up in the dirt, the new-tool ceremony, getting hit and going down, machines that shudder
@@ -21,8 +23,12 @@ const COPY = {
   road: ['THAT IS A STREET. D.C. HAS ENOUGH POTHOLES.', 'THE DISTRICT WILL BILL YOU FOR THAT.'],
   water: ['THAT IS WATER. IT DOES NOT DIG.', 'YOU CANNOT SHOVEL A POOL. PEOPLE HAVE TRIED.'],
   bare: ['NOTHING LEFT RIGHT HERE. TRY THE TALL PART.', 'THAT IS THE FLOOR. THE DIRT IS UPHILL.'],
+  // away from the Capitol the lawn, marble, streets and pool above are not there: a bite that finds nothing says one of these
+  ground: ['THAT IS THE GROUND.', 'WRONG DIRT.', 'THE DIRT IS IN THE PILE.', 'STILL THE GROUND.', 'NOBODY IS BURIED HERE. WE CHECKED.'],   // OWNER: wording
   him: ['THAT IS HIM. DIG AROUND HIM.', 'HE DID NOT FEEL THAT. DIG THE DIRT.'],
   outDug: 'HE IS ALREADY OUT.', outLost: 'TOO LATE FOR THIS ONE. HE STAYED.', outOther: ' THE OTHER ONE IS STILL IN THERE.',
+  outDone: 'THIS ONE IS SETTLED.', outMore: ' ANOTHER PILE HERE IS STILL OPEN.',   // OWNER: wording (a vote pile, and a site with more than one other pile)
+  outClosed: 'NOT OPEN YET.',   // OWNER: wording (a pile that is sealed, a draft or scheduled: not in play yet)
 
   // ---- streaks: every 8th bite in a row (every 20th with the fast tools) the "+m³" gets a word, in this order
   streak: ['HEAVE', 'AGAIN', 'HO', 'AND AGAIN', 'KEEP GOING', 'FOR THE REPUBLIC', 'ONE MORE', 'STILL GOING', 'NO UNION BREAK', 'RELENTLESS', 'THEY FELT THAT', 'OUT. OUT. OUT.'],
@@ -53,7 +59,9 @@ const COPY = {
     [2600000, 'the Great Pyramid. pharaohs stayed too'],
   ],
 
-  // ---- things a bite turns up now and then. The collection is kept on this device.
+  // ---- things a bite turns up now and then. The collection is kept on this device, one per site. These are the
+  // Capitol's (content/sites/capitol.json holds the same list, stamped); another site's come from its published
+  // content file once the owner has stamped some (public/content/sites/<id>.json), and until then it digs up these.
   foundHead: 'FOUND', foundCount: '{n} of {N} found', foundAgain: 'another one', foundAll: 'COLLECTION COMPLETE\nthe Smithsonian has not called',
   finds: [
     'A 1998 PAGER', 'UNOPENED CONSTITUENT MAIL', 'A DONOR ROLODEX', 'FOSSILISED TALKING POINT', 'A STRONGLY WORDED LETTER, UNSENT', 'THE PUBLIC OPTION',
@@ -99,6 +107,7 @@ const COPY = {
   recess: 'YOU ARE NOW IN RECESS\nthe dirt is not',
   session: 'BACK IN SESSION',
   edge: ['THE PROTEST PERMIT ENDS HERE\nthe dig is behind you', 'PERMIT BOUNDARY\npast this line it is just Washington', 'NO DIGGING PAST THIS LINE\nthe paperwork was very clear'],
+  edgeAway: [0, 2],   // which of those also read right away from Washington
   welcome: 'WELCOME BACK', welcomeDug: '{away} away. the dig went on:\n{dug}', welcomeNone: 'the pile missed you. it did not say so',
   awayDays: '{n} days', awayHours: '{n} hours', awayHour: 'an hour',
 
@@ -128,7 +137,16 @@ const COPY = {
 };
 // ====================================================================================================================
 
+// The Capitol's collection keeps the key (and the plain list) it always had, so an older tab still reads it; every
+// other site has its own. A saved find this build does not know is kept, never dropped: it may be a find from a
+// newer build, or from a list the owner has since changed.
 const KEY = 'dig-them-out-finds', TICK = 0.25, N = 64;
+// Site finds are fetched from public/content/sites/<id>.json, which tools/content/build.mjs (K1) does not write yet:
+// until it does, this stays false so no page asks for a file that is not there (?sitefinds asks anyway, for tests).
+const SITE_FINDS = false;
+const pair = (game) => game.fields.length === 2 && ['chuck-capitol', 'hakeem-capitol'].every((id) => game.piles?.list?.some((p) => p.id === id));   // the archived Capitol pair, not any two piles
+const findsKey = (site) => (!site || site === 'capitol' ? KEY : `${KEY}:${site}`);
+const readFinds = (key) => { try { const a = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(a) ? a.filter((t) => typeof t === 'string') : []; } catch (e) { return []; } };
 const DUST = 0xa58a62, SMOKE = [0x3a3a3a, 0x5a5a5a], SLICK = 0x111111, GRASS = [0x4e783e, 0x6a8f4c, 0x6f5334], STONE = [0xd8d2c4, 0xb9b3a4], WATER = [0x5fa8d8, 0x9fd0f0, 0xffffff],
   CONFETTI = [0xffc21a, 0xe2392f, 0x3fae5a, 0x3a6fd8, 0xffffff, 0xc0398f], SPARK = [0xffc21a, 0xffffff];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -152,6 +170,7 @@ const PLACES = [
 
 export function init(game) {
   const { bus, hud } = game, p = game.player, $ = (id) => document.getElementById(id);
+  const HUB = !!game.site?.hub;   // the lawn, the pool, the streets, the flagpoles and the secrets below are the Capitol's
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const shake = (m) => { if (!calm.matches) game.shake = Math.max(game.shake, m); };
   const sfx = (name, at) => { try { game.plugins.audio?.play?.(name, at); } catch (e) { /* no sound today */ } };
@@ -227,7 +246,7 @@ export function init(game) {
   bus.on('bite', ({ x, z, tool }) => {
     pend.on = true; pend.x = x; pend.z = z; pend.tool = tool;
     // the two flagpoles at the foot of the steps ring when struck
-    if (!game.sceneryMods.site || Math.abs(z - 44) > 3.2 || Math.abs(Math.abs(x) - 24) > 3.2) return;
+    if (!HUB || !game.sceneryMods.site || Math.abs(z - 44) > 3.2 || Math.abs(Math.abs(x) - 24) > 3.2) return;
     pend.on = false;
     const px = Math.sign(x) * 24, py = game.surface(px, 44) + 3;
     hud.pop(COPY.ding, px, py, 44, 'jword'); bus.emit('ding', { x: px, y: py, z: 44 }); sfx('bell', { x: px, y: py, z: 44 });   // the audio add-on rings it once, whichever way it hears
@@ -254,16 +273,18 @@ export function init(game) {
     for (const m of game.lobby.mounds) if ((m.hp > 0 || m.sink > 0) && Math.hypot(m.x - x, m.z - z) < r + 4.5) return;   // that was a swing at a nest
     for (const a of game.lobby.agents) if (Math.hypot(a.pos.x - x, a.pos.z - z) < r + 1.5) return;                       // or at a lobbyist
     if (document.querySelector('#guidechip:not([hidden])')) { game.puff(x, game.surface(x, z) + 0.2, z, 3, 0.6); return; }   // a first-timer is already being shown the way: one voice at a time
-    const y = game.surface(x, z), fi = game.fields.findIndex((f) => f.inside(x, z)), dressed = !!game.sceneryMods.ground;
-    let kind = 'lawn', color = GRASS, line = '';
+    const y = game.surface(x, z), f = game.piles?.at(x, z) || game.fields.find((o) => o.inside(x, z)), fi = f ? game.fields.indexOf(f) : -1, dressed = HUB && !!game.sceneryMods.ground;
+    let kind = HUB ? 'lawn' : 'ground', color = GRASS, line = '';
     if (fi >= 0) {
-      const st = game.status(fi), other = game.fields.length === 2 && game.status(1 - fi) === 'buried';
-      color = null; kind = game.fields[fi].floorAt(x, z) > CFG.giant.baseY + 6 ? 'him' : 'bare';
-      if (st !== 'buried') line = (st === 'dug' ? COPY.outDug : COPY.outLost) + (other ? COPY.outOther : '');
+      const st = game.status(fi), gi = game.giants[fi], base = gi?.root?.userData.baseY ?? CFG.giant.baseY, prop = !!gi?.cfg?.prop;
+      const others = game.fields.filter((o, k) => k !== fi && game.status(k) === 'buried').length;
+      color = null; kind = !prop && f.floorAt(x, z) > base + 3 * (f.L || 1) ? 'him' : 'bare';
+      if (st === 'closed') line = COPY.outClosed;   // not in play yet: neither out nor lost
+      else if (st !== 'buried') line = (prop ? COPY.outDone : st === 'dug' ? COPY.outDug : COPY.outLost) + (!others ? '' : HUB && !prop && pair(game) ? COPY.outOther : COPY.outMore);
     } else if (dressed && inPool(x, z)) { kind = 'water'; color = WATER; }
-    else if (y > 0.4) { kind = 'stone'; color = STONE; }
+    else if (HUB && y > 0.4) { kind = 'stone'; color = STONE; }
     else if (dressed && roadAt(x, z)) { kind = 'road'; color = STONE; }
-    else if (++lawnN === 20 && once('lawn')) { sorry = true; missT = game.time; note(COPY.secrets.lawn, x, y + 1.6, z, 5); }
+    else if (HUB && ++lawnN === 20 && once('lawn')) { sorry = true; missT = game.time; note(COPY.secrets.lawn, x, y + 1.6, z, 5); }
     game.puff(x, y + 0.2, z, 3, 0.6, color);
     if (game.time - missT < 5) return;
     missT = game.time;
@@ -271,14 +292,21 @@ export function init(game) {
     note(line, x, y + 1.6, z, 2.8);
   }
 
-  // ---- things in the dirt: a per-device collection
-  let got = [];
-  try { got = JSON.parse(localStorage.getItem(KEY) || '[]').filter((t) => COPY.finds.includes(t)); } catch (e) { got = []; }
+  // ---- things in the dirt: a per-device collection, one per site
+  const siteId = HUB ? 'capitol' : game.site?.id || 'capitol';
+  const finds = { list: COPY.finds, key: findsKey(siteId), site: siteId };   // stored per site from the start; only the list falls back to the Capitol's
+  if (!HUB && (SITE_FINDS || new URLSearchParams(location.search).has('sitefinds'))) {   // this site's own finds, once some are stamped and published; the Capitol's until then
+    fetch(at(`/content/sites/${encodeURIComponent(siteId)}.json`)).then((r) => (r.ok ? r.json() : null)).then((j) => {
+      const own = (Array.isArray(j?.finds) ? j.finds : []).filter((b) => b && b.ok && Array.isArray(b.set)).flatMap((b) => b.set).filter((t) => typeof t === 'string' && t);
+      if (own.length) finds.list = own;
+    }).catch(() => {});
+  }
   function find(x, y, z) {
-    const fresh = COPY.finds.filter((t) => !got.includes(t)), item = pick(fresh.length ? fresh : COPY.finds);
-    if (fresh.length) { got.push(item); try { localStorage.setItem(KEY, JSON.stringify(got)); } catch (e) { /* private window */ } }
+    const got = readFinds(finds.key), mine = got.filter((t) => finds.list.includes(t));   // everything saved stays saved; only this list's count
+    const fresh = finds.list.filter((t) => !got.includes(t)), item = pick(fresh.length ? fresh : finds.list);
+    if (fresh.length) { got.push(item); mine.push(item); try { localStorage.setItem(finds.key, JSON.stringify(got)); } catch (e) { /* private window */ } }
     const el = note('', x, y + 1.5, z, 4.2, 'found'), b = document.createElement('b'), i = document.createElement('i');
-    b.textContent = COPY.foundHead; i.textContent = fresh.length ? COPY.foundCount.replace('{n}', got.length).replace('{N}', COPY.finds.length) : COPY.foundAgain;
+    b.textContent = COPY.foundHead; i.textContent = fresh.length ? COPY.foundCount.replace('{n}', mine.length).replace('{N}', finds.list.length) : COPY.foundAgain;
     el.append(b, item, i);
     game.puff(x, y + 0.6, z, 5, 1, SPARK); sfx('blip');
     if (fresh.length === 1) ask(COPY.foundAll, 5, 1);
@@ -289,7 +317,7 @@ export function init(game) {
   const sizeFrom = () => { sizeI = 0; while (sizeI < COPY.sizes.length && COPY.sizes[sizeI][0] <= p.dug) sizeI++; };
   bus.on('start', () => {
     sizeFrom();
-    after(5, () => overMe(`${p.toolCfg.name}: ${COPY.taglines[p.toolCfg.id]}`, 4));
+    after(5, () => overMe(`${p.toolCfg.name}: ${COPY.taglines[p.toolCfg.id] ?? TAGLINES[p.toolCfg.id] ?? ''}`, 4));
   });
 
   // ---- NEW TOOL: the biggest personal moment
@@ -305,7 +333,7 @@ export function init(game) {
     ring(p.pos.x, p.pos.y, p.pos.z, 2.5, 12, DUST);
     shake(Math.min(0.9, 0.25 + tool.cam * 0.012));
     p.avatar.cheer(3);
-    ask(toolMsg = `${COPY.toolHead}\n${tool.name.toUpperCase()}\n${COPY.taglines[tool.id] || ''}`, 4.5, 3);
+    ask(toolMsg = `${COPY.toolHead}\n${tool.name.toUpperCase()}\n${COPY.taglines[tool.id] || TAGLINES[tool.id] || ''}`, 4.5, 3);
   });
   bus.on('moundDown', ({ mound, quiet }) => { if (!quiet && live() && Math.hypot(mound.x - p.pos.x, mound.z - p.pos.z) < 30) { p.avatar.cheer(2.2); shake(0.3); } });   // you were there when it went
 
@@ -361,7 +389,8 @@ export function init(game) {
   });
   function welcome() {
     const v = game.lastVisit, parts = [], h = (Date.now() - v.seen) / 3600e3;
-    game.fields.forEach((f, i) => { const d = (f.progress - (v.pct[i] || 0)) / CFG.dirt.doneAt * 100; if (d >= 0.00005) parts.push(`${f.giant.name} +${d >= 1 ? d.toFixed(1) : d >= 0.01 ? d.toFixed(2) : d.toFixed(4)}%`); });
+    game.fields.forEach((f, i) => { const id = game.piles?.list?.[i]?.id; if (!id || !(id in (v.byId || {}))) return;   // a pile this device never saw: none of it happened while you were away
+      const d = (f.progress - (v.pct[i] || 0)) / CFG.dirt.doneAt * 100; if (d >= 0.00005) parts.push(`${f.giant.name} +${d >= 1 ? d.toFixed(1) : d >= 0.01 ? d.toFixed(2) : d.toFixed(4)}%`); });
     const away = h >= 48 ? COPY.awayDays.replace('{n}', Math.round(h / 24)) : h >= 1.5 ? COPY.awayHours.replace('{n}', Math.round(h)) : COPY.awayHour;
     ask(COPY.welcome + '\n' + (parts.length ? COPY.welcomeDug.replace('{away}', away).replace('{dug}', parts.join(' · ')) : COPY.welcomeNone), 6, 2);
   }
@@ -435,7 +464,9 @@ export function init(game) {
       if (!recess && idleT > 60 * nap) { recess = true; hud.toast(COPY.recess, 4, 0); }
     }
     // the edge of the world
-    if ((edgeT -= TICK) <= 0 && x * x + z * z > (CFG.worldRadius - 5) ** 2) { edgeT = 45; hud.toast(COPY.edge[edgeI++ % COPY.edge.length], 3.5, 0); }
+    const edgeR = (HUB ? CFG.worldRadius : game.site?.radius || CFG.worldRadius) - 5;
+    if ((edgeT -= TICK) <= 0 && x * x + z * z > edgeR * edgeR) { edgeT = 45; hud.toast(HUB ? COPY.edge[edgeI++ % COPY.edge.length] : COPY.edge[COPY.edgeAway[edgeI++ % COPY.edgeAway.length]], 3.5, 0); }
+    if (!HUB) return;   // the places, the pool and the streets below are all at the Capitol
     // places
     for (let i = 0; i < PLACES.length; i++) {
       const s = PLACES[i];

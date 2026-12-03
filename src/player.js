@@ -69,7 +69,7 @@ export class Player {
     if (s > this.stars) {
       const job = CFG.paints[s - 1];
       this.setStars(s);
-      if (this.game.started) { this.game.hud.toast(`NEW PAINT JOB: ${job.name.toUpperCase()}\n${'\u2605'.repeat(s)} FOR YOUR BUCKET-WHEEL`, 5, 3); this.avatar.cheer(2.5); }
+      if (this.game.started) { this.game.hud.toast(`NEW PAINT JOB: ${job.name.toUpperCase()}\n${'\u2605'.repeat(s)} FOR YOUR MACHINE`, 5, 3); this.avatar.cheer(2.5); }
       this.game.bus?.emit('paintUp', { stars: s, paint: job, quiet: !this.game.started });
     }
   }

@@ -353,12 +353,8 @@ const sceneryDone = built.scenery.then((s) => { scenery = s; });   // dressing a
 // registry and rebuilds them when the server's piles here differ from the ones we have.
 const piles = game.piles = new Piles(game, reg, pileset.build);
 piles.onDispose = (old) => pileset.dispose(game, old);
-// One placard per pile on the HUD: its face, how far out it is (hud.js fills them by the giant's cfg.id). Until the
-// HUD (C6) makes its own for any pile, the core writes them here whenever the piles change.
-const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+// The placards on the HUD (one per pile) belong to hud.js (C6), which rebuilds them on every `piles` event.
 game.bus.on('piles', ({ list }) => {
-  const el = $('giants');
-  if (el) el.innerHTML = list.map((p) => { const id = esc(p.giant.cfg.id); return `<div class="man" id="man-${id}"><canvas class="face" id="face-${id}" width="96" height="96"></canvas><b id="pct-${id}"></b><span>${esc(p.def.name)}</span><em id="tag-${id}"></em></div>`; }).join('');
   if (game.lastVisit) game.lastVisit.pct = list.map((p) => game.lastVisit.byId[p.id] || 0);
   game.syncArrays();
 });

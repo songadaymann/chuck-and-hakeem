@@ -1,6 +1,6 @@
 // Frame cost at fixed camera poses, on an emulated phone (375 x 812, touch, 4x CPU throttle) and on desktop.
 //   node tools/perfcheck.mjs [--url 'http://localhost:8914/?solo&autostart'] [--profiles phone,desktop] [--poses spawn,front,...]
-//                            [--warm 1500] [--sample 4000] [--write [tools/fixtures/perf-baseline.json]]
+//                            [--warm 2500] [--sample 3000] [--windows 3] [--rounds 3] [--no-seed] [--write [tools/fixtures/perf-baseline.json]]
 //                            [--gate [tools/fixtures/perf-baseline.json]] [--slack 0.10] [--json]
 // Serve a build first (numbers from `vite` dev are not comparable: unbundled modules, no minifying):
 //   npx vite build --outDir <scratch> --emptyOutDir && npx vite preview --outDir <scratch> --port 8914 --strictPort
@@ -10,6 +10,13 @@
 // downloaded until the last pose (CDP encodedDataLength), and what the GPU holds. busy ms is all main-thread task time
 // (CDP TaskDuration) per rendered frame. Chrome's CPU throttle suspends the main thread in slices, so a short frame
 // often escapes it: the phone numbers are a floor, and a run on a real phone is still the real test.
+// Steady numbers (Wave 3): the scene has things that come and go at random (the walkers of 60-people, up to 8 rigged
+// people on a phone and 16 on desktop, each a few draw calls; traffic; birds), so one 4-second max swung by 5-8 calls
+// from run to run. Now Math.random is seeded in the page (unless --no-seed), each pose settles --warm ms, and the
+// --sample ms are cut into --windows windows; the poses are visited --rounds times over (the walkers move on between
+// visits, and a pose's figure no longer hangs on where they happened to be on one visit). calls.max is the MEDIAN of
+// all the windows' maxima (calls.peak keeps the single highest frame, for information), and the other figures are
+// medians of the windows' figures.
 // --write  saves the run as the baseline later packages gate against.
 // --gate   compares this run with a baseline (BUILD-SPEC §4): draw calls per pose at most baseline x (1 + slack)
 //          (slack 0.10 at the hub, 0 at any other ?site=), phone work ms median <= 16.7 and p95 <= 33, bytes per
@@ -63,7 +70,17 @@ export function posesFor(siteId) {
   ];
 }
 
-async function runProfile(browser, name, url, poses, warm, sample) {
+const med = (xs) => { const v = xs.filter(Number.isFinite).sort((x, y) => x - y); return v.length ? v[(v.length - 1) >> 1] : 0; };
+// several windows' perf.stats() -> one pose figure: medians of the windows (see the head of this file)
+export function steady(win) {
+  const pair = (k, a, b) => ({ [a]: med(win.map((w) => w[k][a])), [b]: med(win.map((w) => w[k][b])) });
+  return { frames: win.reduce((n, w) => n + w.frames, 0), windows: win.length,
+    calls: { ...pair('calls', 'p50', 'max'), peak: Math.max(0, ...win.map((w) => w.calls.max)), each: win.map((w) => w.calls.max) },
+    tris: { ...pair('tris', 'p50', 'max'), peak: Math.max(0, ...win.map((w) => w.tris.max)) },
+    workMs: pair('workMs', 'p50', 'p95'), frameMs: pair('frameMs', 'p50', 'p95') };
+}
+
+async function runProfile(browser, name, url, poses, warm, sample, windows = 1, seed = false, rounds = 1) {
   const P = PROFILES[name];
   const ctx = await browser.newContext({ viewport: P.viewport, deviceScaleFactor: P.deviceScaleFactor, isMobile: P.isMobile, hasTouch: P.hasTouch });
   const page = await ctx.newPage();
@@ -78,22 +95,29 @@ async function runProfile(browser, name, url, poses, warm, sample) {
   await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
   cdp.on('Network.loadingFinished', (e) => { bytes += e.encodedDataLength; files++; });
   if (P.throttle > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: P.throttle });
+  if (seed) await page.addInitScript(() => { let a = 0x9e3779b9; Math.random = () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; });
   await page.goto(url, { waitUntil: 'load', timeout: 120000 });
   await page.waitForFunction(() => { const g = window.__game; return g && g.ready && g.started && g.player?.body && g.perf; }, null, { timeout: 120000 })
     .catch(() => { throw new Error(`${name}: the game never became ready with game.perf (is src/plugins/perf.js loaded?) ${errors.slice(0, 3).join(' | ')}`); });
   const out = { viewport: P.viewport, throttle: P.throttle, poses: {} };
-  for (const pose of poses) {
+  const wins = Object.fromEntries(poses.map((p) => [p.name, []])), task = Object.fromEntries(poses.map((p) => [p.name, 0]));
+  for (let round = 0; round < rounds; round++) for (const pose of poses) {
     await page.evaluate((p) => {
       const g = window.__game, gy = (x, z) => (Number.isFinite(g.surface?.(x, z)) ? g.surface(x, z) : 0);
       g.cam = { pos: [p.pos[0], p.abs ? p.pos[1] : gy(p.pos[0], p.pos[2]) + p.pos[1], p.pos[2]], look: [p.look[0], gy(p.look[0], p.look[2]) + p.look[1], p.look[2]] };
     }, pose);
     await page.waitForTimeout(warm);
-    await page.evaluate(() => window.__game.perf.reset());
-    const t0 = await taskSec();
-    await page.waitForTimeout(sample);
-    const t1 = await taskSec(), s = await page.evaluate(() => window.__game.perf.stats());
-    s.busyMs = Math.round(((t1 - t0) * 1000 / Math.max(1, s.frames)) * 100) / 100;   // all main-thread task time (input, timers, GC too) per rendered frame
-    out.poses[pose.name] = s;
+    const t0 = await taskSec(), win = wins[pose.name];
+    for (let k = 0; k < windows; k++) {
+      await page.evaluate(() => window.__game.perf.reset());
+      await page.waitForTimeout(sample / windows);
+      win.push(await page.evaluate(() => window.__game.perf.stats()));
+    }
+    task[pose.name] += await taskSec() - t0;
+  }
+  for (const pose of poses) {
+    const s = out.poses[pose.name] = steady(wins[pose.name]);
+    s.busyMs = Math.round((task[pose.name] * 1000 / Math.max(1, s.frames)) * 100) / 100;   // all main-thread task time (input, timers, GC too) per rendered frame
   }
   out.gpu = await page.evaluate(() => window.__game.perf.static());
   out.bytes = bytes; out.files = files;
@@ -144,14 +168,14 @@ async function main() {
   const want = opt('poses', '') ? opt('poses').split(',') : null;
   const poses = posesFor(site).filter((p) => !want || want.includes(p.name));
   const profiles = opt('profiles', 'phone,desktop').split(',').filter((p) => PROFILES[p]);
-  const warm = +opt('warm', 1500), sample = +opt('sample', 4000);
+  const warm = +opt('warm', 2500), sample = +opt('sample', 3000), windows = Math.max(1, +opt('windows', 3) | 0), rounds = Math.max(1, +opt('rounds', 3) | 0), seed = !has('no-seed');
 
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--ignore-gpu-blocklist', '--enable-gpu', '--mute-audio', '--autoplay-policy=no-user-gesture-required'] });
   let commit = null; try { commit = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: ROOT }).toString().trim(); } catch {}
-  const run = { at: new Date().toISOString(), commit, url, site, chrome: browser.version(), node: process.version, warmMs: warm, sampleMs: sample,
+  const run = { at: new Date().toISOString(), commit, url, site, chrome: browser.version(), node: process.version, warmMs: warm, sampleMs: sample, windows, rounds, seeded: seed,
     note: 'work ms = main-thread time of the rendering animation-frame callback; frame ms = interval between rendered frames; busy ms = all main-thread task time per rendered frame (CDP TaskDuration). Chrome CPU throttling suspends the main thread in slices, so short frames often escape it: phone work ms is a floor, not a phone measurement.', profiles: {} };
   try {
-    for (const p of profiles) run.profiles[p] = await runProfile(browser, p, url, poses, warm, sample);
+    for (const p of profiles) run.profiles[p] = await runProfile(browser, p, url, poses, warm, sample, windows, seed, rounds);
   } finally { await browser.close(); }
 
   if (has('json')) console.log(JSON.stringify(run, null, 1));
@@ -159,7 +183,7 @@ async function main() {
     for (const [prof, r] of Object.entries(run.profiles)) {
       console.log(`${prof} ${r.viewport.width}x${r.viewport.height} cpu x${r.throttle}  download ${(r.bytes / 1048576).toFixed(2)} MB in ${r.files} files  gpu ${JSON.stringify(r.gpu)}`);
       for (const [pose, s] of Object.entries(r.poses)) {
-        console.log(`  ${pose.padEnd(9)} calls ${String(s.calls.p50).padStart(4)} (max ${String(s.calls.max).padStart(4)})  tris ${String(s.tris.p50).padStart(7)}  work ${s.workMs.p50.toFixed(2).padStart(6)} / ${s.workMs.p95.toFixed(2).padStart(6)} ms  frame ${s.frameMs.p50.toFixed(2).padStart(6)} / ${s.frameMs.p95.toFixed(2).padStart(6)} ms  busy ${s.busyMs.toFixed(2).padStart(6)} ms  (${s.frames} frames)`);
+        console.log(`  ${pose.padEnd(9)} calls ${String(s.calls.p50).padStart(4)} (max ${String(s.calls.max).padStart(4)}${s.calls.peak !== undefined ? `, peak ${s.calls.peak}, windows ${s.calls.each.join('/')}` : ''})  tris ${String(s.tris.p50).padStart(7)}  work ${s.workMs.p50.toFixed(2).padStart(6)} / ${s.workMs.p95.toFixed(2).padStart(6)} ms  frame ${s.frameMs.p50.toFixed(2).padStart(6)} / ${s.frameMs.p95.toFixed(2).padStart(6)} ms  busy ${s.busyMs.toFixed(2).padStart(6)} ms  (${s.frames} frames)`);
       }
       if (r.errors.length) console.log('  errors: ' + r.errors.join(' | '));
     }

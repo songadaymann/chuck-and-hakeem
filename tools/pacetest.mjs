@@ -14,10 +14,12 @@ if (!site) { console.error('no such site: ' + SITE); process.exit(2); }
 const slot = site.hub ? site.slots[1] : site.slots[0];
 const key = fs.readFileSync(VARS, 'utf8').match(/ADMIN_KEY=(.*)/)[1].trim().replace(/^"|"$/g, '');
 const admin = async () => (await fetch(`http://localhost:${PORT}/api/admin`, { headers: { authorization: 'Bearer ' + key } })).json();
-// the pile being dug, as the admin page describes it: { left, diggers, mul, ahead, prog } (null fields where unknown)
+// the pile being dug, as the admin page describes it: { left, diggers, mul, ahead, prog, need, speed } (null where unknown).
+// On a v2 server the admin reply's `piles` rows (worker/world/admin.js pileRows) carry all of them for every pile.
 const pileOf = (a) => {
   const v2 = Array.isArray(a.piles) ? a.piles.find((p) => p.site === SITE && !p.archived && p.st !== 13 && Math.hypot((p.x ?? slot.x) - slot.x, (p.z ?? slot.z) - slot.z) < 1) : null;
-  if (v2) return { v: 2, id: v2.id ?? v2.w, left: v2.left ?? null, diggers: v2.diggers ?? v2.dg ?? null, mul: v2.shovelMul ?? v2.mul ?? null, ahead: v2.ahead ?? null, prog: v2.progress ?? v2.prog ?? null };
+  if (v2) return { v: 2, id: v2.id ?? v2.w, left: v2.left ?? null, diggers: v2.diggers ?? v2.dg ?? null, mul: v2.shovelMul ?? v2.mul ?? null, ahead: v2.ahead ?? null, prog: v2.progress ?? v2.prog ?? null, need: v2.need ?? null, speed: v2.speed ?? null };
+  if (a.v >= 2) return null;   // a v2 server with nothing on that slot (the hub's floor between events)
   return { v: 1, id: 1, left: a.left?.[1] ?? null, diggers: a.diggers?.[1] ?? null, mul: a.shovelMul?.[1] ?? null, ahead: a.ahead?.[1] ?? null, prog: a.giants?.[1]?.progress ?? null };
 };
 const fx = (v, f) => (typeof v === 'number' ? f(v) : '?');
@@ -31,14 +33,17 @@ for (let i = 0; i < NB; i++) {
   b.ws = ws; bots.push(b);
 }
 const a0 = await admin(), p0 = pileOf(a0);
+if (!p0) { console.error(`no pile on ${SITE}'s ${site.hub ? 'House-floor' : 'first'} slot (open an event there, or pass --site <id>)`); for (const b of bots) { clearInterval(b.t); b.ws.close(); } setTimeout(() => process.exit(2), 300); }
+else {
 let last = p0.left, lastProg = p0.prog;
-console.log('start', JSON.stringify({ site: SITE, server: p0.v, pile: p0.id, need: a0.needPerSec, speed: a0.speed, ahead: p0.ahead, prog: p0.prog }));
+console.log('start', JSON.stringify({ site: SITE, server: p0.v, pile: p0.id, need: p0.need ?? a0.needPerSec, speed: p0.speed ?? a0.speed, ahead: p0.ahead, prog: p0.prog }));
 for (let t = 10; t <= SECS; t += 10) {
   await new Promise((r) => setTimeout(r, 10000));
-  const p = pileOf(await admin());
+  const p = pileOf(await admin()) || {};
   const lost = typeof p.left === 'number' && typeof last === 'number' ? ((last - p.left) / 10).toFixed(3) + ' m3/s' : typeof p.prog === 'number' && typeof lastProg === 'number' ? ((p.prog - lastProg) * 100).toFixed(4) + '% of pile' : '?';
   console.log(t + 's', 'bot0 dug', bots[0].dug.toFixed(0), 'pile lost', lost, 'diggers', fx(p.diggers, (v) => v.toFixed(2)), 'shovelMul', fx(p.mul, (v) => v.toPrecision(3)), 'ahead', fx(p.ahead, (v) => (v * 100).toFixed(4) + '%'));
   last = p.left; lastProg = p.prog;
 }
 for (const b of bots) { clearInterval(b.t); b.ws.close(); }
 setTimeout(() => process.exit(0), 500);
+}

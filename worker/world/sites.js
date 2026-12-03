@@ -168,6 +168,8 @@ export function siteFromPiles(core, id) {
 // ---- convoy
 // Can the convoy go there? A sealed (never opened) site whose piles are all confirmed.
 export const convoyCan = (core, id) => knownSite(id) && id !== HUB && siteSt(core, id) === 'sealed' && confirmed(id);
+// Every site the convoy may be aimed at now (the admin page lists only these).
+export const convoyTargets = (core) => SITE_IDS.filter((id) => convoyCan(core, id));
 export const nextConvoySite = (core) => SITE_IDS.filter((id) => convoyCan(core, id)).sort(byPrimary)[0] ?? null;
 const needOf = (id) => Math.max(0, +siteById.get(id)?.miles || 0);
 
@@ -266,8 +268,10 @@ const GOAL = {
   tot: (core) => core.tot, calls: (core) => core.calls, nests: (core) => core.ctr?.nests || 0, kills: (core) => core.ctr?.kills || 0,
   sites: (core) => SITE_IDS.filter((id) => (core.sites?.[id]?.openedAt || 0) > 0).length, peak: (core) => core.peak?.n || 0,
 };
+// Admin may override any of n, name, ends and goals (ctl2.season, S9); the rest stays CFG.season's.
+export const SEASON_KINDS = Object.keys(GOAL);
 export function seasonOf(core, now) {
-  const s = CFG.season || {}, ends = Date.parse(s.ends);
+  const s = { ...(CFG.season || {}), ...(core?.ctl2?.season || {}) }, ends = Date.parse(s.ends);
   const goals = (Array.isArray(s.goals) ? s.goals : []).filter((g) => g && GOAL[g.kind]).map((g) => {
     const have = Math.floor(GOAL[g.kind](core) || 0), need = Math.max(0, +g.need || 0);
     return { id: String(g.id ?? g.kind), kind: g.kind, need, have, done: have >= need };
@@ -372,6 +376,38 @@ function register() {
     }
     if (ok) await settle(core, now);
     return ok;
+  });
+
+  // season: { n?, name?, ends?, goals?: [{ id?, kind, need }] } | null (null: back to CFG.season). The owner's text.
+  registerAdmin('season', (core, v) => {
+    if (v === null) { delete core.ctl2.season; crowdOf(core).seasonSeen = false; return true; }
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
+    const o = { ...(core.ctl2.season || {}) };
+    let any = false;
+    if ('n' in v) { if (v.n === null) delete o.n; else if (Number.isInteger(v.n) && v.n >= 1 && v.n <= 999) o.n = v.n; else return false; any = true; }
+    if ('name' in v) { if (v.name === null || v.name === '') delete o.name; else if (typeof v.name === 'string') o.name = v.name.replace(/[\u0000-\u001f<>]/g, ' ').slice(0, 40); else return false; any = true; }
+    if ('ends' in v) {
+      if (v.ends === null) delete o.ends;
+      else { const t = typeof v.ends === 'string' ? Date.parse(v.ends) : v.ends; if (fin(t, 1e12, 1e14) === null) return false; o.ends = new Date(t).toISOString(); }
+      any = true;
+    }
+    if ('goals' in v) {
+      if (v.goals === null) delete o.goals;
+      else if (Array.isArray(v.goals)) {
+        const goals = [];
+        for (const g of v.goals.slice(0, 8)) {
+          if (!g || !SEASON_KINDS.includes(g.kind) || fin(g.need, 0, 1e15) === null) return false;
+          const id = typeof g.id === 'string' && /^[a-z0-9-]{1,24}$/.test(g.id) ? g.id : g.kind;
+          goals.push({ id, kind: g.kind, need: g.need });
+        }
+        o.goals = goals;
+      } else return false;
+      any = true;
+    }
+    if (!any) return false;
+    if (Object.keys(o).length) core.ctl2.season = o; else delete core.ctl2.season;
+    crowdOf(core).seasonSeen = false;   // a moved end is checked again
+    return true;
   });
 
   registerAdmin('openMax', async (core, v, patch, now) => {

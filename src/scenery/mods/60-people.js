@@ -4,7 +4,7 @@ import { CFG } from '../../config.js';
 import { person } from '../../assets.js';
 import { ps1ify, canvasTex, FONT } from '../../ps1.js';
 import * as K from '../kit.js';
-import { ROADS, WALKS, POOL, CIRCLES, lineDist, inPool, inCapitol, nearMound, blocked, rng } from '../plan.js';
+import { ROADS, WALKS, POOL, CIRCLES, HUB_SLOTS, lineDist, inPool, inCapitol, nearMound, blocked, rng } from '../plan.js';
 
 // The grounds, visited: walkers, joggers, tourists and a school group on the walks and sidewalks, a standing protest
 // beside the centre walk, a TV crew, a half-smoke cart, and pigeons, squirrels, ducks and one dog.
@@ -41,8 +41,8 @@ function buildLanes() {
   const usable = (x, z) => Math.abs(x) < 345 && z > -345 && z < 520 && !inPool(x, z, 1.5) && !inCapitol(x, z, 1) && !nearMound(x, z, 3) && !CIRCLES.some((c) => hyp(x - c.x, z - c.z) < c.r + 7);
   const lane = (s, half, weight) => lanes.push({ n: s.length, half, weight: weight * s.length, link: new Array(s.length), p: Float32Array.from(s.flatMap((q) => [q.x, q.z])), nx: Float32Array.from(s, (q) => q.nx), nz: Float32Array.from(s, (q) => q.nz),
     road: Uint8Array.from(s, (q) => +onRoad(q.x, q.z)),   // out on the asphalt: look before stepping onto these
-    // a good place to stop and photograph a giant: in front of the building, close enough to fill a phone
-    view: Uint8Array.from(s, (q) => +(q.z > 42 && CFG.giants.some((g) => { const d = hyp(q.x - g.x, q.z - g.z); return d > 30 && d < 150; }))) });
+    // a good place to stop and photograph a vote pile: in front of the building, close enough to fill a phone
+    view: Uint8Array.from(s, (q) => +(q.z > 42 && HUB_SLOTS.some((g) => { const d = hyp(q.x - g.x, q.z - g.z); return d > 30 && d < 150; }))) });
   const sample = (pts, off, road) => {
     const s = [];
     for (let i = 0; i + 1 < pts.length; i++) {
@@ -76,6 +76,7 @@ function buildLanes() {
   // the trodden tracks from the centre walk to the foot of each pile (drawn by the ground module), and a way across the walk behind the welcome board
   for (const s of [-1, 1]) for (const pts of [[[15, 63.5], [22, 59], [32, 50], [38, 44.5]], [[15, 85], [27, 72], [41, 58]]]) add(pts.map(([x, z]) => [x * s, z]), 0, 0.8, 6, null);
   add([[-15, 70.3], [13, 70.3]], 0, 0.5, 1, null);
+  add([[15, 84], [28, 80], [42, 74.5], [58, 72.6], [66, 73], [74, 76], [80, 84]], 0, 0.8, 4, null);   // over the commons, toward the dig bus stop
   for (const r of ROADS) for (const side of [-1, 1]) add(r.pts, side * (r.w / 2 + 1.9), 0.6, 1, r);   // the far half of the 3 m sidewalk: the lamp posts stand along the kerb
   // the painted crossings: the centre walk over First St, the pool walks over Third St (nobody starts out on these)
   for (const [x, z0, z1, half] of [[0, 107, 123, 4], [-45, 189, 205, 2], [45, 189, 205, 2]]) lane(sample([[x, z0], [x, z1]], 0, null), half, 0);
@@ -244,8 +245,8 @@ export async function build(game) {
     const N = g.lane;
     if (kerb && N.road[g.i] && cars(N.p[g.i * 2], N.p[g.i * 2 + 1])) { g.state = 'kerb'; g.t = 0.5; g.tries = 16; }   // about to step off the kerb: wait for a gap
     else if (!turned && g.kind !== 'jog' && g.rest <= 0 && N.view[g.i] && rand() < 0.12) {
-      let n = CFG.giants[0];
-      for (const o of CFG.giants) if (hyp(o.x - g.x, o.z - g.z) < hyp(n.x - g.x, n.z - g.z)) n = o;
+      let n = HUB_SLOTS[0];
+      for (const o of HUB_SLOTS) if (hyp(o.x - g.x, o.z - g.z) < hyp(n.x - g.x, n.z - g.z)) n = o;
       halt(g, 4.5 + rand() * 3, n.x, n.z, true);
     }
   }

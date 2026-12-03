@@ -4,11 +4,17 @@ import { load } from '../assets.js';
 import { ps1ify, canvasTex, noiseTex, FONT } from '../ps1.js';
 import { at } from '../base.js';
 import { rng } from '../scenery/plan.js';
+import { legacyDef, mockRow } from '../piles/mock.js';
+import { PILES as REGISTRY } from '../../shared/piles.js';
+import { orbitKeys, near } from '../shots.js';
 
 // The camera director: stages and frames every shot of the launch video, and can fake a busy server.
 //   ?solo&autostart&shot=NAME   stage that shot and play it (&guide draws the framing guide, &hud=full|clean, &card=0)
 //   ?director                   a list of every shot, to click through
-//   ?crowd=N                    N simulated players digging both piles, in any mode (bodies stay capped by CFG.net.shown)
+//   ?crowd=N                    N simulated players digging the piles here, in any mode (bodies stay capped by CFG.net.shown)
+//   ?solo&autostart&site=ny&shot=site-face   the site-* shots work at any site, on its first pile (src/shots.js framings)
+// Every other shot is staged at the Capitol with the old pair, Chuck (pile 0) and Hakeem (pile 1): if the hub is showing
+// other piles, the pair is put back for the shot (piles are kept in wire order, so they come first).
 // The video is upright (1080 x 1920) and the author stands in front of its bottom quarter, so every shot keeps its
 // subject in the top 60% of the frame and leaves only ground at the bottom (game.view lifts the picture).
 // tools/shots.mjs records the shots one exact frame at a time (?capture); tools/SHOTS.md is the list.
@@ -105,7 +111,8 @@ function today(g) {
 // ---- the simulated crowd: remote players, joined and reported exactly as the server would
 const MIX = [0, 1, 0, 2, 1, 4, 0, 3, 1, 5, 0, 2, 6, 1, 0, 7, 3, 0, 1, 8];   // mostly hand tools, a few machines
 function makeCrowd(game, n, o = {}) {
-  const R = rng(o.seed || 77), net = game.net, piles = o.piles || [0, 1], list = [], msg = { t: 'p', ps: [] }, every = CFG.net.sendMs / 1000;
+  const R = rng(o.seed || 77), net = game.net, piles = (o.piles || game.fields.map((f, i) => i)).filter((i) => game.fields[i]), list = [], msg = { t: 'p', ps: [] }, every = CFG.net.sendMs / 1000;
+  if (!piles.length) return { list, update() {} };   // nothing here to dig
   let acc = 0, check = 0, wheels = 0;
   const thick = (f, x, z) => (f.inside(x, z) ? f.heightAt(x, z) - f.floorAt(x, z) : 0);
   const room = (c) => (c.kind === 'hand' ? 0.9 : c.cam * 0.33);   // elbow room, by the size of the thing they drive
@@ -114,7 +121,7 @@ function makeCrowd(game, n, o = {}) {
     const f = game.fields[a.pile], g = f.giant, c = a.cfg, hand = c.kind === 'hand', lim = hand ? 1.35 : 0.95;
     for (let tries = 0; tries < 12; tries++) {
       const th = Math.max(-lim, Math.min(lim, a.th + (R() * 2 - 1) * (tries < 4 ? 0.4 : 1.4))), sx = Math.sin(th), cz = Math.cos(th);
-      let d = 42; while (d > 3 && thick(f, g.x + sx * d, g.z + cz * d) < 0.5) d -= 1.5;   // walk in from the lawn until there is dirt underfoot
+      let d = 42 * (f.L || 1); while (d > 3 && thick(f, g.x + sx * d, g.z + cz * d) < 0.5) d -= 1.5;   // walk in from the lawn until there is dirt underfoot
       if (d <= 3) continue;
       const at = hand ? d - 0.5 - R() * (d - 6) * 0.9 : d + Math.abs(c.reach) - 1.5, x = g.x + sx * at, z = g.z + cz * at;
       if (hand ? thick(f, x, z) < 0.3 : game.surface(x, z) > 1.2) continue;
@@ -137,7 +144,7 @@ function makeCrowd(game, n, o = {}) {
     if (o.from === 'spawn') {   // arriving: standing about where new players appear, setting off a few at a time
       a.x = a.gx = CFG.spawn.x + (R() - 0.5) * 36; a.z = a.gz = CFG.spawn.z - 5 + R() * 15; a.yaw = PI; a.wait = R() * (o.stagger ?? 4); a.walking = true;
     } else {
-      const g = game.fields[a.pile].giant; a.x = g.x + Math.sin(a.th) * 48; a.z = g.z + Math.cos(a.th) * 48; a.yaw = a.th + PI;   // on the lawn, if there is nowhere to dig
+      const f = game.fields[a.pile], g = f.giant; a.x = g.x + Math.sin(a.th) * 48 * (f.L || 1); a.z = g.z + Math.cos(a.th) * 48 * (f.L || 1); a.yaw = a.th + PI;   // on the lawn, if there is nowhere to dig
       pick(a); a.x = a.gx; a.z = a.gz; a.yaw = a.gyaw; a.t = R() * burst(a); a.row[4] = a.idle ? 0 : 2;
     }
     join(a);
@@ -328,6 +335,32 @@ const repsShot = (name, beat, secs, senators, top) => ({ name, beat, secs, today
   } });
 // A corner of the world as it is today, for a text card to sit on.
 const nowBroll = (name, top, A, B, secs = 10) => ({ name: 'now-broll-' + name, beat: 'vlog2-6', secs, fy: 0.16, top, park: true, today: true, path: [A, B] });
+
+// ---- shots at any site (any: true), on the first pile there, framed from its own size and facing (src/shots.js)
+// S.pile = { x, z, L, facing, base } of that pile, set before setup.
+const pileOf = (g) => {
+  const gi = g.giants[0], c = gi?.cfg;
+  return gi ? { id: c.pid || c.id, name: c.name, x: gi.x ?? c.x, z: gi.z ?? c.z, L: gi.L || 1, facing: gi.root.userData.facing ?? 0, base: gi.root.userData.baseY ?? 0 } : null;
+};
+// a straight move along a list of src/shots.js keys, at a steady speed
+const along = (keys, u) => { const n = keys.length - 1, s = sat(u) * n, i = Math.min(n - 1, Math.floor(s)); return glide(keys[i], keys[i + 1], s - i); };
+const SITE_SHOTS = [
+  { name: 'site-wide', any: true, beat: 'site', secs: 8, fy: 0.18, park: true, top: "the pile here from out in front, a slow push in: the whole pile, the head, the sign",
+    cam: (T, g, S) => { const P = S.pile, a = near(P, 150 - T * 6, 10, 18), l = near(P, 0, 0, 24); return view(a[0], a[1], a[2], l[0], l[1], l[2], 58); } },
+  { name: 'site-face', any: true, beat: 'site', secs: 8, fy: 0.22, park: true, top: "the head here, close, looking about (tight: the sign is out of frame)",
+    cam: (T, g, S) => along(orbitKeys(S.pile.x, S.pile.z, 85 * S.pile.L, S.pile.base + 37 * S.pile.L, S.pile.base + 31 * S.pile.L, S.pile.facing + 0.5, S.pile.facing - 0.3, 36, 5), T / 8) },
+  { name: 'site-crowd', any: true, beat: 'site', secs: 8, fy: 0.16, crowd: { n: 36, piles: [0], lower: 0.5 }, park: true, top: "a crowd at the pile here, every kind of tool, seen from the air",
+    cam: (T, g, S) => along(orbitKeys(S.pile.x, S.pile.z, 70 * S.pile.L, S.pile.base + 28 * S.pile.L, S.pile.base + 12 * S.pile.L, S.pile.facing + 0.5, S.pile.facing - 0.1, 62, 5), T / 8) },
+];
+
+// Put the old Capitol pair back on show for a shot (a hub showing vote piles instead), as the practice dig always had them.
+async function legacyPair(g) {
+  const P = g.piles;
+  if (!P || (P.list[0]?.id === 'chuck-capitol' && P.list[1]?.id === 'hakeem-capitol')) return;
+  const now = Date.now(), defs = REGISTRY.filter((r) => r.legacy).map((r) => ({ ...legacyDef(r, now), show: true }));
+  P.reg.setDefs(defs, true); P.reg.applyPl(defs.map((d) => mockRow(d, now)));
+  P.sync(); await P.ready; g.syncArrays();
+}
 
 // ---- the shot list. beat = which line of the script it covers (tools/SHOTS.md has the script).
 // hud: 'clean' (default: only what floats in the world, toasts and pop-ups) or 'full' (the phone HUD). fy lifts the picture.
@@ -574,10 +607,11 @@ const SHOTS = [
   // ---- a look round, for finding a framing: --only scout --at 0 --query 'cam=x,y,z,lookX,lookY,lookZ,fov' (today's world; &world=launch for full piles; &cam= works on every shot)
   { name: 'scout', beat: 'tool', secs: 2, fy: 0, fx: 0, park: true, today: q.get('world') !== 'launch', top: 'a still from any camera position, for scouting (see &cam=)',
     cam: () => view(0, 60, 200, 0, 20, 10, 55) },
+  ...SITE_SHOTS,
 ];
 
 const CSS = `
-body.dir-clean #hud > :not(#toast):not(#pops):not(#fx), body.dir-clean #end { display: none !important; }
+body.dir-clean #hud > :not(#toast):not(#pops):not(#fx) { display: none !important; }
 body.dir-lone #timer { display: none !important; }
 body.dir-shot #pops .say.gsay.gdock { display: none !important; }   /* a giant's remark docked at the top because he is out of the picture */
 body.dir-quiet #pops .say { display: none !important; }   /* quiet: true = nobody gets a word in: neither man, nor the game's remarks about digging up the lawn */
@@ -620,8 +654,11 @@ export async function init(game) {
     if (only) return { name: shot.name, error: 'one shot per page: load it again for another' };
     if (!game.started) { window.__capture?.begin(3); $('play').click(); }   // where a newcomer is stood is a roll of the dice too: the same one every take, or a man who watches you cross the lawn never ends up looking quite the same way
     const S = { input: { x: 0, z: 0, run: false, dig: false }, R: rng(seedOf(shot.name)) }, p = game.player, lob = game.lobby;
+    if (!shot.any && !game.site?.hub) return { name: shot.name, error: 'this shot is staged at the Capitol: load it without ?site' };
     only = shot.toasts || STORY;
     try {
+      if (!shot.any) await legacyPair(game);
+      else if (!(S.pile = pileOf(game))) return { name: shot.name, skip: 'no pile here' };
       await run(SETTLE * 30);
       // every model the shot can call for, so nothing pops in late and frames do not depend on the network
       await Promise.all([HERO.char, ...(shot.crowd ? CFG.people : []), ...CFG.suits].map((n) => load(`/models/${n}.glb`, { alpha: true }))
@@ -632,10 +669,10 @@ export async function init(game) {
       for (const m of lob.mounds) lob.set(m, 0, true);
       for (const a of lob.agents) a.hp = 0;
       lob.waves = 1e9;
-      game.deadlines = G.map((g) => Date.parse(g.deadline) + Date.now() - NOW);
+      if (!shot.any) game.deadlines = G.map((g) => Date.parse(g.deadline) + Date.now() - NOW);
       p.hp = CFG.player.hp; p.deductible = 0; for (const k in p.fx) p.fx[k] = 0;
       p.name = HERO.name; p.avatar.setName(HERO.name); await p.setCharacter(HERO.char);
-      put(game, CFG.spawn.x, CFG.spawn.z, PI, 0);
+      put(game, game.site?.spawn?.x ?? CFG.spawn.x, game.site?.spawn?.z ?? CFG.spawn.z, PI, 0);
       game.hud.toast('', 0); game.testInput = S.input;
       const hud = q.get('hud') || shot.hud || 'clean', B = document.body.classList;
       B.add('dir-shot'); B.toggle('dir-clean', hud !== 'full'); B.toggle('dir-lone', !shot.crowd); B.toggle('dir-top', !!shot.sheetTop); B.toggle('dir-left', !!shot.sheetLeft); B.toggle('dir-quiet', !!shot.quiet); B.toggle('touch', !!shot.touch && hud === 'full');
@@ -647,7 +684,7 @@ export async function init(game) {
       if (shot.today) today(game);
       const skip = await shot.setup?.(game, S);
       if (skip) return { name: shot.name, skip };
-      if (shot.park) { put(game, 0, -300, 0, 0); p.avatar.setVisible(false); }   // nobody home: behind the Capitol, out of every frame
+      if (shot.park) { const far = shot.any ? Math.min(280, (game.site?.radius || 300) - 20) : 300; put(game, 0, -far, 0, 0); p.avatar.setVisible(false); }   // nobody home: behind the Capitol (or the far edge of a site), out of every frame
       if (shot.crowd) {
         CFG.net.shown = CFG.net.shownTouch = Math.max(CFG.net.shown, shot.crowd.n);   // everybody gets a body
         S.crowd = makeCrowd(game, shot.crowd.n, { seed: seedOf(shot.name), ...shot.crowd });

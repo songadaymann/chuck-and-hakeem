@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Call your reps</title>
+<!--
+  The page the reps panel's QR code opens on a phone (BUILD-SPEC C7, f-qr). The code carries only ids, after the #
+  (which never reaches the server): m = the member's Bioguide id, p + k = the senator file and key for a stamped ask,
+  e = a vote pile's wire number, f = the fallback script key. This page looks the office up in our own phone book
+  (data/reps/members.json; never a zip<n>.json) and shows only owner-stamped scripts. No ZIP, no cookies, nothing kept.
+  Wording: OWNER (drafts, same voice as src/plugins/reps.js COPY).
+-->
+<style>
+  :root { --yellow: #ffc21a; --ink: #14110d; --card: #ead9b0; --dirt: #6b4a2b; --red: #e2392f; --green: #3fae5a; --big: Impact, "Arial Narrow Bold", sans-serif; --px: ui-monospace, Menlo, monospace; }
+  html, body { margin: 0; background: var(--ink); color: var(--ink); font: 15px/1.35 var(--px); }
+  main { max-width: 460px; margin: 0 auto; min-height: 100vh; min-height: 100dvh; box-sizing: border-box; padding: calc(18px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom)); background: var(--card); border-top: 12px solid var(--yellow); }
+  h1 { margin: 0 0 4px; font: 30px/1 var(--big); text-transform: uppercase; color: var(--red); }
+  h2 { margin: 14px 0 2px; font: 26px/1 var(--big); }
+  .meta { font-size: 12px; text-transform: uppercase; }
+  a.call { display: block; margin: 12px 0; padding: 14px 6px; text-align: center; text-decoration: none; white-space: nowrap; font: min(30px, 7.5vw)/1 var(--big); background: var(--green); color: var(--ink); border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); }
+  a.call:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+  a.call.small { display: inline-block; margin: 4px 0; padding: 6px 10px; font-size: 18px; }
+  small.say { display: block; font-size: 11px; text-transform: uppercase; opacity: .8; }
+  blockquote { margin: 2px 0 8px; padding: 8px 10px; background: #fff9; border-left: 4px solid var(--ink); }
+  .hint, .fine { font-size: 11px; opacity: .85; }
+  details { margin: 12px 0; } summary { cursor: pointer; font-weight: 700; text-transform: uppercase; }
+  .office { margin: 8px 0 0; padding: 6px 0 0; border-top: 2px dashed #14110d55; font-size: 13px; }
+  .office b { display: block; text-transform: uppercase; } .office span, .office em { display: block; font-style: normal; }
+  .note { font-size: 13px; }
+</style>
+</head>
+<body>
+<main id="out"><h1>Call your reps</h1><p class="note" id="msg">looking it up...</p></main>
+<script>
+(() => {
+  const COPY = {
+    title: 'Call your reps',
+    call: 'CALL {n}',
+    sayThis: 'Say this:',
+    zipStandIn: '[your ZIP]',
+    offices: 'District offices',
+    officesNone: 'No district offices on file.',
+    back: 'Back at the game, press I CALLED and say how it went.',
+    viaBoard: 'No direct line on file: this is the Capitol switchboard. Ask for the office by name.',
+    unknown: 'This code does not name an office we know. The Capitol switchboard will put you through to any office:',
+    source: 'Phone book: Clerk of the House, senate.gov, Census Bureau. Built {n}.',
+    party: { D: 'Democrat', R: 'Republican', I: 'Independent' },
+  };
+  const SWITCHBOARD = '202-224-3121', RESOLVED = new Set([10, 11, 12]);
+  const FALLBACK = new Set(['pile.own', 'pile.other', 'vote.for', 'vote.after', 'hub']);
+  const q = new URLSearchParams(location.hash.slice(1));
+  const id = /^[A-Z]\d{6}$/.test(q.get('m') || '') ? q.get('m') : '';
+  const pid = /^[a-z0-9-]{1,48}$/.test(q.get('p') || '') ? q.get('p') : '';
+  const k = ['ask', 'other'].includes(q.get('k')) ? q.get('k') : '';
+  const ew = /^\d{1,5}$/.test(q.get('e') || '') ? Number(q.get('e')) : null;
+  const f = FALLBACK.has(q.get('f')) ? q.get('f') : 'hub';
+
+  const out = document.getElementById('out');
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, x) => v[x] ?? '');
+  const fillAll = (s, v) => { let ok = true; const t = s.replace(/\{(\w+)\}/g, (_, x) => { if (v[x] == null || v[x] === '') ok = false; return v[x] ?? ''; }); return ok ? t : null; };
+  const tel = (ph) => 'tel:+1' + ph.replace(/\D/g, '');
+  const json = (u) => fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const stamped = (x) => (typeof x === 'string' ? x : x && !x.draft && typeof x.text === 'string' ? x.text : null);
+  const callLink = (ph, cls) => { const a = el('a', cls || 'call', fill(COPY.call, { n: ph })); a.href = tel(ph); return a; };
+
+  (async () => {
+    const book = await json('data/reps/members.json');
+    let m = null, chamber = '', st = '';
+    if (book && id) {
+      for (const [key, seat] of Object.entries(book.house || {})) if (seat && seat.id === id) { m = seat; chamber = 'house'; st = key.slice(0, 2); }
+      for (const [s, pair] of Object.entries(book.senate || {})) for (const x of pair || []) if (x.id === id) { m = x; chamber = 'senate'; st = s; }
+    }
+    const kids = [el('h1', '', COPY.title)];
+    if (!m) { const p = el('p', 'note', COPY.unknown + ' '); p.append(callLink(SWITCHBOARD)); kids.push(p); out.replaceChildren(...kids); return; }
+    const [scriptsFile, person, ev] = await Promise.all([json('data/reps/scripts.json'), pid ? json('content/people/' + pid + '.json') : null, ew != null ? json('api/event/' + ew) : null]);
+    const S = scriptsFile && !scriptsFile.drafts && scriptsFile.scripts ? scriptsFile.scripts : {};
+    const title = chamber === 'senate' ? 'Senator' : m.t || 'Representative';
+    const v = { zip: COPY.zipStandIn, who: title + ' ' + m.l };
+    let cands = [S[f]];
+    if (pid && person) {
+      const s = Object.values(book.senate || {}).flat().find((x) => x.id === person.bioguide);
+      v.pile = s ? 'Senator ' + s.l : '';
+      if (k) cands = [stamped(person.call && person.call[k]), S[f]];
+    } else if (ev) {
+      v.measure = ev.title || ''; v.direction = ev.say || '';
+      cands = [stamped(ev.script), S[RESOLVED.has(ev.st) ? 'vote.after' : 'vote.for']];
+    }
+    let say = null;
+    for (const c of cands) if (!say && typeof c === 'string') say = fillAll(c, v);
+
+    kids.push(el('h2', '', m.n), el('p', 'meta', [COPY.party[m.p] || m.p, (book.states || {})[st] || st, chamber === 'senate' ? 'senator' : (m.t || 'House')].join(' · ')));
+    kids.push(callLink(m.ph || SWITCHBOARD));
+    if (!m.ph) kids.push(el('p', 'note', COPY.viaBoard));
+    if (say) {
+      kids.push(el('small', 'say', COPY.sayThis), el('blockquote', '', say));
+      for (const h of [S.address, S.message]) if (typeof h === 'string' && !/\{\w+\}/.test(h)) kids.push(el('p', 'hint', h));
+    }
+    const d = el('details'), body = el('div');
+    d.append(el('summary', '', COPY.offices), body);
+    d.addEventListener('toggle', async () => {
+      if (!d.open || body.dataset.done) return;
+      body.dataset.done = '1';
+      const o = /^[A-Z]{2}$/.test(st) ? await json('data/reps/offices/' + st + '.json') : null, list = (o && o.m && o.m[id]) || [];
+      body.replaceChildren(...(list.length ? list.map((x) => {
+        const p = el('div', 'office');
+        p.append(el('b', '', x.c || ''), el('span', '', [x.a, x.z].filter(Boolean).join(', ')));
+        if (x.h) p.append(el('em', '', x.h));
+        if (x.ph) p.append(callLink(x.ph, 'call small'));
+        return p;
+      }) : [el('p', 'note', COPY.officesNone)]));
+    });
+    kids.push(d, el('p', 'note', COPY.back), el('p', 'fine', fill(COPY.source, { n: book.built || '' })));
+    out.replaceChildren(...kids);
+  })();
+})();
+</script>
+</body>
+</html>
