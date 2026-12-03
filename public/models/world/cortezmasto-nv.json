@@ -1,0 +1,187 @@
+{
+ "id": "cortezmasto-nv",
+ "name": "cortezmasto-nv",
+ "variant": null,
+ "node": "CortezMasto",
+ "about": "Written by tools/models/busts.py from tools/models/heads/cortezmasto-nv.json. glTF axes, metres: x = his left, y = up from the ground he stands on (the game adds CFG.giant.baseY), z = toward his front.",
+ "built": {
+  "blender": "5.2.3 LTS",
+  "script": "tools/models/busts.py",
+  "tex": 256
+ },
+ "glb": {
+  "file": "cortezmasto-nv.glb",
+  "sha256": "b7ad0cc05f97c7d02771bf61fdf3675584dc230b7bbb7fc8f7a076c789913220",
+  "rev": "b7ad0cc0",
+  "bytes": 160380,
+  "tris": 4348,
+  "nodes": {
+   "CortezMasto": {
+    "tris": 1404,
+    "verts": 1456
+   },
+   "Head": {
+    "tris": 2688,
+    "verts": 1456
+   },
+   "Arm_L": {
+    "tris": 128,
+    "verts": 177
+   },
+   "Arm_R": {
+    "tris": 128,
+    "verts": 177
+   }
+  }
+ },
+ "box": {
+  "min": [
+   -11.23,
+   0.0,
+   -4.936
+  ],
+  "max": [
+   11.548,
+   36.0,
+   11.6
+  ]
+ },
+ "head": {
+  "pivot": [
+   0.0,
+   25.11,
+   -0.0
+  ],
+  "width": 11.04,
+  "crown": 36.0,
+  "nod": [
+   -0.6,
+   0.3
+  ],
+  "turn": 1.05
+ },
+ "face": {
+  "jaw": 23.86,
+  "nose": 28.79,
+  "noseFwd": 5.55,
+  "eye": 31.68,
+  "eyeIs": "estimate: 40% of the way from the nose tip to the crown"
+ },
+ "shoulders": {
+  "width": 22.78,
+  "ridge": 24.5
+ },
+ "standing": {
+  "head": {
+   "mean": -0.8,
+   "lowest": -6.1
+  },
+  "shoulders": {
+   "mean": -0.21,
+   "lowest": -7.35,
+   "highest": 9.78
+  },
+  "spots": 148,
+  "uncovered": 0,
+  "map": [
+   "                        ",
+   "         ooooooo        ",
+   "   ooa---b----a6--ao    ",
+   "  o.....b---..-a6---aoo ",
+   " o...++8--.....-8----ao ",
+   " a+++++9--.....-95aaaab ",
+   " e.+...9--.....-95bbbbc ",
+   "  -..--9-......-94cccc  ",
+   "   caaaba-....-a7dddg   ",
+   "     cccdfa.--feeee     ",
+   "           oo           ",
+   "                        "
+  ]
+ },
+ "neck": {
+  "outside": 0,
+  "checks": [
+   [
+    0,
+    0,
+    0,
+    0.0
+   ],
+   [
+    0,
+    -0.6,
+    0,
+    0.0
+   ],
+   [
+    0,
+    0.3,
+    0,
+    0.0
+   ],
+   [
+    1.1,
+    0,
+    0,
+    0.0
+   ],
+   [
+    -1.1,
+    0,
+    0,
+    0.0
+   ],
+   [
+    1.1,
+    -0.6,
+    0,
+    0.0
+   ],
+   [
+    -1.1,
+    -0.6,
+    0,
+    0.0
+   ],
+   [
+    1.1,
+    0.3,
+    0,
+    0.0
+   ],
+   [
+    -1.1,
+    0.3,
+    0,
+    0.0
+   ]
+  ],
+  "note": "[turn, nod, points of the funnel outside the body, how far]; 0 outside is the bar for a new head"
+ },
+ "atlas": {
+  "cover": 0.707,
+  "colours": 256
+ },
+ "far": {
+  "file": "cortezmasto-nv_far.glb",
+  "tris": 440,
+  "bytes": 29952,
+  "tex": 64
+ },
+ "bobble": {
+  "file": "cortezmasto-nv_bobble.glb",
+  "tris": 4156,
+  "bytes": 149052,
+  "height": 24.64,
+  "pivot": [
+   0.0,
+   12.555,
+   -0.0
+  ]
+ },
+ "facePng": {
+  "file": "cortezmasto-nv_face.png",
+  "size": 96
+ },
+ "matchesShipped": null
+}

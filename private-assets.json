@@ -25,8 +25,32 @@
     }
   },
   "files": {
+    "public/models/world/blumenthal-ct.glb": {"pack":"meshy-busts","sha256":"1b00dd7799faedce828f5dd8710dfef3a0d8d386d19aef2dee0cdb119bcb6af8","blob":"8305c8cf6211080c21ee1f1edc0a45244eef663b","bytes":164348},
+    "public/models/world/blumenthal-ct_bobble.glb": {"pack":"meshy-busts","sha256":"7c2d3c0a6127235cdaa7a05a5705f5f8be0b66124c0d6c548696d56a94de36ef","blob":"9511f200b0b8c07a5d77991d9ccf511e25841e8b","bytes":153220},
+    "public/models/world/blumenthal-ct_face.png": {"pack":"meshy-busts","sha256":"8f51f4dab065b2ca71c08a877fc42b0daa711bff25ee84a7019950ebc7540489","blob":"183f74e075cc7b8fa9213a5ab088f34a2634252a","bytes":14303,"w":96,"h":96,"pixel":"594799cd364345d9e434b256009b44bf957d50c7d03776a59cf86f1922925eeb"},
+    "public/models/world/blumenthal-ct_far.glb": {"pack":"meshy-busts","sha256":"117b4942fe6b4aeaa3ee140c8ade639102d513d61a13fbcf79a6f5e4d9fd3015","blob":"b90322c775224b9127b64021766e5a33b79a3b2f","bytes":24304},
+    "public/models/world/brown-oh.glb": {"pack":"meshy-busts","sha256":"8534bb176b00e0d6bc30431519285b4defe2dadbbf6e22c77661deeb03619879","blob":"1edc03fd065152622af388fc5f5bd9395850b970","bytes":165448},
+    "public/models/world/brown-oh_bobble.glb": {"pack":"meshy-busts","sha256":"5e31e3f0191f15bca5f86a13eb261ff6c01e4dfd8cf39086e5bfb2c42e06b074","blob":"f8124053938c1ad350dbe8af42743027b8fa466e","bytes":153872},
+    "public/models/world/brown-oh_face.png": {"pack":"meshy-busts","sha256":"89db7e5e8a802ca23dc701a2f6116c7a5e51dca1970887ae37b1f483fcfde091","blob":"cff9f59e51fbfe74f25ad2c8b5b4080dae0316cf","bytes":14033,"w":96,"h":96,"pixel":"c2ae4eb126364d3e18c3366f9354e3d95b88713faa04fb611df29dc330291dab"},
+    "public/models/world/brown-oh_far.glb": {"pack":"meshy-busts","sha256":"e3a9a384c9de6b837bdf619e0f1befe0c802a6f4a1b040d0f9b5273830cc9c09","blob":"029fb4cf2d9e2fdaea476843053cfc0780c17585","bytes":25504},
     "public/models/world/chuck.glb": {"pack":"meshy-busts","sha256":"c0abf9495827c8f09adc0ea328c5ff08ec8c24d06db99a185d8c901e8ea83c85","blob":"eab6f4dbb0bba58033f3c0b0cb896c074d86de48","bytes":156492},
+    "public/models/world/cortezmasto-nv.glb": {"pack":"meshy-busts","sha256":"b7ad0cc05f97c7d02771bf61fdf3675584dc230b7bbb7fc8f7a076c789913220","blob":"4ccb45d0cc67537528e6023bd26b05004a0c7491","bytes":160380},
+    "public/models/world/cortezmasto-nv_bobble.glb": {"pack":"meshy-busts","sha256":"2f54df082ecd16e445f06b906869b64b8859bfc13ffbe4be07b4e5ab7d63a0bc","blob":"d11a294a081d40cd9b11f3fc1397976d44bf5b39","bytes":149052},
+    "public/models/world/cortezmasto-nv_face.png": {"pack":"meshy-busts","sha256":"bf28a65ecb3690ace0a763addcfc1b894d190c57c8fe205ee1e94292cae419b9","blob":"1b9edcc195a3a61ee9368c10a6eb9fb36f1810a3","bytes":14202,"w":96,"h":96,"pixel":"59aa171fae364739a8ee448889d2b73a3bb615967e1d4b7510a40da74be6a3bb"},
+    "public/models/world/cortezmasto-nv_far.glb": {"pack":"meshy-busts","sha256":"ac10b2c6bf07b0f3b9ded77e9acc6a991a5d287dba6e5884a23db59f740e6a0c","blob":"35c33da3bc3b579d02278586f206dde1cbede0de","bytes":29952},
+    "public/models/world/fetterman-pa.glb": {"pack":"meshy-busts","sha256":"ea25b71183ac1cecf216d180b4623b8301b97c8144782aad2ecdf1e6a7079513","blob":"ae55532dba30a8050c99003e96fe07e59c1ebd05","bytes":158600},
+    "public/models/world/fetterman-pa_bobble.glb": {"pack":"meshy-busts","sha256":"192c42bdce8bf043e14a365d143e09d11bd76362766ddde0a44ecca363c2c1de","blob":"b050eb37f8baee448f7080bb09ebbe92882d678a","bytes":147440},
+    "public/models/world/fetterman-pa_face.png": {"pack":"meshy-busts","sha256":"6dc0b07bd171f0337a8361ec6533ba7f29b32f2a559f9a21470e797af4023205","blob":"bd1c6f512aea97fa3c50e11b8708ece0e62f053e","bytes":13780,"w":96,"h":96,"pixel":"a8ae5a740bbbc3c7f7ba2eea87d243a21c90bcf0d12dfaa33862192baa17009c"},
+    "public/models/world/fetterman-pa_far.glb": {"pack":"meshy-busts","sha256":"de4eadc647a28bf5cda1f6e2ebc35086fa691855fda3d10895f1bdadf97eb29c","blob":"17abc40cc0021ed8100fe3e4dded29f8debc8a3d","bytes":26264},
     "public/models/world/hakeem.glb": {"pack":"meshy-busts","sha256":"61104bd7ba954784e3999449f6f11b3a5c936f83772519d054806e43a720e725","blob":"2e3584e97bcdf58dd50b34891e370aa6d8cf757c","bytes":160816},
+    "public/models/world/kelly-az.glb": {"pack":"meshy-busts","sha256":"92f0d16524df1863ebe94718045f62e4b6ffe0ed4702eac0d77a7c9f49a98d01","blob":"434e48fdcfa26c4f373773cfcc4dd8cdec6102df","bytes":154528},
+    "public/models/world/kelly-az_bobble.glb": {"pack":"meshy-busts","sha256":"1291615b19d0a9d7b6821f32c88fb1948b1529098b1ad680bc4ce6e65938f9b9","blob":"3f2208542e2b4d5519102cf5a9be3fba757e7986","bytes":142920},
+    "public/models/world/kelly-az_face.png": {"pack":"meshy-busts","sha256":"018c56424e144f56edad51fadbea27523db85d3f363fc798d044982799343847","blob":"5ecae14bea24f3aaf774fe3195c036dee7f3655e","bytes":13012,"w":96,"h":96,"pixel":"cd2edcf56f8d749d6f8c5f3d75aad631aabf4a50e6409a8b51cca8f9714e62e6"},
+    "public/models/world/kelly-az_far.glb": {"pack":"meshy-busts","sha256":"a1cad4963f3cb26bddb0d0d43c1dbd2f0bbb828ca4ee7f1162ecdfa901d9335f","blob":"7279f4eee069475ba42bbd326265664af6bb529e","bytes":25572},
+    "public/models/world/schatz-hi.glb": {"pack":"meshy-busts","sha256":"5003b4f41dc89210997906db289e16d8d1b6c98eb85d4abeda12d12a06e832af","blob":"4b35ed2213a8b26d185fbaee2379ffc4bc23c98e","bytes":154488},
+    "public/models/world/schatz-hi_bobble.glb": {"pack":"meshy-busts","sha256":"27834536e6d6774823b878d91b56ccd78076b7d51ec568b6901d5c0f74024066","blob":"e782b43601a298a7c34f0c4b40d702209ce0bbff","bytes":143228},
+    "public/models/world/schatz-hi_face.png": {"pack":"meshy-busts","sha256":"d9d3c790b4d39d1965a79a138ecd109390ac9fee7e7ad9e228337281c8a8a93f","blob":"89b82d6ef3a83cc4349b678a32e1dc61fb080545","bytes":14014,"w":96,"h":96,"pixel":"2b7ff2fbeea8a335b9763f953e003b2c3908cb94a1d9164235107f8a8c7bc283"},
+    "public/models/world/schatz-hi_far.glb": {"pack":"meshy-busts","sha256":"64fad7a56418a953d9a83347e5b68a7652464cb766d15e4a80979ee8898877cd","blob":"5c04f23456218c4e589c6288d4e4fa5c90c30a83","bytes":26016},
     "public/og.jpg": {"pack":"og-image","sha256":"646979ac34af1a84d2f4f9a1640c65170a9507f8da220da55bfc224390781184","blob":"fd8d5e6c5ecaecd253337defdbd41793beb66a00","bytes":171956,"w":1200,"h":630}
   }
 }

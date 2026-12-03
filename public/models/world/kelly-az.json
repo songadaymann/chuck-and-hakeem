@@ -1,0 +1,187 @@
+{
+ "id": "kelly-az",
+ "name": "kelly-az",
+ "variant": null,
+ "node": "Kelly",
+ "about": "Written by tools/models/busts.py from tools/models/heads/kelly-az.json. glTF axes, metres: x = his left, y = up from the ground he stands on (the game adds CFG.giant.baseY), z = toward his front.",
+ "built": {
+  "blender": "5.2.3 LTS",
+  "script": "tools/models/busts.py",
+  "tex": 256
+ },
+ "glb": {
+  "file": "kelly-az.glb",
+  "sha256": "92f0d16524df1863ebe94718045f62e4b6ffe0ed4702eac0d77a7c9f49a98d01",
+  "rev": "92f0d165",
+  "bytes": 154528,
+  "tris": 4306,
+  "nodes": {
+   "Kelly": {
+    "tris": 1362,
+    "verts": 1319
+   },
+   "Head": {
+    "tris": 2688,
+    "verts": 1459
+   },
+   "Arm_L": {
+    "tris": 128,
+    "verts": 177
+   },
+   "Arm_R": {
+    "tris": 128,
+    "verts": 177
+   }
+  }
+ },
+ "box": {
+  "min": [
+   -11.738,
+   0.0,
+   -6.735
+  ],
+  "max": [
+   10.9,
+   36.0,
+   11.6
+  ]
+ },
+ "head": {
+  "pivot": [
+   0.0,
+   24.713,
+   -0.0
+  ],
+  "width": 10.76,
+  "crown": 36.0,
+  "nod": [
+   -0.6,
+   0.3
+  ],
+  "turn": 1.05
+ },
+ "face": {
+  "jaw": 23.06,
+  "nose": 26.72,
+  "noseFwd": 7.85,
+  "eye": 30.43,
+  "eyeIs": "estimate: 40% of the way from the nose tip to the crown"
+ },
+ "shoulders": {
+  "width": 22.35,
+  "ridge": 24.5
+ },
+ "standing": {
+  "head": {
+   "mean": -0.65,
+   "lowest": -2.46
+  },
+  "shoulders": {
+   "mean": -1.75,
+   "lowest": -24.0,
+   "highest": 8.32
+  },
+  "spots": 148,
+  "uncovered": 2,
+  "map": [
+   "       ooooooooooo      ",
+   "     ooooooooooooooo    ",
+   "   oo--.8--..-a8---oo   ",
+   "  oa--..a-....-a-----o  ",
+   " o----.+--....--6abaa-  ",
+   " -----.6-......-6bbbba# ",
+   " ---------....--3cccbb# ",
+   " o---aaa--....--cccdcc  ",
+   " ooaabbbb-...--addedd   ",
+   "  oooccc3a----a6eee     ",
+   "    o    ooooooo        ",
+   "         oooooo         "
+  ]
+ },
+ "neck": {
+  "outside": 0,
+  "checks": [
+   [
+    0,
+    0,
+    0,
+    0.0
+   ],
+   [
+    0,
+    -0.6,
+    0,
+    0.0
+   ],
+   [
+    0,
+    0.3,
+    0,
+    0.0
+   ],
+   [
+    1.1,
+    0,
+    0,
+    0.0
+   ],
+   [
+    -1.1,
+    0,
+    0,
+    0.0
+   ],
+   [
+    1.1,
+    -0.6,
+    0,
+    0.0
+   ],
+   [
+    -1.1,
+    -0.6,
+    0,
+    0.0
+   ],
+   [
+    1.1,
+    0.3,
+    0,
+    0.0
+   ],
+   [
+    -1.1,
+    0.3,
+    0,
+    0.0
+   ]
+  ],
+  "note": "[turn, nod, points of the funnel outside the body, how far]; 0 outside is the bar for a new head"
+ },
+ "atlas": {
+  "cover": 0.667,
+  "colours": 256
+ },
+ "far": {
+  "file": "kelly-az_far.glb",
+  "tris": 440,
+  "bytes": 25572,
+  "tex": 64
+ },
+ "bobble": {
+  "file": "kelly-az_bobble.glb",
+  "tris": 4114,
+  "bytes": 142920,
+  "height": 24.84,
+  "pivot": [
+   0.0,
+   12.357,
+   -0.0
+  ]
+ },
+ "facePng": {
+  "file": "kelly-az_face.png",
+  "size": 96
+ },
+ "matchesShipped": null
+}

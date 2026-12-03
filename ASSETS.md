@@ -42,7 +42,7 @@ Each one is listed so nobody wonders why it is missing. The public build gets a 
 
 | What | Why it is excluded | Decision |
 | --- | --- | --- |
-| Chuck Schumer and Hakeem Jeffries busts (Meshy) (pack `meshy-busts`): `public/models/world/{chuck,hakeem}.glb` (2 files) | Likenesses of two real people, made in Meshy; the Meshy plan's terms for these heads are not confirmed | hold (review by 2026-12-15) |
+| Chuck Schumer and Hakeem Jeffries busts (Meshy) (pack `meshy-busts`): `public/models/world/{blumenthal-ct,blumenthal-ct_bobble,blumenthal-ct_far,brown-oh,brown-oh_bobble,brown-oh_far,chuck,cortezmasto-nv,cortezmasto-nv_bobble,cortezmasto-nv_far,fetterman-pa,fetterman-pa_bobble,fetterman-pa_far,hakeem,kelly-az,kelly-az_bobble,kelly-az_far,schatz-hi,schatz-hi_bobble,schatz-hi_far}.glb`, `public/models/world/{blumenthal-ct_face,brown-oh_face,cortezmasto-nv_face,fetterman-pa_face,kelly-az_face,schatz-hi_face}.png` (26 files) | Likenesses of two real people, made in Meshy; the Meshy plan's terms for these heads are not confirmed | hold (review by 2026-12-15) |
 | Link preview image showing both heads (pack `og-image`): `public/og.jpg` (1 file) | Shows the two real people's likenesses (the Meshy heads) | hold (review by 2026-12-15) |
 
 <!-- assets.mjs:end -->
