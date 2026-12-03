@@ -1,0 +1,247 @@
+{
+  "id": "schumer-ny",
+  "piles": [
+    {
+      "id": "schumer-ny",
+      "w": 2
+    },
+    {
+      "id": "chuck-capitol",
+      "w": 0
+    }
+  ],
+  "name": "Chuck Schumer",
+  "short": "SCHUMER",
+  "state": "NY",
+  "chamber": "senate",
+  "party": "D",
+  "bioguide": "S000148",
+  "head": "public/models/world/chuck.glb",
+  "primary": {
+    "date": "2028-06-27",
+    "inferred": true,
+    "text": "NOT SET YET. NEW YORK'S STANDING RULE IS THE FOURTH TUESDAY IN JUNE.",
+    "src": [
+      "https://en.wikipedia.org/wiki/2028_United_States_Senate_election_in_New_York"
+    ],
+    "ok": null
+  },
+  "facts": [
+    {
+      "k": "status",
+      "text": "DEMOCRATIC LEADER SINCE 2017. RE-ELECTED LEADER 38 TO 12 BY SECRET BALLOT ON 2026-12-01; NO OFFICIAL TALLY WAS RELEASED.",
+      "src": [
+        "https://www.nbcnewyork.com/news/politics/schumer-van-hollen-senate-democrats-vote-majority-leader/6577743/"
+      ],
+      "asOf": "2026-12-02",
+      "ok": null
+    },
+    {
+      "k": "seat",
+      "text": "SEAT UP IN 2028. GENERAL ELECTION 2028-11-07.",
+      "src": [
+        "https://en.wikipedia.org/wiki/2028_United_States_Senate_elections"
+      ],
+      "asOf": "2026-12-02",
+      "ok": null
+    },
+    {
+      "k": "plans",
+      "text": "HAS NOT SAID WHETHER HE WILL SEEK A SIXTH TERM.",
+      "src": [
+        "https://www.washingtonsun.com/congress/chuck-schumer-race-successor-majority-leader-2028"
+      ],
+      "asOf": "2026-12-02",
+      "ok": null
+    }
+  ],
+  "receipts": [
+    {
+      "k": "money",
+      "usd": 29234027,
+      "window": "2017-22",
+      "asOf": "2026-12-02",
+      "text": "BIG MONEY TO THE CAMPAIGN THAT WON THE SEAT (2017-22): $29,234,027. $2,843,009 FROM BUSINESS PACS PLUS $26,391,018 IN CHEQUES OF $2,000 OR MORE.",
+      "src": [
+        "https://www.fec.gov/data/candidate/S8NY00082/?cycle=2022&election_full=true"
+      ],
+      "ok": null
+    },
+    {
+      "k": "vote",
+      "text": "MARCH 2025: SUPPLIED DEMOCRATIC VOTES TO ADVANCE THE REPUBLICAN FUNDING BILL RATHER THAN FORCE A SHUTDOWN.",
+      "src": [
+        "https://www.axios.com/2025/03/14/senate-democrats-vote-with-republicans-avoid-government-shutdown"
+      ],
+      "at": "2025-03-14",
+      "ok": null
+    },
+    {
+      "k": "vote",
+      "text": "2026-04-15: VOTED AGAINST BOTH SANDERS RESOLUTIONS TO BLOCK BULLDOZER AND BOMB SALES TO ISRAEL.",
+      "src": [
+        "https://jewishinsider.com/2026/04/majority-senate-democrats-vote-block-arm-sales-israel/"
+      ],
+      "at": "2026-04-15",
+      "ok": null
+    }
+  ],
+  "waysOut": [
+    {
+      "k": "retire",
+      "text": "SAY HE WILL NOT RUN IN 2028.",
+      "ok": null
+    },
+    {
+      "k": "primary",
+      "text": "LOSE THE NEW YORK PRIMARY (EXPECTED 2028-06-27).",
+      "ok": null
+    },
+    {
+      "k": "stepaside",
+      "text": "STEP DOWN AS DEMOCRATIC LEADER.",
+      "ok": null
+    }
+  ],
+  "call": {
+    "ask": null,
+    "silent": null,
+    "other": null
+  },
+  "lines": [
+    {
+      "ok": {
+        "by": "live",
+        "at": "2026-11-14",
+        "ref": "src/plugins/giants.js@90df100"
+      },
+      "note": "CHUCK'S LINES FROM THE FIRST GAME, COPIED VERBATIM. SCHUMER USES voice:'chuck'.",
+      "set": {
+        "idle": [
+          "I WILL STEP ASIDE RIGHT AFTER THE NEXT CYCLE. AND THE ONE AFTER.",
+          "HAVE YOU TRIED A STRONGLY WORDED LETTER TO THE DIRT?",
+          "LOOK. FOLKS. I HEAR YOU. I AM ALSO STAYING.",
+          "I AM DRAFTING A LETTER ABOUT YOU. IT IS VERY STRONGLY WORDED.",
+          "THIS IS NOT THE MOMENT. THE MOMENT IS NEXT CYCLE.",
+          "I WOULD HOLD A PRESS CONFERENCE BUT THE PODIUM IS UNDER HERE SOMEWHERE.",
+          "I LIKE IT IN HERE. GOOD VIEW OF THE DONORS.",
+          "LET US NOT RUSH. WE ONLY STARTED DISCUSSING THIS LAST CYCLE.",
+          "MY FLIP PHONE IS DOWN HERE SOMEWHERE. NOBODY DIG NEAR THE FLIP PHONE.",
+          "I AM PEERING AT YOU OVER MY GLASSES. THAT IS A FORMAL WARNING.",
+          "WE WILL REVISIT THE SHOVEL QUESTION IN COMMITTEE."
+        ],
+        "early": [
+          "THAT'S ADORABLE. KEEP GOING. I'LL WAIT.",
+          "A SHOVEL. AGAINST ALL THIS. I ADMIRE THE PAPERWORK YOU ARE ABOUT TO NEED.",
+          "AT THIS RATE I AM OUT BY NEVER. PENCIL IT IN.",
+          "I HAVE SAT THROUGH FILIBUSTERS LONGER THAN THIS PILE.",
+          "YOU MOVED A CLOD. I HAVE REFERRED IT TO THE RULES COMMITTEE.",
+          "THE DIRT AND I HAVE A LONG-STANDING WORKING RELATIONSHIP."
+        ],
+        "mid": [
+          "I FEEL A DRAFT. I OPPOSE THE DRAFT.",
+          "OKAY. FOLKS. LET'S NOT DO ANYTHING HASTY, LIKE WHAT YOU ARE DOING.",
+          "I AM DEEPLY CONCERNED ABOUT THAT SHOVEL.",
+          "WHO APPROVED THIS MUCH DIGGING? I WANT IT IN WRITING.",
+          "I PROPOSE A BIPARTISAN PAUSE ON THE DIGGING.",
+          "THE PILE IS GETTING SHORTER. I WILL BE WRITING TO THE PILE."
+        ],
+        "late": [
+          "LET US FORM A COMMITTEE TO STUDY HOW OUT I AM.",
+          "I CAN SEE MY OWN LAPELS. THIS HAS GONE TOO FAR.",
+          "FINE. ONE MORE CYCLE AND THEN I PROMISE TO CONSIDER THINKING ABOUT IT.",
+          "PUT SOME BACK. I WILL CO-SPONSOR PUTTING SOME BACK.",
+          "I AM WOBBLING IN A DELIBERATE AND PROCEDURAL MANNER."
+        ],
+        "flinch": [
+          "HEY! MIND THE GLASSES. THE GLASSES ARE LOAD-BEARING.",
+          "THAT ONE WAS CLOSE. I FELT IT IN MY DONOR LIST.",
+          "EASY! THAT IS SENATE DIRT.",
+          "I WILL REMEMBER THAT CLOD AT THE NEXT MARKUP."
+        ],
+        "milestone": [
+          "A MILESTONE? I DO NOT RECOGNIZE THE MILESTONE.",
+          "NOTED. I WILL RESPOND TO THIS PROGRESS WITH A LETTER.",
+          "LET THE RECORD SHOW I DID NOT AGREE TO THAT MUCH."
+        ],
+        "moundOpen": [
+          "OH GOOD. MY FRIENDS FROM {LOBBY} ARE HERE.",
+          "FINALLY. SOME ADULTS WITH BRIEFCASES.",
+          "THE CAVALRY. AND THEY BROUGHT BROCHURES."
+        ],
+        "moundDown": [
+          "THAT WAS MY FAVORITE LOBBY. WHO WILL TELL ME WHAT I THINK?",
+          "NOT {LOBBY}! WE HAD A LUNCH ON THE CALENDAR.",
+          "THAT WAS A PERFECTLY GOOD NEST. I HAD MEETINGS IN THERE."
+        ],
+        "toolUp": [
+          "A {TOOL}? IS THAT PERMITTED? SOMEBODY CHECK IF THAT IS PERMITTED.",
+          "WHO GAVE THE VOTER A {TOOL}?",
+          "I WOULD LIKE TO SEE THE PERMIT FOR THAT {TOOL}. IN TRIPLICATE."
+        ],
+        "dead": [
+          "SEE? THE SYSTEM WORKS.",
+          "TAKE A REST. I DID. I AM STILL TAKING IT.",
+          "THAT IS WHAT WE CALL CONSTITUENT SERVICES."
+        ],
+        "called": [
+          "ARE YOU CALLING MY OFFICE? DO NOT CALL MY OFFICE.",
+          "NOT THE PHONES. LETTERS I CAN IGNORE.",
+          "WHO GAVE THEM THE SWITCHBOARD NUMBER?"
+        ],
+        "few": [
+          "ONLY {N} OF YOU? I HAVE HAD BIGGER SUNDAY PRESS CONFERENCES.",
+          "{N} DIGGERS. I HAVE MORE COMMITTEES THAN THAT."
+        ],
+        "crowd": [
+          "{N} PEOPLE DIGGING. THAT IS A LOT OF LETTERS TO NOT ANSWER.",
+          "{N} OF YOU? DOES NOBODY HAVE A FUNDRAISER TO GET TO?"
+        ],
+        "horde": [
+          "{N} OF YOU. HAS ANYONE CONSIDERED A SMALLER, MORE MANAGEABLE MOVEMENT?"
+        ],
+        "day": [
+          "ONE DAY LEFT. I CAN STALL FOR ONE DAY WITHOUT NOTES.",
+          "LESS THAN A DAY. I HAVE HAD QUORUM CALLS LONGER THAN THAT."
+        ],
+        "hour": [
+          "ONE HOUR. I HAVE GIVEN LONGER OPENING REMARKS.",
+          "UNDER AN HOUR. NOBODY LOOK AT THE SIGN."
+        ],
+        "ten": [
+          "TEN MINUTES. I AM NOT LOOKING AT THE SIGN. YOU ARE LOOKING AT THE SIGN."
+        ],
+        "rest": [
+          "TIRED? GOOD. TIRED IS HOW THIS USUALLY ENDS.",
+          "PUTTING THE SHOVEL DOWN IS THE RESPONSIBLE CHOICE."
+        ],
+        "swat": [
+          "HE HAD A FOUR O'CLOCK WITH ME.",
+          "THAT WAS A VALUED STAKEHOLDER."
+        ],
+        "cheer": [
+          "PLEASE HOLD YOUR APPLAUSE UNTIL I HAVE NOT LEFT."
+        ],
+        "otherOut": [
+          "HAKEEM? HAKEEM! HE DID NOT EVEN FILE A MOTION."
+        ],
+        "otherIn": [
+          "HAKEEM HELD ON. THAT IS LEADERSHIP. NOBODY MOVE."
+        ],
+        "dug": [
+          "THIS IS NOT GOODBYE. I AM MERELY YIELDING THE REMAINDER OF MY TIME.",
+          "I WILL BE SENDING A STRONGLY WORDED LETTER FROM UP HERE."
+        ],
+        "lost": [
+          "WELL. THE PROCESS HAS SPOKEN. THANK YOU ALL FOR YOUR INTEREST IN DIGGING.",
+          "NO HARD FEELINGS. SAME TIME NEXT CYCLE?"
+        ],
+        "won": [
+          "STILL HERE. FUNNY HOW THAT WORKS.",
+          "YOU MAY KEEP THE SHOVEL AS A SOUVENIR.",
+          "I DID SAY NEXT CYCLE."
+        ]
+      }
+    }
+  ]
+}

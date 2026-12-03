@@ -1,0 +1,25 @@
+{
+  "id": "oh",
+  "postcard": {
+    "text": "GREETINGS FROM THE BROWN DIG, OHIO",
+    "ok": null
+  },
+  "palette": {
+    "ground": "#7a8a4c",
+    "stone": "#a9a39a",
+    "sky": "#b4c9db",
+    "accent": "#c8102e"
+  },
+  "finds": [
+    {
+      "ok": null,
+      "set": [
+        "A BUCKEYE",
+        "A RUMPLED SUIT JACKET",
+        "A CANARY PIN",
+        "A STEEL MILL HARD HAT",
+        "A JAR OF CINCINNATI CHILI"
+      ]
+    }
+  ]
+}

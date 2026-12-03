@@ -1,0 +1,120 @@
+{
+ "v": 1,
+ "id": "schatz-hi",
+ "cand": "S4HI00136",
+ "cmte": "C00540732",
+ "cycle": 2022,
+ "periods": [
+  2018,
+  2020,
+  2022
+ ],
+ "fetched": "2026-12-02",
+ "_note": "FIXTURE, not fetched by script. Sums are the research pass figures (shots/expansion-plan/research/money.json, read from fec.gov 2026-12-02). Schedule B rows are synthetic splits of those sums with fake committee ids (CFIX…); the last rows are traps the sum must drop (labor, memo, out of window, conduit/union, wrong line, refunds).",
+ "totals": {
+  "receipts": 4719780,
+  "pacs": 1944671,
+  "unitemized": null,
+  "coverageEnd": null
+ },
+ "sizes": [
+  [
+   2000,
+   1011525
+  ]
+ ],
+ "sb": [
+  {
+   "cm": "CFIX00069",
+   "t": "C",
+   "line": "F3X-23",
+   "amt": 158300,
+   "per": 2018
+  },
+  {
+   "cm": "CFIX00070",
+   "t": "C",
+   "line": "F3X-23",
+   "amt": 158300,
+   "per": 2020
+  },
+  {
+   "cm": "CFIX00071",
+   "t": "C",
+   "line": "F3X-23",
+   "amt": 158300,
+   "per": 2022
+  },
+  {
+   "cm": "CFIX00072",
+   "t": "C",
+   "line": "F3X-23",
+   "amt": 158300,
+   "per": 2018
+  },
+  {
+   "cm": "CFIX00073",
+   "t": "C",
+   "line": "F3X-23",
+   "amt": 158769,
+   "per": 2020
+  },
+  {
+   "cm": "CFIX00074",
+   "t": "T",
+   "line": "F3X-23",
+   "amt": 68100,
+   "per": 2018
+  },
+  {
+   "cm": "CFIX00075",
+   "t": "V",
+   "line": "F3X-23",
+   "amt": 68100,
+   "per": 2020
+  },
+  {
+   "cm": "CFIX00076",
+   "t": "W",
+   "line": "F3X-23",
+   "amt": 68100,
+   "per": 2022
+  },
+  {
+   "cm": "CFIX00077",
+   "t": "T",
+   "line": "F3X-23",
+   "amt": 68100,
+   "per": 2018
+  },
+  {
+   "cm": "CFIX00078",
+   "t": "V",
+   "line": "F3X-23",
+   "amt": 68415,
+   "per": 2020
+  },
+  {
+   "cm": "CFIX00079",
+   "t": "L",
+   "line": "F3X-23",
+   "amt": 5000,
+   "per": 2018
+  },
+  {
+   "cm": "CFIX00069",
+   "t": "C",
+   "line": "F3X-23",
+   "amt": 158300,
+   "per": 2018,
+   "memo": true
+  },
+  {
+   "cm": "CFIX00080",
+   "t": "C",
+   "line": "F3X-23",
+   "amt": 2500,
+   "per": 2016
+  }
+ ]
+}

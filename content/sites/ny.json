@@ -1,0 +1,25 @@
+{
+  "id": "ny",
+  "postcard": {
+    "text": "GREETINGS FROM THE SCHUMER DIG, NEW YORK",
+    "ok": null
+  },
+  "palette": {
+    "ground": "#6f7f5a",
+    "stone": "#b9b2a6",
+    "sky": "#a7c4dd",
+    "accent": "#f2c230"
+  },
+  "finds": [
+    {
+      "ok": null,
+      "set": [
+        "A BAGEL, EVERYTHING, FROM 1998",
+        "A SUBWAY TOKEN",
+        "A SUNDAY PRESS CONFERENCE PODIUM",
+        "A DELI NAPKIN WITH A WHIP COUNT ON IT",
+        "A STATEN ISLAND FERRY SCHEDULE"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "id": "ny_bridge",
+  "class": "landmark",
+  "site": "ny",
+  "title": "THE BROOKLYN BRIDGE",
+  "footprint": [
+    [-23.0, 23.0, -9.0, 9.0, 63.0],
+    [-17, 17, 74.0, 86.0, 8],
+    [-17, 17, -86.0, -74.0, 8],
+    [-13, 13, 7.0, 75.0, 23.5],
+    [-13, 13, -75.0, -7.0, 23.5]
+  ],
+  "glow": [],
+  "frame": "metres; y up; x to the right; the front faces +z; origin at the base centre on the ground",
+  "tris": 1124,
+  "kb": 82.4,
+  "swatches": 10,
+  "colours": 60,
+  "min": [-23.0, 0.0, -86.0],
+  "max": [23.0, 62.04, 86.0],
+  "nodes": ["Landmark"],
+  "built": {
+    "script": "tools/models/sites/landmarks.py",
+    "blender": "5.2.3 LTS"
+  }
+}

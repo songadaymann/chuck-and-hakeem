@@ -1,0 +1,2 @@
+{ "why": "a ballot box anywhere in content", "expect": "ballot box",
+  "ops": [{ "file": "sites/ny.json", "path": ["finds", 0, "set"], "push": "A BALLOT BOX (SEALED)" }] }

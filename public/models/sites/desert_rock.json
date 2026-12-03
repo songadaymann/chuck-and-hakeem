@@ -1,0 +1,18 @@
+{
+  "id": "desert_rock",
+  "class": "kit",
+  "title": "ROCK",
+  "use": ["nv", "az"],
+  "frame": "metres; y up; x to the right; the front faces +z; origin at the base centre on the ground",
+  "tris": 66,
+  "kb": 9.0,
+  "swatches": 2,
+  "colours": 21,
+  "min": [-3.18, 0.0, -3.03],
+  "max": [3.75, 3.2, 2.38],
+  "nodes": ["Rock"],
+  "built": {
+    "script": "tools/models/sites/kit.py",
+    "blender": "5.2.3 LTS"
+  }
+}

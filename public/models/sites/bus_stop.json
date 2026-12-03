@@ -1,0 +1,18 @@
+{
+  "id": "bus_stop",
+  "class": "kit",
+  "title": "BUS STOP",
+  "use": ["*"],
+  "frame": "metres; y up; x to the right; the front faces +z; origin at the base centre on the ground",
+  "tris": 158,
+  "kb": 13.6,
+  "swatches": 8,
+  "colours": 26,
+  "min": [-3.65, 0.0, -1.0],
+  "max": [2.2, 3.4, 1.0],
+  "nodes": ["BusStop"],
+  "built": {
+    "script": "tools/models/sites/kit.py",
+    "blender": "5.2.3 LTS"
+  }
+}

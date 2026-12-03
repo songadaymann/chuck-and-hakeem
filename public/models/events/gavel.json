@@ -1,0 +1,25 @@
+{
+  "id": "gavel",
+  "class": "prop",
+  "title": "THE GAVEL",
+  "stand": [{"box": [-16, 4, -1.6, 1.6], "h": 3.2}, {"box": [4, 13, -5, 5], "h": 10}],
+  "title_spot": {
+    "at": [8.5, 5.0, 5.1],
+    "normal": [0, 0, 1],
+    "w": 5.6,
+    "h": 3.0
+  },
+  "scale": "multiply by the pile L",
+  "frame": "metres; y up; x to the right; the front faces +z; origin at the base centre on the ground",
+  "tris": 180,
+  "kb": 15.7,
+  "swatches": 4,
+  "colours": 22,
+  "min": [-16.0, -0.05, -5.0],
+  "max": [13.0, 10.0, 5.09],
+  "nodes": ["Prop", "Title"],
+  "built": {
+    "script": "tools/models/vote_props.py",
+    "blender": "5.2.3 LTS"
+  }
+}

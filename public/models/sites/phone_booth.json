@@ -1,0 +1,18 @@
+{
+  "id": "phone_booth",
+  "class": "kit",
+  "title": "PHONE BOOTH",
+  "use": ["*"],
+  "frame": "metres; y up; x to the right; the front faces +z; origin at the base centre on the ground",
+  "tris": 166,
+  "kb": 14.5,
+  "swatches": 9,
+  "colours": 34,
+  "min": [-0.63, 0.0, -0.63],
+  "max": [0.63, 2.78, 0.92],
+  "nodes": ["PhoneBooth"],
+  "built": {
+    "script": "tools/models/sites/kit.py",
+    "blender": "5.2.3 LTS"
+  }
+}

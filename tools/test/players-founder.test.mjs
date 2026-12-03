@@ -93,7 +93,10 @@ test('a shard first created after R0 has no founders, even once it has diggers a
 
 test('the existing calls are unchanged: load() and count() answer as before', () => {
   const s = preR0Shard(), a = open(s);
-  assert.deepEqual({ ...a.load('AAAAAAAA') }, { dug: 1234.5, char: 'Male_Adult_01', name: 'Tired Voter 42', kills: 3, nests: 1, saves: 0 });
+  // R1 (S4) adds inv/pc/blk and new columns to load(); the six R0 fields keep their values.
+  const r = a.load('AAAAAAAA');
+  const six = ({ dug, char, name, kills, nests, saves }) => ({ dug, char, name, kills, nests, saves });
+  assert.deepEqual(six(r), { dug: 1234.5, char: 'Male_Adult_01', name: 'Tired Voter 42', kills: 3, nests: 1, saves: 0 });
   assert.equal(a.load('nobody'), null);
   assert.deepEqual(a.count(), { codes: 4, digging: 2 });
 });

@@ -1,0 +1,22 @@
+{
+  "id": "fence",
+  "class": "kit",
+  "title": "FENCE",
+  "use": ["*"],
+  "tile": {
+    "axis": "x",
+    "step": 3.5
+  },
+  "frame": "metres; y up; x to the right; the front faces +z; origin at the base centre on the ground",
+  "tris": 106,
+  "kb": 9.5,
+  "swatches": 3,
+  "colours": 43,
+  "min": [-2.1, 0.0, -0.17],
+  "max": [2.1, 2.05, 0.17],
+  "nodes": ["Fence"],
+  "built": {
+    "script": "tools/models/sites/kit.py",
+    "blender": "5.2.3 LTS"
+  }
+}

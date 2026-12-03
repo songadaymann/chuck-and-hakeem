@@ -1,0 +1,30 @@
+{
+  "id": "pa_mill",
+  "class": "landmark",
+  "site": "pa",
+  "title": "THE STEEL WORKS",
+  "footprint": [
+    [-12, 12, -12, 12, 52],
+    [-28, -16, -13, -1, 25],
+    [12, 44, -18, -6, 40],
+    [-15.0, 15.0, 7.0, 24.0, 20.0],
+    [47, 53, -25, -19, 62],
+    [55, 61, -11, -5, 56],
+    [41, 47, -37, -31, 58],
+    [-12, 0, 61, 71, 7],
+    [-9, -1, 24, 62, 40]
+  ],
+  "glow": ["Glow"],
+  "frame": "metres; y up; x to the right; the front faces +z; origin at the base centre on the ground",
+  "tris": 1428,
+  "kb": 102.0,
+  "swatches": 14,
+  "colours": 64,
+  "min": [-27.23, -0.29, -37.2],
+  "max": [61.04, 62.0, 71.0],
+  "nodes": ["Glow", "Landmark"],
+  "built": {
+    "script": "tools/models/sites/landmarks.py",
+    "blender": "5.2.3 LTS"
+  }
+}

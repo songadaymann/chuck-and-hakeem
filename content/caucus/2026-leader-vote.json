@@ -1,0 +1,78 @@
+{
+  "vote": "Senate Democratic leader, 2026-12-01 (secret ballot; no official tally)",
+  "rule": "PUBLIC STATEMENTS ONLY. Each entry records what the person said in public, with a source. Never a vote inferred from silence, sources or arithmetic.",
+  "entries": [
+    {
+      "pile": "schumer-ny",
+      "said": "said-yes",
+      "date": "2026-12-01",
+      "text": "THE CANDIDATE.",
+      "src": [
+        "https://www.nbcnewyork.com/news/politics/schumer-van-hollen-senate-democrats-vote-majority-leader/6577743/"
+      ],
+      "ok": null
+    },
+    {
+      "pile": "brown-oh",
+      "said": "said-yes",
+      "date": "2026-11-09",
+      "text": "SAID IN PUBLIC HE SUPPORTED SCHUMER.",
+      "src": [
+        "https://www.newsweek.com/chuck-schumer-senate-majority-leadership-democrats-12700175"
+      ],
+      "ok": null
+    },
+    {
+      "pile": "fetterman-pa",
+      "said": "said-yes",
+      "date": "2026-11-09",
+      "text": "SAID IN PUBLIC HE SUPPORTED SCHUMER.",
+      "src": [
+        "https://www.abc27.com/pennsylvania-politics/fetterman-supporting-schumer-in-majority-leader-vote/"
+      ],
+      "ok": null
+    },
+    {
+      "pile": "cortezmasto-nv",
+      "said": "said-yes",
+      "date": "2026-11-12",
+      "text": "POSTED THAT SHE WOULD SUPPORT SCHUMER.",
+      "src": [
+        "https://thenevadaindependent.com/article/cortez-masto-rosen-face-progressive-backlash-over-shutdown-votes-will-it-matter"
+      ],
+      "ok": null
+    },
+    {
+      "pile": "kelly-az",
+      "said": "said-yes",
+      "date": "2026-11-10",
+      "text": "TOLD REPORTERS HE WOULD SUPPORT SCHUMER.",
+      "src": [
+        "https://www.newsweek.com/chuck-schumer-senate-majority-leadership-democrats-12700175"
+      ],
+      "verify": "RESEARCH CITES POLITICO (TEXT NOT READABLE) AND THE WASHINGTON TIMES, 2026-11-10; NO DIRECT URL CAPTURED. CHECK THE SOURCE NAMES HIM.",
+      "ok": null
+    },
+    {
+      "pile": "blumenthal-ct",
+      "said": "said-yes",
+      "date": "2026-11-09",
+      "text": "TOLD REPORTERS HE PLANNED TO SUPPORT SCHUMER.",
+      "src": [
+        "https://www.newsweek.com/chuck-schumer-senate-majority-leadership-democrats-12700175"
+      ],
+      "verify": "RESEARCH CITES NEWSWEEK, THE WASHINGTON TIMES (2026-11-10) AND CONNECTICUT PUBLIC; ONE EARLIER REPORT HAD HIM DECLINING TO ENDORSE. CHECK THE SOURCE NAMES HIM.",
+      "ok": null
+    },
+    {
+      "pile": "schatz-hi",
+      "said": "said-yes",
+      "date": "2026-11-09",
+      "text": "PUBLICLY BACKED SCHUMER AND RAN ON HIS TICKET AS WHIP.",
+      "src": [
+        "https://www.staradvertiser.com/2026/12/01/breaking-news/schatz-to-become-senates-second-highest-ranking-democrat/"
+      ],
+      "ok": null
+    }
+  ]
+}

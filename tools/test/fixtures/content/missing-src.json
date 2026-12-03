@@ -1,0 +1,2 @@
+{ "why": "a fact with no source", "expect": "facts\\[0\\]: missing src",
+  "ops": [{ "file": "people/fetterman-pa.json", "path": ["facts", 0, "src"], "delete": true }] }

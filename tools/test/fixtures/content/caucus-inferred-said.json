@@ -1,0 +1,2 @@
+{ "why": "a caucus entry that records a vote rather than a statement", "expect": "is not a public statement",
+  "ops": [{ "file": "caucus/2026-leader-vote.json", "path": ["entries"], "push": { "pile": "hakeem-capitol", "said": "voted-yes", "date": "2026-12-01", "text": "VOTED FOR SCHUMER.", "src": ["https://example.org/x"], "ok": null } }] }

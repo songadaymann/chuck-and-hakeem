@@ -1,0 +1,49 @@
+{
+ "v": 1,
+ "id": "schumer-ny",
+ "bioguide": "S000148",
+ "fec": {
+  "candidate": "S8NY00082",
+  "committee": "C00346312",
+  "cycle": 2022,
+  "periods": [
+   2018,
+   2020,
+   2022
+  ]
+ },
+ "window": "2017-22",
+ "basis": "offline-fixture",
+ "fetched": "2026-12-02",
+ "coverageEnd": null,
+ "usd": 29234027,
+ "parts": {
+  "businessPac": 2843009,
+  "corp": 1989300,
+  "trade": 853709,
+  "bigCheques": 26391018.2
+ },
+ "pacCount": null,
+ "receipts": 41884545,
+ "share": 0.698,
+ "dropped": {
+  "wrongLine": 0,
+  "notBusiness": 5000,
+  "memo": 397800,
+  "outOfWindow": 2500,
+  "excluded": [
+   {
+    "cm": "CFIX00013",
+    "usd": 25000,
+    "why": "conduit"
+   }
+  ]
+ },
+ "size": 4.415,
+ "L": 1.64,
+ "method": "big money = business-PAC gifts (Schedule B line F3X-23, sponsor type C/T/V/W, net of refunds, conduits/unions/parties dropped) + the $2,000+ individual-cheque bucket (Schedule A by size, election_full)",
+ "urls": [
+  "https://www.fec.gov/data/candidate/S8NY00082/?cycle=2022&election_full=true",
+  "https://www.fec.gov/data/disbursements/?data_type=processed&recipient_name=C00346312&spender_committee_org_type=C&spender_committee_org_type=T&spender_committee_org_type=V&spender_committee_org_type=W&line_number=F3X-23&two_year_transaction_period=2018&two_year_transaction_period=2020&two_year_transaction_period=2022"
+ ]
+}

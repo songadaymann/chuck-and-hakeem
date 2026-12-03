@@ -29,3 +29,12 @@ export const RANKS = ['Concerned Citizen', 'Volunteer', 'Canvasser', 'Phone Bank
 export const NEEDS = TOOLS.map((t) => t.need);
 // The highest tier this lifetime total has earned (same rule as CFG's tierFor).
 export const tierOf = (dug) => { let t = 0; while (t + 1 < NEEDS.length && dug >= NEEDS[t + 1]) t++; return t; };
+
+// PROPOSED needs for tiers 10-12 (dragline, Bagger 293, tunnel borer; S3, owner approves, §5.9). Not on TOOLS until K5
+// and C9 land the machines, so tierFor/tierOf above still stop at tier 9. Chosen so that, with lifetime totals still
+// counting (decision 9), nobody in tools/fixtures/tiers.json is above tier 11 at launch (simweek --check 9):
+// tier 10 a few hours past the Bucket-Wheel, tier 11 at the Rainbow paint (20M), tier 12 above every total today.
+export const NEXT_NEEDS = [5e6, 20e6, 100e6];
+// Needs for tiers 0-12 as proposed, and the tier a total would earn on that ladder.
+export const NEEDS_PROPOSED = [...NEEDS, ...NEXT_NEEDS];
+export const tierOfProposed = (dug) => { let t = 0; while (t + 1 < NEEDS_PROPOSED.length && dug >= NEEDS_PROPOSED[t + 1]) t++; return t; };

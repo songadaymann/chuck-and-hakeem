@@ -1,0 +1,2 @@
+{ "why": "a block of spoken lines with no stamp", "expect": "lines\\[0\\]: unstamped",
+  "ops": [{ "file": "people/schumer-ny.json", "path": ["lines", 0, "ok"], "delete": true }] }

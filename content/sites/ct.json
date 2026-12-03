@@ -1,0 +1,25 @@
+{
+  "id": "ct",
+  "postcard": {
+    "text": "GREETINGS FROM THE BLUMENTHAL DIG, CONNECTICUT",
+    "ok": null
+  },
+  "palette": {
+    "ground": "#5d7d4a",
+    "stone": "#a8a59d",
+    "sky": "#a3bfd6",
+    "accent": "#0d2240"
+  },
+  "finds": [
+    {
+      "ok": null,
+      "set": [
+        "A LOBSTER TRAP",
+        "A HEDGE FUND BROCHURE",
+        "AN INSURANCE CLAIM FORM",
+        "A PRESS RELEASE (SUNDAY EDITION)",
+        "A NUTMEG"
+      ]
+    }
+  ]
+}

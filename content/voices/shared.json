@@ -1,0 +1,95 @@
+{
+  "note": "LINES ANY GIANT MAY SAY, ON TOP OF HIS OR HER OWN. SAME SITUATION KEYS AS A PERSON FILE. DUETS ARE SPOKEN ONLY WHERE BOTH GIANTS SHARE A SITE.",
+  "lines": [],
+  "duets": [
+    {
+      "ok": {
+        "by": "live",
+        "at": "2026-11-14",
+        "ref": "src/plugins/giants.js@90df100"
+      },
+      "between": [
+        "schumer-ny",
+        "hakeem-capitol"
+      ],
+      "voices": {
+        "chuck": "schumer-ny",
+        "hakeem": "hakeem-capitol"
+      },
+      "set": [
+        [
+          [
+            "chuck",
+            "HAKEEM! THEY STILL DIGGING OVER THERE?"
+          ],
+          [
+            "hakeem",
+            "DILIGENTLY. DISTRESSINGLY."
+          ]
+        ],
+        [
+          [
+            "hakeem",
+            "CHUCK. DO WE HAVE A PLAN?"
+          ],
+          [
+            "chuck",
+            "WE HAVE A LETTER. IT IS IN DRAFT."
+          ]
+        ],
+        [
+          [
+            "chuck",
+            "HAKEEM, YOU LEAVING?"
+          ],
+          [
+            "hakeem",
+            "NOT AT THIS TIME. YOU?"
+          ],
+          [
+            "chuck",
+            "NEXT CYCLE."
+          ]
+        ],
+        [
+          [
+            "hakeem",
+            "SENATE SIDE: STATUS?"
+          ],
+          [
+            "chuck",
+            "BURIED. COMFORTABLE. YOURS?"
+          ],
+          [
+            "hakeem",
+            "ON MESSAGE."
+          ]
+        ],
+        [
+          [
+            "chuck",
+            "I AM THINKING WE ISSUE A JOINT STATEMENT."
+          ],
+          [
+            "hakeem",
+            "SAYING WHAT?"
+          ],
+          [
+            "chuck",
+            "NOTHING. BUT JOINTLY."
+          ]
+        ],
+        [
+          [
+            "hakeem",
+            "CHUCK, THEY HAVE SHOVELS."
+          ],
+          [
+            "chuck",
+            "WE HAVE SENIORITY."
+          ]
+        ]
+      ]
+    }
+  ]
+}

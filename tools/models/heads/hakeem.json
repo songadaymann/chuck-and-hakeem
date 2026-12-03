@@ -1,0 +1,33 @@
+{
+  "id": "hakeem",
+  "node": "Hakeem",
+  "src": "assets-src/meshy/hakeem_source.glb",
+  "scan": "Meshy_AI_Statesman_in_Blue (377 k triangles)",
+  "notes": "Hand-tuned 2026-11-12 (moved out of busts.py MEN unchanged). No glasses; envelope still on (the wrapped head cuts down cleaner). shirt_at sits beside the tie: a point above the collar reads his neck, and the cuffs come out brown.",
+  "drop_loose": false,
+  "mid_tris": 90000,
+  "envelope": true,
+  "neck_p": [0.0, -0.3, 0.035],
+  "neck_n": [0.0, -0.78, 1.0],
+  "tris_head": 2400,
+  "tris_torso": 1200,
+  "head_scale": 1.2,
+  "blend": [0.30, 0.80],
+  "depth": 0.86,
+  "shoulder_at": 0.6,
+  "flat_top": 0.0,
+  "stand_gap": 1.5,
+  "shoulder_band": [0.48, 0.80],
+  "jacket": [[0.50, 0.97, 0.97], [0.0, 0.88, 0.92]],
+  "vee": null,
+  "tie_tip": null,
+  "elbow": [8.9, 0.3, 12.6],
+  "skin_at": [0.0, -0.5, 0.78],
+  "suit_at": [0.55, -0.25, -0.4],
+  "shirt_at": [0.10, -0.30, -0.08],
+  "variants": {
+    "open-collar": {"notes": "Code-path test for senators without a tie: the tie painted out as shirt.", "outfit": {"tie": false}},
+    "sweater": {"notes": "Code-path test for no jacket (sweater, hoodie): the suit recoloured, tie out.", "outfit": {"tie": false, "jacket": [0.42, 0.13, 0.15]}},
+    "grey-beard": {"notes": "Code-path test for hair colour and facial hair: hair recoloured grey, more triangles kept on the lower face.", "hair_at": [0.0, 0.1, 0.93], "hair": {"colour": [0.72, 0.72, 0.72], "from": 0.74}, "face_low": 0.6, "nod": [-0.45, 0.3]}
+  }
+}

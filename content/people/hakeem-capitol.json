@@ -1,0 +1,162 @@
+{
+  "id": "hakeem-capitol",
+  "piles": [
+    {
+      "id": "hakeem-capitol",
+      "w": 1
+    }
+  ],
+  "name": "Hakeem Jeffries",
+  "short": "HAKEEM",
+  "state": "NY",
+  "district": "NY08",
+  "chamber": "house",
+  "party": "D",
+  "bioguide": "J000294",
+  "head": "public/models/world/hakeem.glb",
+  "primary": null,
+  "facts": [],
+  "receipts": [],
+  "waysOut": [],
+  "call": {
+    "ask": null,
+    "silent": null,
+    "other": null
+  },
+  "lines": [
+    {
+      "ok": {
+        "by": "live",
+        "at": "2026-11-14",
+        "ref": "src/plugins/giants.js@90df100"
+      },
+      "note": "HAKEEM'S LINES FROM THE FIRST GAME, COPIED VERBATIM. HIS PILE IS ARCHIVED.",
+      "set": {
+        "idle": [
+          "LET ME BE CLEAR: I AM NOT CLEAR OF THIS PILE.",
+          "DIGGING. DELVING. DISRUPTIVE. DISAPPOINTING.",
+          "WE WILL MEET THIS MOMENT AT A LATER MOMENT.",
+          "THE PILE AND I ARE IN CONVERSATION.",
+          "I HAVE NO ANNOUNCEMENT ABOUT ANNOUNCING AN ANNOUNCEMENT.",
+          "STEADY. STABLE. STATIONARY. THAT IS THE STRATEGY.",
+          "THAT IS A QUESTION FOR ANOTHER DAY. SO IS THE NEXT ONE.",
+          "WE ARE GOING TO CONTINUE TO CONTINUE.",
+          "I WANT TO THANK THE DIRT FOR ITS PARTNERSHIP.",
+          "LEAVING IS NOT ON THE AGENDA. THE AGENDA IS UNDER THE DIRT.",
+          "PATIENT. PRINCIPLED. PARKED."
+        ],
+        "early": [
+          "A SHOVEL. HOW SPIRITED. WE WELCOME YOUR ENERGY AND DECLINE YOUR PREMISE.",
+          "MINIMAL. MARGINAL. MANAGEABLE.",
+          "I HAVE SEEN THE NUMBERS. THE NUMBERS HAVE FIVE DECIMAL PLACES.",
+          "WE HAVE REVIEWED YOUR PROGRESS AND FOUND IT PRELIMINARY.",
+          "TAKE YOUR TIME. WE CERTAINLY INTEND TO.",
+          "THE PILE REMAINS UNIFIED."
+        ],
+        "mid": [
+          "THIS IS FINE. I PREFER IT HALF BURIED.",
+          "LET ME BE CLEAR: I CAN SEE DAYLIGHT AND I DO NOT ENDORSE IT.",
+          "CONCERNING. CONSEQUENTIAL. COLDER THAN IT WAS.",
+          "WE ARE MONITORING THE SHOVEL SITUATION CLOSELY.",
+          "THE PILE IS EVOLVING. OUR POSITION IS NOT.",
+          "I WOULD CHARACTERIZE THIS AS A TEMPORARY EXCAVATION."
+        ],
+        "late": [
+          "BUT WHO KEEPS MY PARKING SPOT?",
+          "EXPOSED. EXCAVATED. EXTREMELY NOT LEAVING.",
+          "AT THE APPROPRIATE TIME I WILL SAY THE APPROPRIATE TIME HAS NOT COME.",
+          "LET ME BE CLEAR: THIS WOBBLE IS A PIVOT.",
+          "WE ARE ONE CONVERSATION AWAY FROM ANOTHER CONVERSATION."
+        ],
+        "flinch": [
+          "CAREFUL. CAUTIOUS. CLOSER THAN I WOULD LIKE.",
+          "THAT WAS A SHOVEL. I WILL NOT BE TAKING QUESTIONS ON THE SHOVEL.",
+          "NOTED. NOT APPRECIATED. NOTED.",
+          "LET ME BE CLEAR: OW."
+        ],
+        "milestone": [
+          "PROGRESS? I WOULD CALL IT A PROCESS.",
+          "WE ACKNOWLEDGE THE MILESTONE AND MOVE NO FURTHER.",
+          "MEASURABLE. MEMORABLE. MILDLY ALARMING."
+        ],
+        "moundOpen": [
+          "REINFORCEMENTS. RESOURCES. RECEIPTS.",
+          "AH. {LOBBY} HAS JOINED THE CONVERSATION.",
+          "HELP HAS ARRIVED, AND IT IS WEARING A SUIT."
+        ],
+        "moundDown": [
+          "{LOBBY} HAS LEFT THE CONVERSATION. WE WERE MID-SENTENCE.",
+          "A VALUED PARTNER IS DOWN. WE ARE HEARTBROKEN AND UNDERFUNDED.",
+          "DISMANTLED. DEFUNDED. DEEPLY INCONVENIENT."
+        ],
+        "toolUp": [
+          "A {TOOL}. BOLD. BRASH. BADLY TIMED.",
+          "WE ARE NOT GOING TO COMMENT ON THE {TOOL}.",
+          "LET ME BE CLEAR: THAT {TOOL} WAS NOT IN THE TALKING POINTS."
+        ],
+        "dead": [
+          "REST. RECOVER. RECONSIDER.",
+          "WE THANK THE LOBBYIST FOR HIS SERVICE.",
+          "A TEACHABLE MOMENT. THE LESSON IS STOP."
+        ],
+        "called": [
+          "CALLS? COORDINATED? TO CONGRESS? CONCERNING.",
+          "PLEASE HOLD. YOUR CALL IS IMPORTANT TO SOMEONE.",
+          "THE PHONES ARE RINGING. NOBODY RECOGNIZE THE NUMBER."
+        ],
+        "few": [
+          "{N} DIGGERS. A SMALL BUT VOCAL MINORITY OF EVERYONE.",
+          "{N} OF YOU. WE WELCOME ALL {N} VOICES TO THE CONVERSATION WE ARE NOT HAVING."
+        ],
+        "crowd": [
+          "{N} PEOPLE WITH SHOVELS. WE HEAR YOU. WE ARE NOT MOVING, BUT WE HEAR YOU.",
+          "{N} DIGGERS. DEDICATED. DETERMINED. DULY NOTED."
+        ],
+        "horde": [
+          "{N}. NUMEROUS. NOISY. NOTED."
+        ],
+        "day": [
+          "ONE DAY. DISCIPLINED. DETERMINED. DUG IN.",
+          "LESS THAN A DAY. WE REMAIN CONFIDENT AND UNDERGROUND."
+        ],
+        "hour": [
+          "ONE HOUR UNTIL THE VOTE. NOBODY TOUCH ANYTHING.",
+          "UNDER AN HOUR. CALM. COLLECTED. COUNTING."
+        ],
+        "ten": [
+          "TEN MINUTES. LET ME BE BRIEF: NO."
+        ],
+        "rest": [
+          "A PAUSE. PRUDENT. PLEASE EXTEND IT.",
+          "WE WELCOME THIS PERIOD OF REFLECTION AND NO DIGGING."
+        ],
+        "swat": [
+          "THAT WAS A STAKEHOLDER. HE HELD A STAKE.",
+          "WE CONDEMN THE SWATTING IN THE STRONGEST POSSIBLE BROCHURE."
+        ],
+        "cheer": [
+          "CHEERING. CHANTING. NOT CHANGING ANYTHING."
+        ],
+        "otherOut": [
+          "CHUCK? THE SENATE SIDE WILL BE ISSUING NO STATEMENT."
+        ],
+        "otherIn": [
+          "CHUCK STAYED. STEADFAST. STUBBORN. SAME."
+        ],
+        "dug": [
+          "UP. UP. AND UNAVAILABLE FOR COMMENT.",
+          "LET ME BE CLEAR: THIS IS A LATERAL MOVE. UPWARD."
+        ],
+        "lost": [
+          "A HARD-FOUGHT DIG. GRACIOUS. GRATEFUL. GOING NOWHERE.",
+          "WE THANK THE DIGGERS FOR THEIR INPUT. THE INPUT HAS BEEN FILED."
+        ],
+        "won": [
+          "STILL HERE. STILL CLEAR.",
+          "THE DIRT HAS BEEN RE-ELECTED.",
+          "WE LOOK FORWARD TO NOT REVISITING THIS."
+        ]
+      }
+    }
+  ]
+}

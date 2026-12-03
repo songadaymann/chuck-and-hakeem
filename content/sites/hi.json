@@ -1,0 +1,25 @@
+{
+  "id": "hi",
+  "postcard": {
+    "text": "GREETINGS FROM THE SCHATZ DIG, HAWAII",
+    "ok": null
+  },
+  "palette": {
+    "ground": "#3f6b3a",
+    "stone": "#4a4542",
+    "sky": "#7cc4ea",
+    "accent": "#f28c28"
+  },
+  "finds": [
+    {
+      "ok": null,
+      "set": [
+        "A LEI",
+        "A UKULELE STRING",
+        "A SPAM MUSUBI",
+        "A LAVA ROCK (DO NOT TAKE HOME)",
+        "A WHIP (CEREMONIAL)"
+      ]
+    }
+  ]
+}

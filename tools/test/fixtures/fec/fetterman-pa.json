@@ -1,0 +1,97 @@
+{
+ "v": 1,
+ "id": "fetterman-pa",
+ "cand": "S6PA00274",
+ "cmte": "C00765800",
+ "cycle": 2022,
+ "periods": [
+  2022
+ ],
+ "fetched": "2026-12-02",
+ "_note": "FIXTURE, not fetched by script. Sums are the research pass figures (shots/expansion-plan/research/money.json, read from fec.gov 2026-12-02). Schedule B rows are synthetic splits of those sums with fake committee ids (CFIX…); the last rows are traps the sum must drop (labor, memo, out of window, conduit/union, wrong line, refunds).",
+ "totals": {
+  "receipts": 76336561,
+  "pacs": 810235,
+  "unitemized": 37200000,
+  "coverageEnd": null
+ },
+ "sizes": [
+  [
+   2000,
+   6727425
+  ]
+ ],
+ "sb": [
+  {
+   "cm": "CFIX00023",
+   "t": "C",
+   "line": "F3X-23",
+   "amt": 1500,
+   "per": 2022
+  },
+  {
+   "cm": "CFIX00024",
+   "t": "C",
+   "line": "F3X-23",
+   "amt": 1500,
+   "per": 2022
+  },
+  {
+   "cm": "CFIX00025",
+   "t": "T",
+   "line": "F3X-23",
+   "amt": 5800,
+   "per": 2022
+  },
+  {
+   "cm": "CFIX00026",
+   "t": "V",
+   "line": "F3X-23",
+   "amt": 5800,
+   "per": 2022
+  },
+  {
+   "cm": "CFIX00027",
+   "t": "W",
+   "line": "F3X-23",
+   "amt": 5800,
+   "per": 2022
+  },
+  {
+   "cm": "CFIX00028",
+   "t": "T",
+   "line": "F3X-23",
+   "amt": 6100,
+   "per": 2022
+  },
+  {
+   "cm": "CFIX00029",
+   "t": "L",
+   "line": "F3X-23",
+   "amt": 5000,
+   "per": 2022
+  },
+  {
+   "cm": "CFIX00023",
+   "t": "C",
+   "line": "F3X-23",
+   "amt": 1500,
+   "per": 2022,
+   "memo": true
+  },
+  {
+   "cm": "CFIX00030",
+   "t": "C",
+   "line": "F3X-23",
+   "amt": 2500,
+   "per": 2020
+  },
+  {
+   "cm": "CFIX00031",
+   "t": "C",
+   "line": "F3X-22",
+   "amt": 2000000,
+   "per": 2022
+  }
+ ]
+}
