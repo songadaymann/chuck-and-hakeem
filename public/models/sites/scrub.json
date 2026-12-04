@@ -1,0 +1,18 @@
+{
+  "id": "scrub",
+  "class": "kit",
+  "title": "SAGEBRUSH",
+  "use": ["nv", "az"],
+  "frame": "metres; y up; x to the right; the front faces +z; origin at the base centre on the ground",
+  "tris": 39,
+  "kb": 6.5,
+  "swatches": 2,
+  "colours": 22,
+  "min": [-0.83, 0.0, -0.96],
+  "max": [1.31, 1.0, 0.67],
+  "nodes": ["Scrub"],
+  "built": {
+    "script": "tools/models/sites/kit.py",
+    "blender": "5.2.3 LTS"
+  }
+}

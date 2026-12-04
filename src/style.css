@@ -22,8 +22,15 @@ html, body { margin: 0; height: 100%; background: #000; color: #fff; font: 16px/
 .man + .man { transform: rotate(1.5deg); }
 .man .face { display: block; margin: 0 auto; width: 96px; height: 96px; image-rendering: pixelated; border: 4px solid var(--ink); box-shadow: 4px 4px 0 #000; background: #4f7fb5; }
 .man b { display: block; font: 700 16px/1 var(--px); font-variant-numeric: tabular-nums; color: var(--yellow); margin-top: 6px; text-shadow: 2px 2px 0 #000; letter-spacing: 0; white-space: nowrap; }
-.man span { display: block; font-size: 14px; font-weight: 700; }
+.man span { display: block; font-size: 14px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
 .man em { display: block; font-style: normal; font-size: 12px; line-height: 1.15; }
+/* names and tags never run into the next placard or down onto what is under them: two lines at most */
+.man span, .man em { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.man em:empty, .man small:empty { display: none; }
+/* a senator's placard: the layer before its number, the whole pile small under the name */
+.man b .lk { font-size: 11px; color: var(--card); margin-right: 1px; }
+.man small.whole { display: block; font-size: 10px; line-height: 1.2; color: var(--card); opacity: .9; }
+.man.event span { font-size: 12px; }
 .man.dug .face { border-color: var(--green); } .man.dug b, .man.dug em { color: var(--green); }
 .man.lost .face { border-color: var(--red); filter: grayscale(1); } .man.lost b, .man.lost em { color: var(--red); }
 .man.super .face { border-color: var(--yellow); animation: blink .5s steps(2) infinite; } .man.super em { color: var(--yellow); }
@@ -118,6 +125,7 @@ body.touch #map { bottom: calc(152px + env(safe-area-inset-bottom)); width: 96px
 
 @media (max-height: 500px) and (orientation: landscape) {
   .man { width: 92px; } .man .face { width: 68px; height: 68px; } .man b { font-size: 12px; }
+  .man span { font-size: 11px; } .man.event span { font-size: 10px; } .man em, .man small.whole { font-size: 9px; } .man em { -webkit-line-clamp: 1; } .man b .lk { font-size: 9px; }
   #mounds { width: 130px; } #bottom { width: 200px; } #map { width: 80px; height: 80px; }
   #toast { font-size: 20px; top: 140px; }
   body.touch #stick:not(.on) { display: none; }
@@ -132,6 +140,7 @@ body.touch #map { bottom: calc(152px + env(safe-area-inset-bottom)); width: 96px
   #start .box { width: 100%; max-height: 62vh; overflow: auto; transform: none; box-shadow: none; border-width: 4px 0 0; }
   h1 { font-size: 34px; }
   .man { width: 92px; } .man .face { width: 68px; height: 68px; } .man b { font-size: 12px; }
+  .man b { font-size: 11px; } .man span { font-size: 11px; } .man.event span { font-size: 10px; } .man em { font-size: 10px; } .man b .lk { font-size: 9px; }
   #mounds { margin-top: 30px; }   /* clear of the MENU and SOUND buttons */
   #mounds { width: 130px; } #bottom { width: 200px; } #map { width: 96px; height: 96px; }
 }
@@ -141,9 +150,16 @@ body.touch #map { bottom: calc(152px + env(safe-area-inset-bottom)); width: 96px
 @media (prefers-reduced-motion: reduce) { .man.super .face, #toast.in, #feed div, #pops .say { animation: none; } #fx .bubble { display: none; } }
 /* an upright phone: the status strip runs full width under the faces, crowd news under that, the big line below both */
 @media (max-width: 700px) and (orientation: portrait) {
-  #timer { top: calc(190px + env(safe-area-inset-top)); left: 0; right: 0; max-width: calc(100vw - 20px); font-size: 11px; }
-  #toast { top: max(30%, 232px); }
-  #feed { top: calc(216px + env(safe-area-inset-top)) !important; }
+  /* hud.js stack() measures the faces and the lobby list and sets --hudstack (the status line's top) and --hudnext
+     (under the status line and the guide chip); the numbers after them are only for the first moment */
+  #timer { top: var(--hudstack, calc(190px + env(safe-area-inset-top))); left: 0; right: 0; max-width: calc(100vw - 20px); font-size: 11px; }
+  #toast { top: var(--hudnext, max(30%, 232px)); }
+  #feed { top: var(--hudnext, calc(216px + env(safe-area-inset-top))) !important; }
+  #feed.hush { visibility: hidden; }
+  /* the lobby list, tighter: five nests at the Capitol end above the status line */
+  #mounds > div { margin-bottom: 3px; }
+  #mounds span { font-size: 10px; padding: 0 5px; border-width: 2px; }
+  #mounds .bar { height: 6px; border-width: 2px; box-shadow: none; margin: 0; }
 }
 /* a phone on its side: no room at the top, so the strip sits at the bottom centre and the crowd news is dropped */
 @media (max-height: 500px) and (orientation: landscape) {
@@ -169,12 +185,12 @@ body.touch #map { bottom: calc(152px + env(safe-area-inset-bottom)); width: 96px
    MENU joins SOUND and CHEER in the stack by the map (plugins/audio.css, social.css), which lets the list start right under its buttons. */
 @media (max-width: 700px) and (orientation: portrait) {
   html:has(> mann-cool-game-shell) #giants, html:has(> mann-cool-game-shell) #mounds { top: calc(max(12px, env(safe-area-inset-top)) + 54px); }
-  html:has(> mann-cool-game-shell) #mounds { margin-top: 0; }
+  html:has(> mann-cool-game-shell) #mounds { margin-top: 30px; }   /* clear of LOCALS (plugins/crew.css) */
   html:has(> mann-cool-game-shell) #menubtn { top: auto; left: auto; right: max(14px, env(safe-area-inset-right)); bottom: calc(max(12px, env(safe-area-inset-bottom)) + 192px); }
   html:has(> mann-cool-game-shell) body.touch #menubtn { right: calc(120px + env(safe-area-inset-right)); bottom: calc(230px + env(safe-area-inset-bottom)); }
-  html:has(> mann-cool-game-shell) #timer { top: calc(244px + env(safe-area-inset-top)); }
-  html:has(> mann-cool-game-shell) #toast { top: max(30%, 286px); }
-  html:has(> mann-cool-game-shell) #feed { top: calc(270px + env(safe-area-inset-top)) !important; }
+  html:has(> mann-cool-game-shell) #timer { top: var(--hudstack, calc(244px + env(safe-area-inset-top))); }
+  html:has(> mann-cool-game-shell) #toast { top: var(--hudnext, max(30%, 286px)); }
+  html:has(> mann-cool-game-shell) #feed { top: var(--hudnext, calc(270px + env(safe-area-inset-top))) !important; }
   /* three small tabs in one stack now: each also takes the presses that land in the gaps around it (nothing moves or looks different) */
   html:has(> mann-cool-game-shell) body.touch #menubtn::after, html:has(> mann-cool-game-shell) body.touch #hud > #sndbtn::after, html:has(> mann-cool-game-shell) body.touch #hud > #cheerbtn::after { content: ""; position: absolute; inset: -8px -9px; }   /* from inside the 3px border: 5px more above and below, 6px at the sides */
 }
@@ -182,14 +198,14 @@ body.touch #map { bottom: calc(152px + env(safe-area-inset-bottom)); width: 96px
    so the big line still ends above CALL YOUR REPS */
 @media (max-width: 700px) and (orientation: portrait) and (max-height: 700px) {
   html:has(> mann-cool-game-shell) .man .face { width: 52px; height: 52px; }
-  html:has(> mann-cool-game-shell) #timer { top: calc(216px + env(safe-area-inset-top)); }
-  html:has(> mann-cool-game-shell) #toast { top: max(30%, 252px); }
-  html:has(> mann-cool-game-shell) #feed { top: calc(242px + env(safe-area-inset-top)) !important; }
+  html:has(> mann-cool-game-shell) #timer { top: var(--hudstack, calc(216px + env(safe-area-inset-top))); }
+  html:has(> mann-cool-game-shell) #toast { top: var(--hudnext, max(30%, 252px)); }
+  html:has(> mann-cool-game-shell) #feed { top: var(--hudnext, calc(242px + env(safe-area-inset-top))) !important; }
 }
 /* a shorter one still (a small phone with the browser's bars showing): under the strip the right side is CALL YOUR REPS
    and the map, so the big line keeps to the column left of them, in smaller letters, and the crowd news is dropped */
 @media (max-width: 700px) and (orientation: portrait) and (max-height: 600px) {
-  html:has(> mann-cool-game-shell) #toast { top: 244px; left: calc(50vw - 62px); width: calc(100vw - 134px); font-size: 15px; }
+  html:has(> mann-cool-game-shell) #toast { top: var(--hudnext, 244px); left: calc(50vw - 62px); width: calc(100vw - 134px); font-size: 15px; }
   html:has(> mann-cool-game-shell) #toast.big { font-size: 17px; }
   html:has(> mann-cool-game-shell) #feed { display: none; }
 }
@@ -219,3 +235,77 @@ body.touch #map { bottom: calc(152px + env(safe-area-inset-bottom)); width: 96px
   html:has(> mann-cool-game-shell) #start { padding-top: calc(max(12px, env(safe-area-inset-top)) + 54px); padding-bottom: 12px; }
   html:has(> mann-cool-game-shell) #start .box { max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - 66px); }
 }
+
+/* ---- C6: placards for any pile, the pending tick, the here-card, the strip, and the pile board (src/piles/board.js).
+   A placard opens its pile's board. Online the percentage is the server's: while your own bites are on their way a
+   small square pulses after the number, and when the server's figure moves the number rolls up and ticks. */
+#hud > #giants .man { pointer-events: auto; cursor: pointer; }
+.man b i { font-style: normal; }
+.man b .n { display: inline-block; }
+.man b .pend { display: none; width: 6px; height: 6px; margin-left: 4px; vertical-align: 2px; background: var(--card); box-shadow: 1px 1px 0 #000; }
+.man b.pending .pend { display: inline-block; animation: pendblink .9s steps(2) infinite; }
+.man b.pending .n { opacity: .88; }
+.man b.tick .n { animation: pctick .45s steps(3); }
+@keyframes pendblink { 50% { opacity: .25; } }
+@keyframes pctick { from { color: #fff; transform: translateY(-3px); } }
+.man.ahead .face { border-color: var(--yellow); } .man.ahead em { color: var(--yellow); }
+.man.rest em { color: var(--card); opacity: .9; }
+/* bottom left, above you: the pile you are nearest, its layer and the next load, and the way into its board */
+#hud > #here { left: max(14px, env(safe-area-inset-left)); bottom: calc(max(12px, env(safe-area-inset-bottom)) + 128px); max-width: 280px; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; font-size: 11px; line-height: 1.2; text-shadow: none; }
+#here .lines { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+#here .lines div { background: var(--ink); color: var(--card); padding: 2px 6px; font-variant-numeric: tabular-nums; }
+#here .lines .ahead { background: var(--yellow); color: var(--ink); }
+#here .lines .rest { background: var(--card); color: var(--ink); }
+#here .lines .load { color: var(--yellow); }
+#here .lines .dim { opacity: .85; }
+#boardbtn { pointer-events: auto; font-size: 11px; padding: 3px 8px; box-shadow: 2px 2px 0 var(--ink); }
+#boardbtn i { margin-left: 5px; padding: 0 3px; font-style: normal; font-size: 9px; background: var(--ink); color: var(--card); }
+body.touch #boardbtn i { display: none; }
+body.touch #hud > #here { bottom: calc(266px + env(safe-area-inset-bottom)); }
+@media (max-width: 700px) { #hud > #here { max-width: 186px; font-size: 10px; } }
+/* an upright phone: one line each (the column is clear up to BUS, which sits beside BOARD) */
+@media (max-width: 700px) and (orientation: portrait) { #hud > #here { max-width: min(236px, calc(100vw - 140px)); } #here .lines div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; box-sizing: border-box; } #here .lines { max-width: 100%; } }
+@media (max-height: 500px) and (orientation: landscape) { #hud > #here, body.touch #hud > #here { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 112px); font-size: 10px; } }
+/* top centre, under the status line: the other open sites' piles, one chip each (wide screens; the board lists them too) */
+#hud > #strip { top: calc(max(12px, env(safe-area-inset-top)) + 30px); left: calc(max(14px, env(safe-area-inset-left)) + 446px); max-width: calc(100vw - 680px); display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 4px 6px; font-size: 10px; text-shadow: none; pointer-events: none; }
+#strip .chip { pointer-events: auto; cursor: pointer; background: #14110dcc; color: var(--card); padding: 1px 5px; border: 2px solid var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+#strip .chip b { color: var(--yellow); font-weight: 400; }
+#strip .chip.ahead { border-color: var(--yellow); } #strip .chip.rest, #strip .chip.final { opacity: .75; } #strip .chip.dug { border-color: var(--green); }
+#strip:empty { display: none; }
+@media (max-width: 1000px), (max-height: 500px) { #hud > #strip { display: none; } }
+@media (min-height: 501px) and (min-width: 1001px) { html:has(> mann-cool-game-shell) #hud > #strip { top: calc(max(12px, env(safe-area-inset-top)) + 62px); } }
+
+/* the pile board: a cardboard placard, one line per fact, each with where it comes from underneath */
+#board { position: fixed; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; background: #000a; }
+#board .box { width: min(480px, calc(100vw - 16px)); transform: none; padding-bottom: 0; }
+#board header h2 { margin: 2px 40px 2px 0; font: 32px/0.95 var(--big); text-transform: uppercase; color: var(--red); overflow-wrap: anywhere; }
+#board header .sub { margin: 0 0 4px; font-size: 11px; text-transform: uppercase; color: var(--dirt); }
+#board header .mock { display: inline-block; margin: 0 0 4px; padding: 2px 6px; font-size: 11px; background: var(--red); color: #fff; }
+#board .x { position: absolute; right: 12px; top: 22px; }
+#board h3 { display: inline-block; margin: 12px 0 4px; padding: 2px 8px; font-size: 12px; text-transform: uppercase; background: var(--ink); color: var(--card); }
+#board ul { list-style: none; margin: 0; padding: 0; }
+#board li { padding: 6px 0 7px; border-bottom: 2px dashed #14110d55; }
+#board li p { margin: 0 0 2px; font-size: 13px; line-height: 1.25; font-variant-numeric: tabular-nums; }
+#board li.ahead p { background: var(--yellow); padding: 2px 4px; }
+#board li.rest p, #board li.final p { background: #fff8; padding: 2px 4px; }
+#board li.delivery p, #board li.layer p { font-weight: 700; }
+#board li.note p { color: var(--red); }
+#board .foot { position: sticky; bottom: 0; display: flex; align-items: center; gap: 8px; margin: 10px -22px 0; padding: 8px 22px 10px; background: var(--card); border-top: 3px solid var(--ink); }
+#board .foot .rec { margin-right: auto; }
+@media (max-width: 700px) {
+  #board { align-items: flex-start; }
+  #board .box { width: 100%; max-height: 100vh; max-height: 100dvh; border-width: 0 0 4px; box-shadow: none; padding-left: 14px; padding-right: 14px; }
+  #board .foot { margin: 10px -14px 0; padding: 8px 14px calc(10px + env(safe-area-inset-bottom)); }
+  #board header h2 { font-size: 26px; }
+}
+@media (max-height: 500px) and (orientation: landscape) { #board { align-items: flex-start; } #board header h2 { font-size: 22px; } }
+@media (max-width: 700px) {
+  html:has(> mann-cool-game-shell) #board { padding-top: calc(max(12px, env(safe-area-inset-top)) + 50px); }
+  html:has(> mann-cool-game-shell) #board .box { max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - 50px); }
+}
+@media (min-width: 701px) and (max-height: 500px) {
+  html:has(> mann-cool-game-shell) #board { padding-left: var(--mc-home, calc(max(12px, env(safe-area-inset-left)) + 214px)); padding-right: calc(max(10px, env(safe-area-inset-right)) + 140px); }
+}
+@media (prefers-reduced-motion: reduce) { .man b.pending .pend, .man b.tick .n { animation: none; } }
+#board cite { display: block; font-style: normal; font-size: 10px; line-height: 1.3; text-transform: uppercase; color: var(--dirt); overflow-wrap: anywhere; }
+#board cite a { color: inherit; text-transform: none; }

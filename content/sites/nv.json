@@ -1,0 +1,31 @@
+{
+  "id": "nv",
+  "postcard": {
+    "text": "GREETINGS FROM THE CORTEZ MASTO DIG, NEVADA",
+    "ok": {
+      "by": "jonathan",
+      "at": "2026-12-03"
+    }
+  },
+  "palette": {
+    "ground": "#c9a46c",
+    "stone": "#d8c3a0",
+    "sky": "#8fc1e8",
+    "accent": "#e0115f"
+  },
+  "finds": [
+    {
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      },
+      "set": [
+        "A CASINO CHIP",
+        "A SLOT MACHINE LEVER",
+        "A NEON LETTER (THE S)",
+        "A BUFFET PLATE",
+        "A COMP CARD (EXPIRED)"
+      ]
+    }
+  ]
+}

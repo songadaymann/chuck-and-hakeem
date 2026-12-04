@@ -16,8 +16,10 @@ const COPY = {
   go: ['RUN TO THE DIRT: {d}\u00a0m', ['left thumb moves you. push it far to run', 'W A S D moves · SHIFT runs · mouse looks']],
   dig: [['HOLD DIG', 'HOLD SPACE OR CLICK'], 'keep it held. it is a large pile'],
   bite: ['IT SLUMPS BACK. EVERY BITE COUNTS', 'the pile is paced to last. watch the % climb'],
-  biteSolid: ['EVERY BITE COUNTS', 'watch the % under his face'],
+  biteSolid: ['EVERY BITE COUNTS', 'watch the % on the placard climb'],
   tool: ['{n} m³ TO THE {tool}', 'the striped bar is your next tool'],
+  // ---- the hub with nothing buried here (no floor vote open): the dirt is at the sites, by bus. OWNER: wording
+  bus: [['TAP BUS: TAKE THE DIG BUS', 'PRESS B: TAKE THE DIG BUS'], 'the dirt is at the open sites. the bus takes you'],
   // ---- lobbyists, nests, machines (chips)
   swat: [['LOBBYIST. HOLD DIG TO SWAT', 'LOBBYIST. HOLD SPACE TO SWAT'], 'let them walk up. a shovel takes two swats'],
   nest: ['FOLLOW THE BEACON', 'they keep coming until the nest is dug flat'],
@@ -40,18 +42,21 @@ const COPY = {
   out: '{name} IS ALREADY OUT\n{other} is still buried: {d} m',
   late: 'TOO LATE FOR {name}\n{other} is still buried: {d} m',
   nests: 'THEY ARE BOTH OUT\nthe nests are not. find a beacon',
+  closed: 'NOT OPEN YET\n{other} is still buried: {d} m',   // OWNER: wording (a pile that is sealed, a draft or scheduled)
+  nestsAll: 'NOBODY LEFT TO DIG OUT HERE\nthe nests are not. find a beacon',   // OWNER: wording (a site whose piles are all done, other than the Capitol pair)
   // ---- the connection, said out loud (toasts)
   wait: 'CONNECTING TO THE SHARED DIG\nkeep walking: it will catch up',
-  in: 'YOU ARE IN\n{n} digging right now',
-  inAlone: 'YOU ARE IN\nyou are first. someone has to be',
+  // {place} is the site's name from the registry (THE CAPITOL, PENNSYLVANIA); {n} is everyone online, at every site
+  in: 'YOU JOINED THE DIG AT {place}\n{n} people digging right now',
+  inAlone: 'YOU JOINED THE DIG AT {place}\nnobody else is digging yet',
   full: 'THE DIG IS FULL\nwarm up here until a spot opens',
-  seat: 'A SPOT OPENED: YOU ARE IN\nfrom here on it counts',
+  seat: 'A SPOT OPENED AT {place}\nfrom here on your digging counts',
   lost: 'CONNECTION LOST\nno dig counts until it is back',
   back: 'BACK IN THE DIG\nyour digs count again',
   dozed: ['YOU DOZED OFF\ntap to rejoin the dig', 'YOU DOZED OFF\nclick the game to rejoin the dig'],
   moved: ['THIS DIG MOVED TO ANOTHER WINDOW\ntap to play in this one', 'THIS DIG MOVED TO ANOTHER WINDOW\nclick the game to play in this one'],
   // ---- arrow labels
-  dirtTag: 'DIRT', hereTag: 'DIG HERE', nestTag: 'NEST', metres: '{d} m',
+  dirtTag: 'DIRT', busTag: 'BUS', hereTag: 'DIG HERE', nestTag: 'NEST', metres: '{d} m',
 };
 // ====================================================================================================================
 
@@ -61,14 +66,15 @@ const NEAR = 25;        // metres: with no dirt nearer than this, the pile gets 
 const STICK = 20;       // metres: the other pile must be this much nearer before the arrow changes its mind
 const SEES = 16;        // metres: a lobbyist this close is worth a word
 const BOX = 26, EDGE = 30, PAD = 6, SLIDE = 96, CLEAR = 110;   // pixels: half an arrow's box, how far in from the screen edge it sits, room left round the rest of the HUD, how far it may slide along the edge, how close to you it may come
-const PANELS = '#start:not([hidden]), #end:not([hidden]), #reps:not([hidden]), .modal-open, [aria-modal="true"]:not([hidden])';
+const PANELS = '#start:not([hidden]), #reps:not([hidden]), .modal-open, [aria-modal="true"]:not([hidden])';
 const ARROW = '<svg viewBox="0 0 24 24" shape-rendering="crispEdges"><path d="M12 1 22 22 12 17 2 22Z"/></svg><span></span>';
 const el = (tag, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
 const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
 const tint = (lobby) => (lobby.color === '#222222' ? '#777' : lobby.color);
 
 export function init(game) {
-  const hud = document.getElementById('hud'), timer = document.getElementById('timer'), p = game.player, net = game.net, lobby = game.lobby, bus = game.bus, G = CFG.giants;
+  const hud = document.getElementById('hud'), timer = document.getElementById('timer'), p = game.player, net = game.net, lobby = game.lobby, bus = game.bus;
+  const nameOf = (i) => game.fields[i]?.giant?.name || '';
   const phone = () => document.body.classList.contains('touch');
   const pick = (c) => (Array.isArray(c) ? c[phone() ? 0 : 1] : c);
   // The big line. Something bigger already up there wins and ours is dropped without a word, so this says whether it was shown.
@@ -103,18 +109,23 @@ export function init(game) {
     chip.classList.remove('in'); void chip.offsetWidth; chip.classList.add('in');
   }
 
-  // ---- where the dirt is: the nearest spot that still has some, on a pile whose man can still be dug out.
-  // A coarse look (every 5 m; every 2 m once he is nearly out) at one pile per tick.
-  const found = game.fields.map((f, i) => ({ i, x: 0, z: 0, d: 0, ok: false }));
+  // ---- where the dirt is: the nearest spot that still has some, on a pile here that can still be dug.
+  // A coarse look (every 5 m; every 2 m once it is nearly out, wider steps on a bigger pile) at one pile per tick.
+  // The piles here can change (travel, a vote pile opening, the server's own list), and a site may have none at all.
+  let found = [], scanI = 0, dirt = null, goal = -1, began = false;
+  const refound = () => { found = game.fields.map((f, i) => ({ i, x: 0, z: 0, d: 0, ok: false })); scanI = 0; dirt = null; goal = -1; began = false; };
+  refound();
+  bus.on('piles', refound);
   const thick = (f, x, z) => f.heightAt(x, z) - f.floorAt(x, z) > 0.12;
-  let scanI = 0, dirt = null, goal = -1;
   function scan(i) {
-    const f = game.fields[i], o = found[i], S = CFG.dirt.size, N = f.progress > 0.85 ? 32 : 12;
+    const f = game.fields[i], o = found[i];
+    if (!f || !o) return;
+    const S = f.size ?? CFG.dirt.size, x0 = f.x0 ?? f.giant.x - S / 2, z0 = f.z0 ?? f.giant.z - S / 2, N = Math.round((f.progress > 0.85 ? 32 : 12) * Math.max(1, f.L || 1));
     o.ok = false;
     if (game.status(i) !== 'buried') return;
     let best = Infinity;
     for (let b = 0; b <= N; b++) for (let a = 0; a <= N; a++) {
-      const x = f.giant.x - S / 2 + S * a / N, z = f.giant.z - S / 2 + S * b / N, d = Math.hypot(x - p.pos.x, z - p.pos.z);
+      const x = x0 + S * a / N, z = z0 + S * b / N, d = Math.hypot(x - p.pos.x, z - p.pos.z);
       if (d < best && thick(f, x, z)) { best = d; o.x = x; o.z = z; o.ok = true; }
     }
   }
@@ -125,7 +136,7 @@ export function init(game) {
   }
 
   // ---- lessons that hang on something happening
-  let digs = 0, lastDig = -99, miss = null, missAt = -999, missGap = 6, nudge = 0, swatT = 0, nestT = 0, began = false;
+  let digs = 0, lastDig = -99, miss = null, missAt = -999, missGap = 6, nudge = 0, swatT = 0, nestT = 0;
   const nestHint = (l) => { mark('nest'); teach('nest', COPY.nest, 10, null, tint(l)); };
   bus.on('bite', (e) => { miss = e; });
   bus.on('denied', () => { miss = null; });
@@ -162,10 +173,12 @@ export function init(game) {
     if (lobby.agents.some((a) => Math.hypot(a.pos.x - x, a.pos.z - z) < r + 1.5 || Math.hypot(a.pos.x - p.pos.x, a.pos.z - p.pos.z) < SEES / 2)) return;
     const i = game.fields.findIndex((f) => f.inside(x, z)), st = i < 0 ? 'buried' : game.status(i);
     let said;
-    if (!dirt) { if (!lobby.moundsLeft || game.fields.some((f, k) => game.status(k) !== 'dug')) return; said = toast(COPY.nests, null, 3.5, 0); }
-    else {
-      const v = { d: Math.round(dirt.d), other: G[dirt.i].name, name: i < 0 ? '' : G[i].name };
-      said = st !== 'buried' ? toast(st === 'dug' ? COPY.out : COPY.late, v, 3.5, 0) : toast(dirt.d > 8 ? COPY.far : game.player.toolCfg.reach < 0 ? COPY.nearBack : COPY.near, v, 2.5, 0);
+    if (!dirt) {   // nothing here to dig: only worth a word when every pile here is out and the nests are still up
+      if (!lobby.moundsLeft || !game.fields.length || game.fields.some((f, k) => game.status(k) !== 'dug')) return;
+      said = toast(game.site?.hub && game.fields.length === 2 && ['chuck-capitol', 'hakeem-capitol'].every((id) => game.piles?.list?.some((q) => q.id === id)) ? COPY.nests : COPY.nestsAll, null, 3.5, 0);
+    } else {
+      const v = { d: Math.round(dirt.d), other: nameOf(dirt.i), name: i < 0 ? '' : nameOf(i) };
+      said = st !== 'buried' ? toast(st === 'dug' ? COPY.out : st === 'closed' ? COPY.closed : COPY.late, v, 3.5, 0) : toast(dirt.d > 8 ? COPY.far : game.player.toolCfg.reach < 0 ? COPY.nearBack : COPY.near, v, 2.5, 0);
       nudge = game.time + 6;   // and show the way for a moment
     }
     if (said) { missAt = game.time; missGap = Math.min(60, missGap * 2); }   // less often each time; a line that lost to bigger news gets another go
@@ -179,7 +192,7 @@ export function init(game) {
     if (s !== link) { link = s; linkT = 0; } else linkT += TICK;
     if (s === told || linkT < (s === 'wait' ? 3 : s === 'lost' ? 2 : 0)) return;
     if (s !== 'on') toast(COPY[s]);
-    else toast(told === 'full' ? COPY.seat : told && told !== 'wait' ? COPY.back : net.count > 1 ? COPY.in : COPY.inAlone, { n: net.count.toLocaleString() }, 3);
+    else toast(told === 'full' ? COPY.seat : told && told !== 'wait' ? COPY.back : net.count > 1 ? COPY.in : COPY.inAlone, { n: net.count.toLocaleString(), place: game.site?.name || 'THE CAPITOL' }, 3);
     told = s;
   }
 
@@ -198,9 +211,11 @@ export function init(game) {
   }
   // Everything else on the HUD, as boxes an arrow must keep off. Read a couple of times a second, and only while there is something to show.
   function measure() {
-    // where the chip goes on a phone (only those layouts read these): upright, on top of the status line; lying down, under it
-    const t = timer.getBoundingClientRect(), up = Math.round(innerHeight - (t.height ? t.top : 212) + 2) + 'px', dn = t.height && t.top < 60 ? Math.round(t.bottom + 6) + 'px' : '';
-    if (up !== gb) chip.style.setProperty('--gb', gb = up);
+    // where the chip goes on a phone (only those layouts read these): upright, just under the status line (which hud.js
+    // keeps under the faces and the lobby list); lying down, under it too when it is at the top
+    const t = timer.getBoundingClientRect(), stackTop = parseFloat(document.documentElement.style.getPropertyValue('--hudstack')) || 190;
+    const up = Math.round(t.height ? t.bottom + 4 : stackTop) + 'px', dn = t.height && t.top < 60 ? Math.round(t.bottom + 6) + 'px' : '';
+    if (up !== gb) chip.style.setProperty('--gu', gb = up);
     if (dn !== gt) chip.style.setProperty('--gt', gt = dn);
     const b = arrows.getBoundingClientRect();
     ox = b.left; oy = b.top; W = b.width; H = b.height; rects.length = 0;
@@ -272,7 +287,7 @@ export function init(game) {
     panel = !!document.querySelector(PANELS);
     if (game.started && !game.over) {
       // Play points you at the man whose clock is shortest, so that is the pile the first arrow means
-      if (!began) { began = true; goal = G.map((g, i) => i).filter((i) => game.status(i) === 'buried').sort((a, b) => game.deadlines[a] - game.deadlines[b])[0] ?? -1; for (const o of found) scan(o.i); } else scan(scanI++ % found.length);
+      if (!began) { began = true; goal = game.fields.map((f, i) => i).filter((i) => game.status(i) === 'buried').sort((a, b) => game.deadlines[a] - game.deadlines[b])[0] ?? -1; for (const o of found) scan(o.i); } else if (found.length) scan(scanI++ % found.length);
       dirt = null;
       let best = Infinity;
       for (const o of found) if (o.ok) { o.d = Math.hypot(o.x - p.pos.x, o.z - p.pos.z); const s = o.d - (o.i === goal ? STICK : 0); if (s < best) { best = s; dirt = o; } }
@@ -282,6 +297,11 @@ export function init(game) {
       if (p.tier > 0 || !fresh) { mark('bite'); mark('tool'); } else if (p.dug >= 20) mark('bite');
       const next = CFG.tools[p.tier + 1], there = !!dirt && !seen.bite && onDirt();
       step = !dirt || seen.tool || !next ? '' : seen.bite ? 'tool' : there ? 'dig' : 'go';
+      // at the hub with nothing buried here: point at the bus stop (player review, Wave 4)
+      const stop = game.site?.hub && game.site.busStop && !dirt && !game.fields.some((f, i) => game.status(i) === 'buried') ? game.site.busStop : null;
+      const toStop = stop ? Math.hypot(stop.x - p.pos.x, stop.z - p.pos.z) : 0;
+      if (stop && toStop < 10) mark('bus');
+      if (stop && !seen.bus) step = 'bus';
       if (step === 'tool' && !flash) toolT += TICK;
       vars.d = dirt ? Math.max(1, Math.round(dirt.d)) : 0;
       if (next) { vars.n = Math.max(1, Math.ceil(next.need - p.dug)); vars.tool = next.name.toUpperCase(); }
@@ -294,6 +314,7 @@ export function init(game) {
       let nest = null;
       if (!panel && !game.cam && p.dead <= 0) {
         const pin = step === 'go' || game.time < nudge;
+        if (stop && toStop > 12) aim('bus', stop.x, game.surface(stop.x, stop.z) + 3, stop.z, toStop, COPY.busTag, step === 'bus', false, 'dirt');
         if (dirt && (pin || dirt.d > NEAR + Math.abs(p.toolCfg.reach))) aim('dirt', dirt.x, game.surface(dirt.x, dirt.z) + 1.5, dirt.z, dirt.d, COPY.dirtTag, pin, false, 'dirt');
         for (const mo of lobby.mounds) {
           if (mo.hp <= 0) continue;

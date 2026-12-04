@@ -1,0 +1,128 @@
+{
+ "v": 1,
+ "id": "blumenthal-ct",
+ "cand": "S0CT00177",
+ "cmte": "C00492991",
+ "cycle": 2022,
+ "periods": [
+  2018,
+  2020,
+  2022
+ ],
+ "fetched": "2026-12-02",
+ "_note": "FIXTURE, not fetched by script. Sums are the research pass figures (shots/expansion-plan/research/money.json, read from fec.gov 2026-12-02). Schedule B rows are synthetic splits of those sums with fake committee ids (CFIX…); the last rows are traps the sum must drop (labor, memo, out of window, conduit/union, wrong line, refunds).",
+ "totals": {
+  "receipts": 9358057,
+  "pacs": 1607583,
+  "unitemized": null,
+  "coverageEnd": null
+ },
+ "sizes": [
+  [
+   2000,
+   4194390
+  ]
+ ],
+ "sb": [
+  {
+   "cm": "CFIX00056",
+   "t": "C",
+   "line": "F3X-23",
+   "amt": 107900,
+   "per": 2018
+  },
+  {
+   "cm": "CFIX00057",
+   "t": "C",
+   "line": "F3X-23",
+   "amt": 107900,
+   "per": 2020
+  },
+  {
+   "cm": "CFIX00058",
+   "t": "C",
+   "line": "F3X-23",
+   "amt": 107900,
+   "per": 2022
+  },
+  {
+   "cm": "CFIX00059",
+   "t": "C",
+   "line": "F3X-23",
+   "amt": 107900,
+   "per": 2018
+  },
+  {
+   "cm": "CFIX00060",
+   "t": "C",
+   "line": "F3X-23",
+   "amt": 107998,
+   "per": 2020
+  },
+  {
+   "cm": "CFIX00061",
+   "t": "T",
+   "line": "F3X-23",
+   "amt": 46700,
+   "per": 2018
+  },
+  {
+   "cm": "CFIX00062",
+   "t": "V",
+   "line": "F3X-23",
+   "amt": 46700,
+   "per": 2020
+  },
+  {
+   "cm": "CFIX00063",
+   "t": "W",
+   "line": "F3X-23",
+   "amt": 46700,
+   "per": 2022
+  },
+  {
+   "cm": "CFIX00064",
+   "t": "T",
+   "line": "F3X-23",
+   "amt": 46700,
+   "per": 2018
+  },
+  {
+   "cm": "CFIX00065",
+   "t": "V",
+   "line": "F3X-23",
+   "amt": 47025,
+   "per": 2020
+  },
+  {
+   "cm": "CFIX00066",
+   "t": "L",
+   "line": "F3X-23",
+   "amt": 5000,
+   "per": 2018
+  },
+  {
+   "cm": "CFIX00056",
+   "t": "C",
+   "line": "F3X-23",
+   "amt": 107900,
+   "per": 2018,
+   "memo": true
+  },
+  {
+   "cm": "CFIX00067",
+   "t": "C",
+   "line": "F3X-23",
+   "amt": 2500,
+   "per": 2016
+  },
+  {
+   "cm": "CFIX00068",
+   "t": "C",
+   "line": "F3X-23",
+   "amt": 5000,
+   "per": 2022,
+   "x": "union"
+  }
+ ]
+}

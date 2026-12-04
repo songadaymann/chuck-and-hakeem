@@ -44,6 +44,25 @@ body.touch #hud > #repsbtn { width: 102px; font-size: 11px; bottom: calc(262px +
 .rep.done::after { content: "CALLED"; position: absolute; right: 10px; bottom: 9px; padding: 2px 8px; font: 20px/1 var(--big); color: var(--red); border: 4px solid var(--red); background: #fffb; transform: rotate(-9deg); pointer-events: none; }
 .rep.pop::after { animation: repsstamp .3s steps(4); }
 @keyframes repsstamp { from { transform: rotate(-9deg) scale(3); opacity: 0; } }
+.rep .hint { margin: -4px 0 8px; font-size: 10px; opacity: .85; }
+/* Keep Digging: the QR code for a phone (desktop only), district offices, how the call went, your state's deadlines */
+.rep .qrbtn { display: block; margin: 0 0 8px; font-size: 11px; padding: 4px 8px; }
+.rep .qr { display: flex; gap: 10px; align-items: center; margin: 0 0 10px; }
+.rep .qr svg { flex: none; width: 168px; height: 168px; border: 3px solid var(--ink); background: #fff; }
+.rep .qr small { font-size: 10px; line-height: 1.35; }
+.rep .offices { margin: 0 0 8px; font-size: 11px; }
+.rep .offices summary { cursor: pointer; text-transform: uppercase; font-weight: 700; }
+.rep .office { margin: 6px 0 0; padding: 4px 0 0; border-top: 2px dashed #14110d55; }
+.rep .office b { display: block; text-transform: uppercase; }
+.rep .office span, .rep .office em { display: block; font-style: normal; overflow-wrap: anywhere; }
+#reps .rep a.call.small { display: inline-block; margin: 4px 0 2px; padding: 4px 8px; font-size: 16px; box-shadow: 2px 2px 0 var(--ink); }
+.rep .how { margin-top: 6px; }
+.rep .how:empty { display: none; }
+.rep.done .how { margin-right: 112px; }   /* clear of the CALLED stamp */
+.rep .how .oc { margin: 4px 6px 0 0; padding: 4px 6px; font-size: 10px; }
+#reps .civic p b { text-transform: uppercase; }
+#reps .civic .src a { font-size: 10px; }
+#reps .board3 { padding: 4px 6px; background: var(--ink); color: var(--card); }
 #reps .board { margin: 12px 0 6px; font-size: 12px; }
 #reps .board a.call { display: block; width: max-content; margin: 6px 0 0; padding: 6px 10px; font-size: 20px; background: var(--yellow); }
 #reps .foot { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: space-between; margin: 10px -22px 0; padding: 8px 22px 10px; background: var(--card); border-top: 3px solid var(--ink); }
@@ -65,6 +84,7 @@ body.touch #hud > #repsbtn { width: 102px; font-size: 11px; bottom: calc(262px +
 @media (max-height: 500px) and (orientation: landscape) { #reps { align-items: flex-start; } #reps .box { margin-top: 8px; } #reps .intro { display: none; } #reps h2 { font-size: 24px; } }
 @media (max-height: 500px) and (orientation: landscape) and (max-width: 700px) { #reps .box { margin-top: 0; } }
 @media (prefers-reduced-motion: reduce) { #repsbtn:not(.seen), .rep.pop::after { animation: none; } }
+@media (max-width: 700px) { .rep .qr svg { width: 132px; height: 132px; } }
 /* under mann.cool's shell (see the end of style.css) its buttons keep the top corners, so the placard hangs below them:
    on a phone and on an upright tablet under them; lying down, where height is short, between them instead */
 @media (max-width: 700px) {

@@ -1,0 +1,2 @@
+{ "why": "a people file gives Schumer a different wire number", "expect": "moved w",
+  "ops": [{ "file": "people/schumer-ny.json", "path": ["piles", 0, "w"], "set": 3 }] }

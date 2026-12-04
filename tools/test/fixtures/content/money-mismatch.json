@@ -1,0 +1,2 @@
+{ "why": "the money receipt disagrees with piles.js", "expect": "usd 1 but piles.js says",
+  "ops": [{ "file": "people/schatz-hi.json", "path": ["receipts", 0, "usd"], "set": 1 }] }

@@ -3,13 +3,16 @@
 // asks for that file whenever a deploy is likely to have just happened (the shared dig dropped us and took us back),
 // when the tab comes back into view, and every few minutes. A different name puts up a banner; a tap on it reloads.
 // Nothing reloads by itself: the player may be mid-dig. Progress is saved on the way out (main.js, pagehide).
+// The server can also say so outright: a socket closed with 4426 ('update', shared/proto.js CLOSE_UPDATE) means this
+// page speaks an older protocol than the server, and net.js announces it as 'protoOld'. That puts the banner up at
+// once, whatever version.json says (and on the dev server too, which has none).
 import './update.css';
 import { at } from '../base.js';
 
 const EVERY = 5 * 60 * 1000, QUIET = 20 * 1000;
 
 export function init(game) {
-  if (typeof __BUILD__ === 'undefined' || new URLSearchParams(location.search).has('capture')) return {};
+  if (new URLSearchParams(location.search).has('capture')) return {};
   let last = 0, shown = false, bar = null;
 
   const show = () => {
@@ -25,6 +28,8 @@ export function init(game) {
     document.body.appendChild(bar);
     game.bus.emit('newBuild', {});
   };
+  game.bus.on('protoOld', show);
+  if (typeof __BUILD__ === 'undefined') return { get stale() { return shown; } };
 
   const check = async (force) => {
     const now = Date.now();

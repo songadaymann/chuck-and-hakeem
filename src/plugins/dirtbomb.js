@@ -9,9 +9,11 @@ import { ps1ify, FONT } from '../ps1.js';
 // a whistle, KA-THUMP, the pile swelling back up, dirt (and the lobby's own junk) raining down, anyone on the pile buried
 // and popping back out. Listens to 'dirtBomb' and 'regrow' on the bus; the dirt itself is done by the core.
 // game.plugins.dirtbomb.test(i, lobby) runs one in this browser only (no server needed), for a look.
+// The bomb names its pile by wire number (`w`): it lands on that pile wherever it stands, however big it is (L) and
+// whichever way it faces, and keeps to it if the piles here are rebuilt mid-show.
 
 // ====================================================================================================================
-// EVERY WORD THIS ADD-ON PUTS ON SCREEN. {pile} is CHUCK or HAKEEM.
+// EVERY WORD THIS ADD-ON PUTS ON SCREEN. {pile} is the name on the pile's sign (CHUCK, SCHUMER, a vote's title...).
 // ====================================================================================================================
 const COPY = {
   banner: 'DIRT STRIKE INBOUND',
@@ -100,14 +102,20 @@ export function init(game) {
     scene.remove(s.props.root);
   }
 
-  const put = (t, s) => t.replace('{pile}', CFG.giants[s.i].name).replace('{n}', game.bombs);
-  const topOf = (s) => Math.max(CFG.giant.baseY + CFG.giant.height + 1, game.fields[s.i].heightAt(s.gx, s.gz + 6));
-  const onPile = (s) => game.fields[s.i].inside(game.player.pos.x, game.player.pos.z);
+  // The pile a bomb is for, as it is now: by wire number, so a rebuilt set of piles cannot send it to the wrong one.
+  const idx = (s) => { const i = Number.isInteger(s.w) ? game.piles?.indexOf(s.w) ?? -1 : -1; return i >= 0 ? i : game.fields[s.i] ? s.i : -1; };
+  const put = (t, s) => t.replace('{pile}', s.name).replace('{n}', game.bombs);
+  const topOf = (s) => { const f = game.fields[idx(s)]; return Math.max(s.base + s.high + 1, f ? f.heightAt(s.gx + s.fx * 6 * s.L, s.gz + s.fz * 6 * s.L) : 0); };
+  const onPile = (s) => !!game.fields[idx(s)]?.inside(game.player.pos.x, game.player.pos.z);
 
   function start(b) {
     if (show) end(show);
-    const lobby = CFG.lobbies.find((l) => l.id === b.lobby) || CFG.lobbies[0], copy = COPY.lobbies[lobby.id] || COPY.lobbies.aipac, g = CFG.giants[b.i];
-    const s = show = { ...b, lobby, copy, gx: g.x, gz: g.z, props: build(lobby, copy), did: {}, t: (Date.now() - b.start) / 1000, cam: false, buried: 0 };
+    const i = Number.isInteger(b.w) && game.piles ? game.piles.indexOf(b.w) : b.i, gi = game.giants[i], f = game.fields[i];
+    if (!gi || !f) return;   // not a pile on this page
+    const lobby = CFG.lobbies.find((l) => l.id === b.lobby) || CFG.lobbies[0], copy = COPY.lobbies[lobby.id] || COPY.lobbies.aipac, c = gi.cfg;
+    const L = gi.L || f.L || 1, face = gi.root?.userData.facing ?? c.facing ?? 0, base = gi.root?.userData.baseY ?? CFG.giant.baseY;
+    const s = show = { ...b, i, lobby, copy, name: c.name || '', gx: gi.x ?? c.x, gz: gi.z ?? c.z, L, fx: Math.sin(face), fz: Math.cos(face), base, high: c.prop ? f.peak ?? CFG.giant.height * L : CFG.giant.height * L, person: !c.prop,
+      props: build(lobby, copy), did: {}, t: (Date.now() - b.start) / 1000, cam: false, buried: 0 };
     // arrived mid-storm: skip the parts already over (so no countdown for a bomb that has landed)
     if (b.late) for (const k of ['warn', 'release', 'whistle', 'fail', 'impact', 'say']) if (s.t > { warn: 1, release: RELEASE, whistle: RELEASE, fail: IMPACT - CHUTE_FAILS, impact: IMPACT, say: IMPACT + 1.5 }[k]) s.did[k] = true;
     if (b.late && s.t > IMPACT) hud.toast(put(COPY.late, s), 3, 3);
@@ -127,8 +135,10 @@ export function init(game) {
   // (the trailer director, a test) has the camera, and only for players near enough to see it anyway.
   function shot(s, y) {
     if (game.cam && !game.cam.dirtbomb) return;
-    const side = Math.sign(s.gx) || 1, pos = [s.gx + side * 38, 18, s.gz + 78];
-    game.cam = { dirtbomb: true, pos, look: [s.gx, Math.max(30, y * 0.7 + 12), s.gz] };
+    // beside and in front of the pile (the Capitol pair: out toward their own wing of the lawn), further back from a bigger one
+    const side = (Math.sign(s.gx) || 1) * 38 * s.L, front = 78 * s.L;
+    const pos = [s.gx + side * s.fz + front * s.fx, s.base + 15 * s.L, s.gz - side * s.fx + front * s.fz];
+    game.cam = { dirtbomb: true, pos, look: [s.gx, Math.max(s.base + 27 * s.L, y * 0.7 + 12), s.gz] };
     s.cam = true;
   }
 
@@ -139,15 +149,15 @@ export function init(game) {
     if (once('warn')) {
       sfx('klaxon'); setTimeout(() => sfx('siren'), 900);
       hud.toast(put(s.copy.toast, s), 4, 3);
-      game.plugins.giants?.say?.(s.i, 'Help is on the way.');
+      if (s.person && idx(s) >= 0) game.plugins.giants?.say?.(idx(s), 'Help is on the way.');
     }
     // the banner: a countdown until impact, then TAKE COVER until digging resumes
     strip.firstChild.textContent = COPY.banner;
     strip.lastChild.textContent = t < IMPACT ? COPY.bannerT.replace('{n}', Math.max(1, Math.ceil(IMPACT - t))) : COPY.bannerLanded;
     // ---- the plane crosses, right over the pile at RELEASE
-    const px = s.gx + (t - RELEASE) * SPEED * (s.gx > 0 ? -1 : 1);
+    const px = s.gx + (t - RELEASE) * SPEED * (s.gx > 0 ? -1 : 1), alt = Math.max(ALT, top + 36);   // high enough over a big pile too
     P.plane.visible = t > PLANE_IN && Math.abs(px - s.gx) < 420;
-    P.plane.position.set(px, ALT + Math.sin(t * 1.3) * 1.5, s.gz + 22);
+    P.plane.position.set(px, alt + Math.sin(t * 1.3) * 1.5, s.gz + 22 * s.fz);
     P.plane.rotation.set(Math.sin(t * 1.7) * 0.06, s.gx > 0 ? Math.PI : 0, 0);
     if (P.plane.visible && once('drone')) sfx('whoosh', { vol: 1.4 });
     // ---- the sack: out of the hatch, floats down swaying, the chute gives up, it drops like a stone
@@ -155,13 +165,14 @@ export function init(game) {
       if (once('release')) { P.sack.visible = true; sfx('blip'); }
       const fail = IMPACT - CHUTE_FAILS, y1 = top + 26;
       let y;
-      if (t < fail) { const u = (t - RELEASE) / (fail - RELEASE); y = ALT - 10 + (y1 - (ALT - 10)) * u; P.sack.rotation.z = Math.sin(t * 3.2) * 0.35; P.chute.position.y = 13; }
+      if (t < fail) { const u = (t - RELEASE) / (fail - RELEASE); y = alt - 10 + (y1 - (alt - 10)) * u; P.sack.rotation.z = Math.sin(t * 3.2) * 0.35; P.chute.position.y = 13; }
       else {
         if (once('fail')) { hud.pop('CHUTE FAILED', s.gx, y1 + 10, s.gz, 'loud'); sfx('whistle', { dur: CHUTE_FAILS + 0.1 }); }
         const u = (t - fail) / CHUTE_FAILS; y = y1 + (top - y1) * u * u; P.sack.rotation.z *= 0.9; P.sack.rotation.y += dt * 9;
         P.chute.position.y += dt * 30; P.chute.rotation.z += dt * 2;   // off it goes, on its own
       }
-      P.sack.position.set(s.gx + Math.sin(t * 1.1) * 2, y + 6, s.gz + 12 - 6 * Math.min(1, Math.max(0, (t - RELEASE) / (IMPACT - RELEASE))));
+      const ahead = 12 - 6 * Math.min(1, Math.max(0, (t - RELEASE) / (IMPACT - RELEASE)));
+      P.sack.position.set(s.gx + Math.sin(t * 1.1) * 2 + s.fx * ahead, y + 6, s.gz + s.fz * ahead);
       shot(s, y);
     }
     // ---- impact
@@ -170,21 +181,22 @@ export function init(game) {
       sfx('kaboom');
       game.shake = Math.max(game.shake, 3.2);
       document.body.classList.add('dbflash'); setTimeout(() => document.body.classList.remove('dbflash'), 180);
-      for (let k = 0; k < 4; k++) game.puff(s.gx + (Math.random() - 0.5) * 14, top, s.gz + 6 + (Math.random() - 0.5) * 14, 40, 5, s.copy.rain);
-      hud.pop(COPY.splat, s.gx, top + 14, s.gz + 6, 'loud dbsplat');
+      const hx = s.gx + s.fx * 6, hz = s.gz + s.fz * 6;   // where it lands: just in front of his face
+      for (let k = 0; k < 4; k++) game.puff(hx + (Math.random() - 0.5) * 14 * s.L, top, hz + (Math.random() - 0.5) * 14 * s.L, 40, 5, s.copy.rain);
+      hud.pop(COPY.splat, hx, top + 14, hz, 'loud dbsplat');
       if (s.copy.stamp) stampLong(s.copy.stamp, 1.6);
-      P.cloud.visible = P.ring.visible = true; P.cloud.position.set(s.gx, top, s.gz + 6); P.ring.position.set(s.gx, top - 2, s.gz + 6);
+      P.cloud.visible = P.ring.visible = true; P.cloud.position.set(hx, top, hz); P.ring.position.set(hx, top - 2, hz);
       // standing on it: buried, and out again a moment later with a pop
       if (onPile(s) && !game.player.dead) { s.buried = 1.3; game.player.avatar.setVisible(false); hud.toast(COPY.buried, 1.2, 2); }
     }
     if (t >= IMPACT) {
       const u = Math.min(1, (t - IMPACT) / 1.6);
-      P.cloud.scale.set(4 + 30 * u, 3 + 22 * u, 4 + 30 * u); P.cloud.position.y = top + 16 * u; P.cloud.material.opacity = 0.85 * (1 - u);
-      P.ring.scale.setScalar(2 + 60 * u); P.ring.material.opacity = 0.9 * (1 - u);
+      P.cloud.scale.set((4 + 30 * u) * s.L, (3 + 22 * u) * s.L, (4 + 30 * u) * s.L); P.cloud.position.y = top + 16 * u * s.L; P.cloud.material.opacity = 0.85 * (1 - u);
+      P.ring.scale.setScalar((2 + 60 * u) * s.L); P.ring.material.opacity = 0.9 * (1 - u);
       P.cloud.visible = P.ring.visible = u < 1;
       // the rain: dirt and the lobby's junk, coming down over the pile for a few seconds
-      if (t < IMPACT + 4 && (s.rainT = (s.rainT || 0) + dt) > 0.12) { s.rainT = 0; game.puff(s.gx + (Math.random() - 0.5) * 50, top + 26, s.gz + (Math.random() - 0.5) * 50, 5, 3, s.copy.rain); }
-      if (once('say')) game.plugins.giants?.say?.(s.i, s.copy.says);
+      if (t < IMPACT + 4 && (s.rainT = (s.rainT || 0) + dt) > 0.12) { s.rainT = 0; game.puff(s.gx + (Math.random() - 0.5) * 50 * s.L, top + 26, s.gz + (Math.random() - 0.5) * 50 * s.L, 5, 3, s.copy.rain); }
+      if (once('say') && s.person && idx(s) >= 0) game.plugins.giants?.say?.(idx(s), s.copy.says);
       if (s.cam && t > IMPACT + 3 && game.cam?.dirtbomb) { game.cam = null; s.cam = false; }
     }
     if (s.buried > 0 && (s.buried -= dt) <= 0) {
@@ -215,7 +227,8 @@ export function init(game) {
   return {
     update(dt) { if (show) step(show, dt); },
     // a look at one in this browser only: game.plugins.dirtbomb.test(1, 'oil')
-    test(i = 1, lobby = null) { game.fakeBomb(i, lobby); },
+    test(i = Math.min(1, game.fields.length - 1), lobby = null) { game.fakeBomb(i, lobby); },
+    get pile() { return show ? { w: show.w, i: idx(show), x: show.gx, z: show.gz } : null; },   // for tests: where the one on now lands
     get active() { return !!show; },
   };
 }

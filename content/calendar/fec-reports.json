@@ -1,0 +1,49 @@
+{
+  "note": "FILING DEADLINES ON WHICH DELIVERIES FALL AND LAYERS COME DUE (shared/piles.js DUES). Owner confirms the real FEC dates (BUILD-SPEC §5.6); 2027 may be semiannual for Senate filers not up in 2028.",
+  "dues": [
+    {
+      "date": "2027-01-31",
+      "report": "YEAR-END 2026",
+      "checked": true,
+      "src": [
+        "https://www.fec.gov/help-candidates-and-committees/dates-and-deadlines/2026-reporting-dates/2026-quarterly-filers/"
+      ]
+    },
+    {
+      "date": "2027-04-15",
+      "report": "APRIL QUARTERLY 2027",
+      "checked": false,
+      "src": []
+    },
+    {
+      "date": "2027-07-15",
+      "report": "JULY QUARTERLY 2027",
+      "checked": false,
+      "src": []
+    },
+    {
+      "date": "2027-10-15",
+      "report": "OCTOBER QUARTERLY 2027",
+      "checked": false,
+      "src": []
+    },
+    {
+      "date": "2028-01-31",
+      "report": "YEAR-END 2027",
+      "checked": false,
+      "src": []
+    },
+    {
+      "date": "2028-04-15",
+      "report": "APRIL QUARTERLY 2028",
+      "checked": false,
+      "src": []
+    },
+    {
+      "date": "2028-07-15",
+      "report": "JULY QUARTERLY 2028",
+      "checked": false,
+      "src": []
+    }
+  ]
+}

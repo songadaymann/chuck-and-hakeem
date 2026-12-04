@@ -1,0 +1,9 @@
+{
+  "_source": "ESTIMATE, not live data. Built 2026-12-02 by S3 from figures in the project note: about 11,000 codes in all; 62 had the Bucket-Wheel (1.6M m3) and 12 the Rainbow paint (20M m3) on 2026-11-25. The per-tier counts below tier 9 and the top-10 totals are guesses that only respect those figures. Replace this file with the live Players hist() output (S4: tier histogram plus the top 10 totals) before the owner approves the tier 10-12 needs; simweek --check 9 reads `top`.",
+  "estimate": true,
+  "asOf": "2026-11-25",
+  "needs": [0, 100, 700, 2400, 9000, 31000, 78000, 190000, 490000, 1600000],
+  "counts": [5000, 2500, 1500, 900, 500, 280, 150, 90, 60, 70],
+  "atLeast": { "1600000": 62, "20000000": 12 },
+  "top": [61000000, 48000000, 39000000, 33000000, 29000000, 26000000, 24000000, 22500000, 21000000, 20400000]
+}

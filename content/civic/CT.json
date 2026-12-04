@@ -1,0 +1,33 @@
+{
+  "st": "CT",
+  "name": "Connecticut",
+  "registration": {
+    "text": "postmarked by the eighteenth (18th) day before an election or primary.",
+    "daysBefore": null,
+    "form": "national mail form",
+    "srcUpdated": "2025-06-09",
+    "src": [
+      "https://www.eac.gov/sites/default/files/eac_assets/1/6/Federal_Voter_Registration_ENG.pdf"
+    ],
+    "asOf": "2026-12-02",
+    "ok": {
+      "by": "jonathan",
+      "at": "2026-12-03"
+    }
+  },
+  "primary": {
+    "date": "2028-08-08",
+    "inferred": true,
+    "office": "senate",
+    "pile": "blumenthal-ct",
+    "text": "NOT SET YET. CONNECTICUT'S RULE IS THE SECOND TUESDAY IN AUGUST.",
+    "src": [
+      "https://en.wikipedia.org/wiki/2028_United_States_Senate_elections"
+    ],
+    "asOf": "2026-12-02",
+    "ok": {
+      "by": "jonathan",
+      "at": "2026-12-03"
+    }
+  }
+}

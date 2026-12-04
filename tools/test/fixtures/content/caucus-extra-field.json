@@ -1,0 +1,2 @@
+{ "why": "a caucus entry carrying a vote field", "expect": "field \"vote\" is not allowed",
+  "ops": [{ "file": "caucus/2026-leader-vote.json", "path": ["entries", 3, "vote"], "set": "schumer" }] }

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { ps1ify, canvasTex } from '../../ps1.js';
 import { SKY, rng } from '../plan.js';
-import { tint, place, merge, mesh, hazed, glowFar } from '../kit.js';
+import { tint, place, merge, mesh, glowFar } from '../kit.js';
 
 // Everything above the horizon: a banded sky with a low sun, two shells of clouds turning slowly round the camera,
 // and things flying on looping timetables (geese, a flock round the dome, airliners into National, a helicopter and,
@@ -15,18 +15,27 @@ const BANNERS = ['DIG THEM OUT', 'CALL YOUR REPS', 'NEW LEADERSHIP NOW', 'PASS T
 const GLYPHS = 'A25755B65656C34443D65556E74647F74644G34553H55755I72227J11152K55655L44447MhrlhhN9db99O75557P65644Q75571R65655S34216T72222U55557V55522WhhlrhX55255Y55222Z71247';
 const hash = (n) => { const x = Math.sin(n * 127.1 + 31.7) * 43758.5453; return x - Math.floor(x); };
 
-// The sun the picture shows sits lower than the light the world is lit by: late afternoon, in frame when you look down the Mall.
-const SUN = new THREE.Vector3(SKY.sunDir[0], SKY.sunDir[1] * 0.28, SKY.sunDir[2]).normalize();
-// Opposite it, a pale day moon already up in the east, over the House side of the dome. Its lit edge is the one nearer the sun.
-const MOON = new THREE.Vector3(0.26, 0.58, -0.77).normalize(), MOON_X = SUN.clone().addScaledVector(MOON, -SUN.dot(MOON)).normalize(), MOON_Y = MOON.clone().cross(MOON_X);
+// One sky per page. The hub's is SKY (plan.js); a site (src/sites) passes its own colours, sun and haze through
+// buildSky(game, { sky }). Everything below reads the current one through K and the vectors set from it.
+let K = SKY, SUN, MOON, MOON_X, MOON_Y;
 const WHITE = new THREE.Color(0xffffff);
+function setSky(sky) {
+  K = sky;
+  // The sun the picture shows sits lower than the light the world is lit by: late afternoon, in frame when you look down the Mall.
+  SUN = new THREE.Vector3(K.sunDir[0], K.sunDir[1] * 0.28, K.sunDir[2]).normalize();
+  // Opposite it, a pale day moon already up in the east, over the House side of the dome. Its lit edge is the one nearer the sun.
+  MOON = new THREE.Vector3(...(K.moon || [0.26, 0.58, -0.77])).normalize(); MOON_X = SUN.clone().addScaledVector(MOON, -SUN.dot(MOON)).normalize(); MOON_Y = MOON.clone().cross(MOON_X);
+}
+setSky(SKY);
 // What the dome paints at this height (radians above the horizon), before banding.
-const skyAt = (el) => new THREE.Color(SKY.horizon).lerp(new THREE.Color(SKY.zenith), Math.sqrt(Math.max(0, (Math.sin(el) - 0.04) / 0.96)));
+const skyAt = (el) => new THREE.Color(K.horizon).lerp(new THREE.Color(K.zenith), Math.sqrt(Math.max(0, (Math.sin(el) - 0.04) / 0.96)));
+// kit.hazed, against this page's sky (identical to it at the hub).
+const hazed = (color, dist, max = 0.92) => new THREE.Color(color).lerp(new THREE.Color(K.horizon), Math.min(max, Math.max(0, dist / K.hazeFull))).getHex();
 
 function skyDome() {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthTest: false, depthWrite: false, fog: false,
-    uniforms: { uHor: { value: new THREE.Color(SKY.horizon) }, uZen: { value: new THREE.Color(SKY.zenith) }, uSun: { value: SUN }, uSunCol: { value: new THREE.Color(0xfffbe6) }, uGlow: { value: new THREE.Color(0xffedc0) },
+    uniforms: { uHor: { value: new THREE.Color(K.horizon) }, uZen: { value: new THREE.Color(K.zenith) }, uSun: { value: SUN }, uSunCol: { value: new THREE.Color(0xfffbe6) }, uGlow: { value: new THREE.Color(0xffedc0) },
       uMoon: { value: MOON }, uMoonX: { value: MOON_X }, uMoonY: { value: MOON_Y } },
     // the box rides on the camera: only the camera's turn is applied, never its position
     vertexShader: 'varying vec3 vDir;\nvoid main() { vDir = position; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); }',
@@ -65,7 +74,7 @@ function puff(rand, r, sy) {
 // drop the faces turned away from the middle (nobody ever sees them) and paint the rest by which way they point.
 function cloudAt(parts, az, el, R, tones) {
   const g = merge(parts).translate(0, R * Math.sin(el), R * Math.cos(el)).rotateY(az), p = g.attributes.position.array;
-  const haze = Math.max(0.1, 0.6 - el * 1.5) * SKY.hazeFull, cols = tones.map((c) => new THREE.Color(hazed(c, haze, 1))), pos = [], col = [];
+  const haze = Math.max(0.1, 0.6 - el * 1.5) * K.hazeFull, cols = tones.map((c) => new THREE.Color(hazed(c, haze, 1))), pos = [], col = [];
   for (let i = 0; i < p.length; i += 9) {
     const ax = p[i], ay = p[i + 1], az2 = p[i + 2], ux = p[i + 3] - ax, uy = p[i + 4] - ay, uz = p[i + 5] - az2, vx = p[i + 6] - ax, vy = p[i + 7] - ay, vz = p[i + 8] - az2;
     const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, nl = Math.hypot(nx, ny, nz) || 1;
@@ -131,7 +140,7 @@ function farPaint(o, uT) {
   const m = ps1ify(new THREE.MeshBasicMaterial(o)), snapTo = m.onBeforeCompile;
   m.onBeforeCompile = (sh) => {
     snapTo(sh);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', `#ifdef USE_FOG\n gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, min(vFogDepth / ${(SKY.hazeFull * 1.5).toFixed(1)}, 0.7));\n#endif`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', `#ifdef USE_FOG\n gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, min(vFogDepth / ${(K.hazeFull * 1.5).toFixed(1)}, 0.7));\n#endif`);
     if (!uT) return;
     sh.uniforms.uT = uT;
     sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>',
@@ -247,23 +256,35 @@ function bannerPlane(mat, uT) {
   return m;
 }
 
-export async function build(game) {
-  const rand = rng(4040), uT = { value: 0 }, far = farPaint({ vertexColors: true }), feathers = birdPaint(uT);
+// The hub's sky: everything above, as it has always been.
+export async function build(game) { return buildSky(game); }
+
+// o (a site's sky; src/sites/kit): { sky: { horizon, zenith, hazeFull, sunDir, moon? }, seed, birds: { goose: [body, tip],
+// flock: [main, odd] }, traffic: false }. Without `sky` this is the hub's. Sites have no aircraft (traffic false): the
+// airliners, the helicopter and the banner plane belong to Washington, and leave four draws for the site's own dressing.
+export async function buildSky(game, o = {}) {
+  setSky(o.sky || SKY);
+  const traffic = o.traffic ?? !o.sky, gc = o.birds?.goose || [0x4b3d2f, 0x17140f], bc = o.birds?.flock || [0x1b1a22, 0x6d727c];
+  const rand = rng(o.seed ?? 4040), uT = { value: 0 }, far = traffic ? farPaint({ vertexColors: true }) : null, feathers = birdPaint(uT);
   const skyt = new URLSearchParams(location.search).get('skyt');
   let T = skyt !== null ? Number(skyt) || 0 : (Date.now() / 1000) % 86400, said = -1;
 
   const shells = clouds(rand);
   // nine Canada geese in a lopsided V, and a loose flock of starlings with a few pigeons mixed in
   const vee = [];
-  for (let i = 0; i < 9; i++) { const k = Math.ceil(i / 2), s = i % 2 ? 1 : -1; vee.push({ x: s * k * 4.4, y: (rand() - 0.5) * 0.8, z: -k * 5.6 - (s > 0 ? 0 : 2), span: 5.4, len: 4, color: 0x4b3d2f, tip: 0x17140f, neck: true, beat: 1.3, phase: rand() * TAU, rate: 8 + rand(), stray: 0.5 }); }
+  for (let i = 0; i < 9; i++) { const k = Math.ceil(i / 2), s = i % 2 ? 1 : -1; vee.push({ x: s * k * 4.4, y: (rand() - 0.5) * 0.8, z: -k * 5.6 - (s > 0 ? 0 : 2), span: 5.4, len: 4, color: gc[0], tip: gc[1], neck: true, beat: 1.3, phase: rand() * TAU, rate: 8 + rand(), stray: 0.5 }); }
   const birds = [];
-  for (let i = 0; i < 36; i++) { const a = rand() * TAU, d = Math.sqrt(rand()) * 18; birds.push({ x: Math.cos(a) * d, y: (rand() - 0.5) * 9, z: Math.sin(a) * d, span: 3.2, len: 2, color: rand() < 0.25 ? 0x6d727c : 0x1b1a22, beat: 1.1, phase: rand() * TAU, rate: 15 + rand() * 4, stray: 3 + rand() * 3 }); }
-  const geese = flock(vee, feathers), starlings = flock(birds, feathers), jet = airliner(far), heli = helicopter(far), tug = bannerPlane(far, uT);
-  game.scene.add(skyDome(), ...shells, geese, starlings, jet, heli, tug);
-  for (const o of [jet, tug]) game.renderer.compile(o, game.camera, game.scene);   // build their shaders now, not when they first fly past
+  for (let i = 0; i < 36; i++) { const a = rand() * TAU, d = Math.sqrt(rand()) * 18; birds.push({ x: Math.cos(a) * d, y: (rand() - 0.5) * 9, z: Math.sin(a) * d, span: 3.2, len: 2, color: rand() < 0.25 ? bc[1] : bc[0], beat: 1.1, phase: rand() * TAU, rate: 15 + rand() * 4, stray: 3 + rand() * 3 }); }
+  const geese = flock(vee, feathers), starlings = flock(birds, feathers);
+  const jet = traffic && airliner(far), heli = traffic && helicopter(far), tug = traffic && bannerPlane(far, uT);
+  game.scene.add(skyDome(), ...shells, geese, starlings);
+  if (traffic) {
+    game.scene.add(jet, heli, tug);
+    for (const x of [jet, tug]) game.renderer.compile(x, game.camera, game.scene);   // build their shaders now, not when they first fly past
+  }
 
   const flyer = (kind, o) => ({ kind, pos: o.position, active: false, o, bank: 0 });
-  const F = { geese: flyer('geese', geese), starlings: flyer('starlings', starlings), jet: flyer('airliner', jet), heli: flyer('helicopter', heli), tug: flyer('banner', tug) }, flyers = Object.values(F);
+  const F = { geese: flyer('geese', geese), starlings: flyer('starlings', starlings), ...(traffic && { jet: flyer('airliner', jet), heli: flyer('helicopter', heli), tug: flyer('banner', tug) }) }, flyers = Object.values(F);
   // Show a flyer here, or hide it. `s` shrinks it to nothing where it joins and leaves the sky, far away.
   const put = (f, on, x, y, z, yaw, pitch, bank, s = 1) => {
     f.active = f.o.visible = on;
@@ -295,6 +316,7 @@ export async function build(game) {
     const kg = Math.floor(T / 190), ug = (T - kg * 190) / 92, ag = (hash(kg) - 0.5) * 0.7, dg = ug * 1840 - 920, east = hash(kg + 0.7) < 0.45;
     put(F.geese, ug < 1, Math.cos(ag) * dg, (east ? 78 : 60) + hash(kg + 0.2) * 26 + Math.sin(T * 0.5) * 1.5, (east ? -150 + hash(kg + 0.5) * 70 : 60 + hash(kg + 0.5) * 200) + Math.sin(ag) * dg, Math.PI / 2 - ag, 0, 0);
 
+    if (!traffic) return;
     // airliners: down the river from the north-west, round the far end of the Mall, sinking away to the south
     const ka = Math.floor(T / 96), u = (T - ka * 96) / 46, v = 1 - u, bz = 1010 + (hash(ka) - 0.5) * 110, lift = hash(ka + 0.4) * 50;
     const vx = v * 700 + u * 860, vy = v * -110 + u * -140, vz = v * (bz - 700) + u * (560 - bz);

@@ -1,0 +1,187 @@
+{
+ "id": "fetterman-pa",
+ "name": "fetterman-pa",
+ "variant": null,
+ "node": "Fetterman",
+ "about": "Written by tools/models/busts.py from tools/models/heads/fetterman-pa.json. glTF axes, metres: x = his left, y = up from the ground he stands on (the game adds CFG.giant.baseY), z = toward his front.",
+ "built": {
+  "blender": "5.2.3 LTS",
+  "script": "tools/models/busts.py",
+  "tex": 256
+ },
+ "glb": {
+  "file": "fetterman-pa.glb",
+  "sha256": "ea25b71183ac1cecf216d180b4623b8301b97c8144782aad2ecdf1e6a7079513",
+  "rev": "ea25b711",
+  "bytes": 158600,
+  "tris": 4264,
+  "nodes": {
+   "Fetterman": {
+    "tris": 1310,
+    "verts": 1242
+   },
+   "Head": {
+    "tris": 2698,
+    "verts": 1479
+   },
+   "Arm_L": {
+    "tris": 128,
+    "verts": 177
+   },
+   "Arm_R": {
+    "tris": 128,
+    "verts": 177
+   }
+  }
+ },
+ "box": {
+  "min": [
+   -10.967,
+   0.0,
+   -5.371
+  ],
+  "max": [
+   11.03,
+   36.0,
+   11.6
+  ]
+ },
+ "head": {
+  "pivot": [
+   0.0,
+   25.604,
+   -0.0
+  ],
+  "width": 10.84,
+  "crown": 36.0,
+  "nod": [
+   -0.6,
+   0.3
+  ],
+  "turn": 1.05
+ },
+ "face": {
+  "jaw": 23.06,
+  "nose": 27.5,
+  "noseFwd": 7.76,
+  "eye": 30.9,
+  "eyeIs": "estimate: 40% of the way from the nose tip to the crown"
+ },
+ "shoulders": {
+  "width": 22.0,
+  "ridge": 24.5
+ },
+ "standing": {
+  "head": {
+   "mean": -0.79,
+   "lowest": -5.93
+  },
+  "shoulders": {
+   "mean": -1.36,
+   "lowest": -24.0,
+   "highest": 7.29
+  },
+  "spots": 148,
+  "uncovered": 2,
+  "map": [
+   "                        ",
+   "        ooooooooo       ",
+   "    o-..+a----a7+.-o    ",
+   "   -....a-....-a+...-   ",
+   "  -.....--....--+....-  ",
+   " f-....6--.....-65...-e ",
+   " f-----5--.....-6--.-af ",
+   "  ea-aaaa-....--3-a-be  ",
+   "   gbbbbe--...-bbbbc#   ",
+   "     eccca----a5cd#     ",
+   "         ooooooo        ",
+   "          ooooo         "
+  ]
+ },
+ "neck": {
+  "outside": 0,
+  "checks": [
+   [
+    0,
+    0,
+    0,
+    0.0
+   ],
+   [
+    0,
+    -0.6,
+    0,
+    0.0
+   ],
+   [
+    0,
+    0.3,
+    0,
+    0.0
+   ],
+   [
+    1.1,
+    0,
+    0,
+    0.0
+   ],
+   [
+    -1.1,
+    0,
+    0,
+    0.0
+   ],
+   [
+    1.1,
+    -0.6,
+    0,
+    0.0
+   ],
+   [
+    -1.1,
+    -0.6,
+    0,
+    0.0
+   ],
+   [
+    1.1,
+    0.3,
+    0,
+    0.0
+   ],
+   [
+    -1.1,
+    0.3,
+    0,
+    0.0
+   ]
+  ],
+  "note": "[turn, nod, points of the funnel outside the body, how far]; 0 outside is the bar for a new head"
+ },
+ "atlas": {
+  "cover": 0.732,
+  "colours": 256
+ },
+ "far": {
+  "file": "fetterman-pa_far.glb",
+  "tris": 440,
+  "bytes": 26264,
+  "tex": 64
+ },
+ "bobble": {
+  "file": "fetterman-pa_bobble.glb",
+  "tris": 4072,
+  "bytes": 147440,
+  "height": 24.4,
+  "pivot": [
+   0.0,
+   12.802,
+   -0.0
+  ]
+ },
+ "facePng": {
+  "file": "fetterman-pa_face.png",
+  "size": 96
+ },
+ "matchesShipped": null
+}

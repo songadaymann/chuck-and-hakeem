@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Chuck &amp; Hakeem Won't Leave</title>
-<meta name="description" content="Chuck Schumer and Hakeem Jeffries are buried at the Capitol and will not step aside. Grab a shovel: the whole country digs them out together, live.">
+<meta name="description" content="Chuck and Hakeem won't leave. Now Schumer has his own pile in New York, and more senators are buried in their home states. Take the dig bus and dig together.">
 <meta property="og:title" content="Chuck &amp; Hakeem Won't Leave">
-<meta property="og:description" content="They are dug in at the Capitol. Grab a shovel: the whole country digs them out together, live.">
+<meta property="og:description" content="Chuck and Hakeem won't leave, and more senators are buried in their home states. Take the dig bus and dig together.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://mann.cool/leave/">
 <meta property="og:image" content="https://mann.cool/leave/og.jpg">
@@ -39,12 +39,23 @@
   <button id="menubtn" aria-label="menu and your code">MENU</button>
   <div id="toast"></div>
   <div id="fx"></div>
+  <!-- Containers for the expansion's HUD pieces (src/EVENTS.md "DOM containers"). Empty until their package fills them. -->
+  <div id="here"></div>
+  <div id="strip"></div>
+  <div id="crew"></div>
+  <div id="voice"></div>
 </div>
+<div id="board" hidden></div>
+<div id="receipts" hidden></div>
+<div id="atlas" hidden></div>
+<div id="travel" hidden></div>
+<div id="cards" hidden></div>
 <div id="tos" hidden><div class="box"><b>TERMS OF SERVICE UPDATE</b><p id="tostext"></p><button id="tosbtn">I AGREE</button></div></div>
 <div id="start">
   <div class="box">
     <h1>Chuck <i>&amp;</i> Hakeem <span>Won't Leave</span></h1>
-    <p>Chuck Schumer and Hakeem Jeffries have buried themselves at the Capitol and will not step aside. Dig them out before their clocks run down. The whole country digs the same two piles.</p>
+    <!-- OWNER: wording (Wave 4: the multi-site game; the two Capitol piles are archived) -->
+    <p>Chuck Schumer is back, buried on the biggest pile in New York, and more senators are buried in their home states. Take the dig bus from the Capitol and dig them out before their primaries. The whole country digs the same piles.</p>
     <p><button id="play" disabled>Getting your shovel...</button></p>
     <p id="loading">loading...</p>
     <section class="sec" id="you">
@@ -69,7 +80,6 @@
     </section>
   </div>
 </div>
-<div id="end" hidden><div class="box"><h1 id="endtitle"></h1><p id="endtext"></p><p id="endstat"></p><p><button id="shareend">Share</button> <button id="lookaround" class="alt">Look around</button></p></div></div>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

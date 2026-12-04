@@ -1,0 +1,31 @@
+{
+  "id": "pa",
+  "postcard": {
+    "text": "GREETINGS FROM THE FETTERMAN DIG, PENNSYLVANIA",
+    "ok": {
+      "by": "jonathan",
+      "at": "2026-12-03"
+    }
+  },
+  "palette": {
+    "ground": "#5f7a45",
+    "stone": "#8d8a85",
+    "sky": "#aec2d4",
+    "accent": "#ffb612"
+  },
+  "finds": [
+    {
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      },
+      "set": [
+        "A HOODIE",
+        "A PAIR OF GYM SHORTS",
+        "A STEEL I-BEAM OFFCUT",
+        "A SOFT PRETZEL",
+        "A BOX OF CRAYOLA (BURNT SIENNA MISSING)"
+      ]
+    }
+  ]
+}

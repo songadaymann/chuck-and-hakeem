@@ -1,12 +1,16 @@
 import '@fontsource/silkscreen/latin-400.css';
 import '@fontsource/silkscreen/latin-700.css';
 import * as THREE from 'three';
-import { CFG, randomName, validName, validCode, digMul } from './config.js';
+import { CFG, randomName, validName, validCode, digMul, toolShare } from './config.js';
 import { snap, ps1ify, FONT } from './ps1.js';
-import { model, load } from './assets.js';
-import { buildWorld, worldH } from './world.js';
-import { DirtField } from './dirt.js';
+import { load } from './assets.js';
 import { DirtGrid } from '../shared/grid.js';
+import { ST } from '../shared/proto.js';
+import { PILES } from '../shared/piles.js';
+import { Registry, Piles, siteFromQuery, siteOf, statusOfSt, viewOf } from './piles/registry.js';
+import * as pileset from './piles/pileset.js';
+import { mockHi } from './piles/mock.js';
+import { buildSite, groundAt, preloads } from './sites/index.js';
 import { Player } from './player.js';
 import { Lobby } from './lobby.js';
 import { Hud, pctText } from './hud.js';
@@ -14,89 +18,130 @@ import { Net } from './net.js';
 import { Touch } from './touch.js';
 import { makeBus } from './bus.js';
 import { at } from './base.js';
-import { buildScenery } from './scenery/index.js';
 import { loadPlugins } from './plugins/index.js';
 
 const $ = (id) => document.getElementById(id);
 const q = new URLSearchParams(location.search);
+// The key keeps its old name so who you are carries over; what is in it is v:3 (pile progress and practice dirt by
+// pile id, mounds by site). A v:2 save keeps your look, name, code and last visit; its practice dirt is dropped.
 const SAVE = 'dig-them-out-v2';
+const MOVED = 'dig-them-out-moved';   // sessionStorage: why this page was reloaded onto another site
 const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(55, 16 / 9, 0.3, 1500);
 const pad = (n) => String(n).padStart(2, '0');
-const MILESTONES = [[0.1, 'A TENTH OF THE WAY'], [0.25, 'A QUARTER DUG'], [0.5, 'HALFWAY OUT'], [0.75, 'THREE QUARTERS: HE IS WOBBLING'], [0.9, 'NEARLY OUT']];
+// This page shows one site (?site=<id>, the hub if missing or unknown). Going somewhere else is a page reload.
+const site = siteOf(siteFromQuery(q));
+// ?deadline=<seconds> puts every pile on a clock that long from now, for testing
+const fixedDeadline = Number(q.get('deadline')) > 0 ? Date.now() + Number(q.get('deadline')) * 1000 : null;
+const MILESTONES = [[0.1, 'A TENTH OF THE WAY'], [0.25, 'A QUARTER DUG'], [0.5, 'HALFWAY OUT'], [0.75, 'THREE QUARTERS: STARTING TO WOBBLE'], [0.9, 'NEARLY OUT']];
 
 const game = {
   solo: q.has('solo'),   // ?solo keeps everything in this browser and never connects
+  site,                  // the site this page shows: a record of shared/piles.js SITES
   scene, camera, renderer, fields: [], giants: [], started: false, over: null, time: 0,
+  piles: null,    // the piles here (src/piles/registry.js Piles): list, byW, byId, indexOf, at(x, z), reg (defs, rows, sites)
+  me: null,       // what the server knows about you beyond your total (hi.me: inv, pc, eq, local, founder, st2, shifts, away, voice)
   bus: makeBus(), plugins: {}, sceneryMods: {},   // what happens is announced on the bus (src/EVENTS.md); add-ons in src/plugins listen
   cam: null,      // { pos: [x, y, z], look: [x, y, z], fov? } takes the camera away from the player (trailers, tests)
   shake: 0,       // metres of camera shake right now; set it with Math.max and it dies away by itself
   view: null,     // [fx, fy]: slide the picture by this fraction of the screen (fy > 0 lifts the subject toward the top)
   solids: [],     // buildings the player cannot walk into: { x0, x1, z0, z1 }
   ready: false,
-  // ?deadline=<seconds> gives both men that long from now (Hakeem half of it), for testing
-  deadlines: CFG.giants.map((g, i) => (q.get('deadline') ? Date.now() + Number(q.get('deadline')) * 1000 * (i ? 0.5 : 1) : Date.parse(g.deadline))),
-  // What the server says about each man: 'play' (clock running), 'in' (elected: frozen) or 'out' (gone in real life,
-  // so everyone's tools are supercharged until the game catches up). rate = how much each dig counts for right now.
-  state: CFG.giants.map(() => 'play'), rate: CFG.giants.map(() => CFG.pace.solo), q: [], au: [], pm: [CFG.pace.min, CFG.pace.max, CFG.pace.boost], dn: [], told: [], notice: '',
+  // Per pile, in game.fields order, from the World's row for it (proto.js PL): its state code (proto.js ST), what one
+  // bite counts for right now (rate), the pace (q, au, pm), whether the server calls it dug (dn), its clock, and how
+  // many people dig it across every room (dg).
+  st: [], rate: [], m0: [], q: [], au: [], pm: [CFG.pace.min, CFG.pace.max, CFG.pace.boost], dn: [], deadlines: [], told: [], notice: '',
   // the numbers that grow with the crowd: cubic metres everyone has dug in total, people on each pile right now, calls made to Congress
-  tot: 0, dg: [], calls: 0,
-  // the lobbies' dirt bomb in progress, if any: { id, i, lobby, start, hit, end } in this browser's Date.now() (see CFG.bomb);
+  tot: 0, dg: [], calls: 0, nests: 0, kills: 0,
+  // the lobbies' dirt bomb in progress here, if any: { id, i, w, lobby, start, hit, end } in this browser's Date.now() (see CFG.bomb);
   // bombs = how many have been dropped in all. While one is on, nobody digs: everything stops for the dirt storm.
   bomb: null, bombs: 0,
   storming() { const b = this.bomb, now = Date.now(); return !!b && now >= b.start && now < b.end; },
   // practice pile / testing: a bomb that only this browser sees (the dirtbomb add-on runs the show; this does the dirt)
-  fakeBomb(i = 1, lobby = null) {
-    const now = Date.now(), B = CFG.bomb, id = -now;
-    this.bomb = { id, i, lobby: lobby || CFG.lobbies[this.bombs % CFG.lobbies.length].id, start: now, hit: now + B.warnSec * 1000, end: now + B.stormSec * 1000, fake: true };
+  fakeBomb(i = 0, lobby = null) {
+    const f0 = this.fields[i];
+    if (!f0) return;
+    const now = Date.now(), B = CFG.bomb, id = -now, w = this.piles.list[i]?.w;
+    this.bomb = { id, i, w, lobby: lobby || CFG.lobbies[this.bombs % CFG.lobbies.length].id, start: now, hit: now + B.warnSec * 1000, end: now + B.stormSec * 1000, fake: true };
     this.bombs++;
     this.bus.emit('dirtBomb', { ...this.bomb, late: false });
-    setTimeout(() => { const f = this.fields[i]; if (this.bomb?.id !== id) return; const g = new DirtGrid(f.giant, i + 1); g.h.set(f.h); g.refill(f.total * B.most); f.regrow(g.toCm()); this.bus.emit('regrow', { giant: i, field: f }); }, B.warnSec * 1000);
+    setTimeout(() => { const f = this.fields[i]; if (this.bomb?.id !== id || f !== f0) return; const g = new DirtGrid(f.giant); g.h.set(f.h); g.refill(f.total * B.most); f.regrow(g.toCm()); this.bus.emit('regrow', { giant: i, w, field: f }); }, B.warnSec * 1000);
   },
-  out(i) { return this.fields[i].done || !!this.dn[i]; },   // the server has the last word on "done", and keeps it through a dropped connection: dirt never goes back up
-  // buried / dug (out in time) / lost (his clock ran out first, or he was elected)
-  status(i) { return this.out(i) ? 'dug' : this.state[i] === 'out' ? 'buried' : this.state[i] === 'in' || Date.now() >= this.deadlines[i] ? 'lost' : 'buried'; },
-  supercharged(i) { return this.state[i] === 'out' && !this.out(i); },
-  // News from the server: pace, each man's state and deadline, and every mound's health.
+  out(i) { return !!this.fields[i] && (this.fields[i].done || !!this.dn[i]); },   // the server has the last word on "done", and keeps it through a dropped connection: dirt never goes back up
+  // buried (can be dug) / dug (out) / lost (in, lost, ducked, or a deadline pile whose clock ran out) / closed (not in play)
+  status(i) {
+    if (!this.fields[i]) return 'closed';
+    if (this.out(i)) return 'dug';
+    const s = statusOfSt(this.st[i]);
+    if (s !== 'buried' || this.st[i] === ST.out) return s;
+    return this.piles.list[i]?.def.mode === 'deadline' && Date.now() >= this.deadlines[i] ? 'lost' : 'buried';
+  },
+  // out in real life: everyone's tools are supercharged until the game catches up
+  supercharged(i) { return this.st[i] === ST.out && !this.out(i); },
+  // The per-pile arrays above, from the registry (after new rows or a rebuilt pile set).
+  syncArrays() {
+    const P = this.piles, n = P.list.length;
+    P.list.forEach((p, i) => {
+      const r = P.reg.row(p.w) || {}, d = p.def, st = P.reg.st(p.w);
+      this.st[i] = st;
+      this.rate[i] = Number.isFinite(r.mul0) && r.mul0 > 0 ? r.mul0 : CFG.pace.solo;
+      this.m0[i] = Number.isFinite(r.mul0) ? r.mul0 : null;   // the server's raw tier-0 rate (0: resting or at a layer gate)
+      this.q[i] = r.q || 0; this.au[i] = !!r.au; this.dg[i] = r.dg || 0;
+      this.dn[i] = st === ST.dug || st === ST.won;
+      this.deadlines[i] = fixedDeadline ?? (r.deadlineMs || d.deadline || r.dueMs || Date.parse(d.primary) || Infinity);
+    });
+    for (const a of [this.st, this.rate, this.m0, this.q, this.au, this.dg, this.dn, this.deadlines, this.told]) a.length = Math.min(a.length, n);
+  },
+  // News from the server (hi, w): each pile's row, the pace, the crowd's totals, the bomb here, every mound's health.
   world(m, first) {
-    if (Array.isArray(m.rate)) this.rate = m.rate;
-    if (Array.isArray(m.q)) this.q = m.q;
-    if (Array.isArray(m.au)) this.au = m.au;
+    const P = this.piles;
+    if (Array.isArray(m.pl)) P.reg.applyPl(m.pl);
     if (Array.isArray(m.pm) && m.pm.length === 3) this.pm = m.pm;
-    if (Array.isArray(m.dn)) this.dn = m.dn;
-    if (Array.isArray(m.st)) this.state = m.st;
-    if (Array.isArray(m.dl) && !q.get('deadline')) this.deadlines = m.dl;
-    if (Number.isFinite(m.tot)) this.tot = m.tot;
-    if (Array.isArray(m.dg)) this.dg = m.dg;
-    if (Number.isFinite(m.calls)) this.calls = m.calls;
-    if (Number.isFinite(m.bombs)) this.bombs = m.bombs;
-    // a bomb is news once, when its id is new; the times come as "milliseconds from now" so clocks need not agree
-    if (m.bomb && m.bomb.id !== this.bomb?.id && CFG.giants[m.bomb.i]) {
-      const now = Date.now(), b = m.bomb;
-      this.bomb = { id: b.id, i: b.i, lobby: b.lobby, hit: now + b.hit, end: now + b.end, start: now + b.hit - CFG.bomb.warnSec * 1000 };
+    for (const k of ['tot', 'calls', 'nests', 'kills', 'bombs']) if (Number.isFinite(m[k])) this[k] = m[k];
+    // bombs: [{ id, w, lobby, kind, hit, end, vol }]; only one on a pile here is ours. A bomb is news once, when its id
+    // is new; the times come as "milliseconds from now" so clocks need not agree.
+    const list = Array.isArray(m.bomb) ? m.bomb : m.bomb ? [m.bomb] : [], b = list.find((x) => x && P.indexOf(x.w) >= 0);
+    if (b && b.id !== this.bomb?.id) {
+      const now = Date.now(), i = P.indexOf(b.w);
+      this.bomb = { id: b.id, i, w: b.w, lobby: b.lobby, kind: b.kind, hit: now + b.hit, end: now + b.end, start: now + b.hit - CFG.bomb.warnSec * 1000 };
       this.bus.emit('dirtBomb', { ...this.bomb, late: b.hit < CFG.bomb.warnSec * 1000 - 1500 });
-    } else if ('bomb' in m && !m.bomb && this.bomb && !this.bomb.fake) this.bomb = null;
+    } else if ('bomb' in m && !b && this.bomb && !this.bomb.fake) this.bomb = null;
     this.notice = typeof m.notice === 'string' ? m.notice : '';
-    if (m.mounds) this.lobby.apply(m.mounds, first);
+    if (m.mounds) this.lobby?.apply(m.mounds, first);
+    this.syncArrays();
+  },
+  // Reload this page onto another site (the server sent us elsewhere, or travel). Progress is saved first.
+  relocate(to, why = 'travel') {
+    if (this.started) this.save();
+    try { sessionStorage.setItem(MOVED, JSON.stringify({ from: this.site.id, to, why, start: this.started })); } catch (e) { /* private window */ }
+    const u = new URL(location.href); u.searchParams.set('site', to); location.replace(u.href);
   },
   clock(i) {
+    if (!Number.isFinite(this.deadlines[i])) return '';
     const s = Math.max(0, Math.floor((this.deadlines[i] - Date.now()) / 1000));
     return `${Math.floor(s / 86400)}d ${pad(Math.floor(s / 3600) % 24)}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
   },
-  // height of whatever you would stand on at a point: dirt if there is a pile there, else lawn / terrace / roof
-  surface(x, z) { for (const f of this.fields) if (f.inside(x, z)) return f.heightAt(x, z); return worldH(x, z); },
+  // height of whatever you would stand on at a point: dirt if there is a pile there, else the site's ground
+  // (lawn / terrace / roof at the hub). Piles are found through a coarse bucket grid, so many piles cost no more.
+  ground: groundAt(site),
+  surface(x, z) { const f = this.piles?.at(x, z); return f ? f.heightAt(x, z) : this.ground(x, z); },
   // k < 1 is a weakened dig (status effects); the server applies the same factor. The pile itself drops by the dig
   // times the current rate, but what comes back (and counts toward your next tool) is the full-strength volume.
   digAt(x, z, r, depth, k = 1, bought = false) {
     let vol = 0;
-    this.fields.forEach((f, i) => { if (f.inside(x, z) && this.status(i) === 'buried') {
+    const f = this.piles.at(x, z), i = f ? this.fields.indexOf(f) : -1;
+    if (f && this.status(i) === 'buried') {
       // same sum as the server: your share of the pile's allowed speed, multiplied up by your tool
-      const rate = this.au[i] && this.net.online ? digMul(this.q[i] || 0, this.player.toolIndex, this.pm) : this.rate[i] || 1;
-      vol += f.dig(x, z, r, depth * rate) / rate;
-      if (rate < 1) f.scuff(x, z, r, depth * (1 - rate));   // the rest of the bite, for show (CFG.feel)
-    } });
+      // Online, a layered/quota pile goes at the server's own rate (pl mul0, scaled to this tool); 0 = resting or at a
+      // layer gate: a scuff for show, nothing dug and nothing sent (W2 integration, C2's problem-5 root cause).
+      const tier = this.player.toolIndex, m0 = this.m0[i];
+      const rate = this.au[i] && this.net.online ? digMul(this.q[i] || 0, tier, this.pm)
+        : this.net.online && m0 != null ? m0 * toolShare(tier, this.pm[2]) / toolShare(0, this.pm[2]) : this.rate[i] || 1;
+      if (rate > 0) vol += f.dig(x, z, r, depth * rate) / rate;
+      if (rate < 1) f.scuff(x, z, r, depth * (1 - Math.max(0, rate)));   // the rest of the bite, for show (CFG.feel)
+    }
     if (vol > 0) { const y = this.surface(x, z); this.puff(x, y + 0.3, z, Math.min(22, 8 + r * 3), r); this.dirty = true; this.net.dig(x, z, k, bought); this.bus.emit('dig', { x, y, z, r, vol, tier: this.player.toolIndex, tool: CFG.tools[this.player.toolIndex] }); }
     return vol;
   },
@@ -104,13 +149,12 @@ const game = {
   remoteBite(r, tool) {
     if (this.storming()) return;
     const x = r.pos.x + Math.sin(r.yaw) * tool.reach, z = r.pos.z + Math.cos(r.yaw) * tool.reach;
-    this.fields.forEach((f, i) => {
-      if (!f.inside(x, z) || this.status(i) !== 'buried' || f.heightAt(x, z) - f.floorAt(x, z) < 0.2) return;
-      f.scuff(x, z, tool.r, tool.depth * 0.8);
-      const y = this.surface(x, z);
-      if (r.avatar) this.puff(x, y + 0.3, z, Math.min(10, 4 + tool.r), tool.r);
-      this.bus.emit('remoteDig', { x, y, z, tier: r.tier, tool, near: !!r.avatar });
-    });
+    const f = this.piles.at(x, z), i = f ? this.fields.indexOf(f) : -1;
+    if (!f || this.status(i) !== 'buried' || f.heightAt(x, z) - f.floorAt(x, z) < 0.2) return;
+    f.scuff(x, z, tool.r, tool.depth * 0.8);
+    const y = this.surface(x, z);
+    if (r.avatar) this.puff(x, y + 0.3, z, Math.min(10, 4 + tool.r), tool.r);
+    this.bus.emit('remoteDig', { x, y, z, tier: r.tier, tool, near: !!r.avatar });
   },
   // A burst of n clods. `color` (optional) tints them: water, paper, confetti.
   puff(x, y, z, n, spread = 1, color = null) {
@@ -124,11 +168,18 @@ const game = {
     }
     clodMesh.instanceColor.needsUpdate = true; clodsLive = 1;
   },
-  // Online, the server keeps the dirt, the mounds and your total; the browser only remembers who you are.
+  // Online, the server keeps the dirt, the mounds and your total; the browser only remembers who you are and how far
+  // each pile was when you last saw it (by pile id, so other sites' piles keep theirs).
   save() {
-    if (this.over || !this.player) return;
-    const p = this.player, d = { v: 2, char: p.char, name: p.name, seen: Date.now(), pct: this.fields.map((f) => f.progress) };
-    if (this.solo) { d.dug = p.dug; d.dirt = {}; d.mounds = this.lobby.save(); for (const f of this.fields) d.dirt[f.giant.id] = f.save(); }
+    if (!this.player) return;
+    const p = this.player, pct = { ...(saved?.pct || {}) };
+    for (const x of this.piles.list) pct[x.id] = x.field.progress;
+    const d = { v: 3, char: p.char, name: p.name, seen: Date.now(), site: this.site.id, pct };
+    if (this.solo) {
+      d.dug = p.dug; d.dirt = { ...(saved?.dirt || {}) }; d.mounds = { ...(saved?.mounds || {}), [this.site.id]: this.lobby.save() };
+      for (const x of this.piles.list) d.dirt[x.id] = x.field.save();
+    }
+    saved = d;
     try { localStorage.setItem(SAVE, JSON.stringify(d)); } catch (e) { /* private window */ }
   },
 };
@@ -157,22 +208,38 @@ function stepClods(dt) {
   clodMesh.instanceMatrix.needsUpdate = true;
 }
 
-let saved = null;
+let saved = null;   // game.save() above reads and updates it
 try { saved = JSON.parse(localStorage.getItem(SAVE) || 'null'); } catch (e) { /* ignore */ }
-if (saved && (saved.v !== 2 || Array.isArray(saved.mounds))) saved = null;   // older practice saves do not fit
-game.lastVisit = saved && saved.seen ? { seen: saved.seen, pct: saved.pct || [] } : null;   // for a welcome back
+// v:2 kept progress by the pile's position in the list (0 Chuck, 1 Hakeem); its practice dirt and mounds are dropped
+if (saved && saved.v === 2) {
+  const pct = {};
+  (Array.isArray(saved.pct) ? saved.pct : []).forEach((v, i) => { const id = PILES.find((p) => p.w === i)?.id; if (id && Number.isFinite(v)) pct[id] = v; });
+  saved = { v: 3, char: saved.char, name: saved.name, seen: saved.seen, pct, dug: saved.dug };
+}
+if (saved && (saved.v !== 3 || typeof saved !== 'object')) saved = null;
+if (saved && (typeof saved.pct !== 'object' || !saved.pct || Array.isArray(saved.pct))) saved.pct = {};
+// for a welcome back: pct is filled in game.fields order whenever the piles here are built (byId keeps every pile's)
+game.lastVisit = saved && saved.seen ? { seen: saved.seen, byId: { ...saved.pct }, pct: [] } : null;
+let moved = null;   // this page was reloaded onto this site by relocate(): { from, to, why, start }
+try { moved = JSON.parse(sessionStorage.getItem(MOVED) || 'null'); sessionStorage.removeItem(MOVED); } catch (e) { /* ignore */ }
+if (moved && moved.to !== site.id) moved = null;
 
 // Start every download now, all at once; the awaits further down find them already on their way.
 const roster = CFG.people.slice();
 let who = roster.indexOf(saved?.char);
 if (who < 0) who = Math.floor(Math.random() * roster.length);
-const bustUrl = (id) => `/models/world/${id}.glb?v=2`;   // v: raise it whenever tools/models/busts.py output changes (the files are cached for a day under the same name)
-for (const f of ['world/capitol', 'world/lobby_mound', 'world/briefcase', 'tools/shovel']) load(`/models/${f}.glb`);
-for (const g of CFG.giants) load(bustUrl(g.id));
+for (const u of preloads(site)) load(u);
+for (const f of ['world/lobby_mound', 'world/briefcase', 'tools/shovel']) load(`/models/${f}.glb`);
+// The piles this site has, as the World would make them, until the server's own arrive: under ?solo for good, online
+// as the warm-up piles you can dig while the connection opens (src/piles/mock.js).
+const boot = mockHi(site.id, Date.now(), { solo: game.solo, deadlineSecs: q.get('deadline') });
+const reg = new Registry(site.id);
+reg.setDefs(boot.piles); reg.applyPl(boot.pl); reg.setSites(boot.sites);
+pileset.preload(reg.here().map(viewOf));
 load(`/models/${roster[who]}.glb`, { alpha: true });
 // signs are drawn with these; a font that stalls is not worth waiting more than a few seconds for
 const fontsReady = Promise.race([Promise.all(['20px "Rubik Dirt"', '20px Silkscreen', 'bold 20px Silkscreen'].map((f) => document.fonts.load(f))).catch(() => {}), new Promise((r) => setTimeout(r, 3000))]);
-const LOADING = ['trucking in 54,000 cubic metres of dirt...', 'burying the leadership...', 'briefing the lobbyists...', 'sharpening one (1) shovel...', 'asking them nicely one last time...'];
+const LOADING = ['trucking in the dirt...', 'burying the leadership...', 'briefing the lobbyists...', 'sharpening one (1) shovel...', 'asking them nicely one last time...'];
 let loadI = 0;
 const loadTimer = setInterval(() => { $('loading').textContent = LOADING[loadI++ % LOADING.length]; }, 900);
 
@@ -279,111 +346,27 @@ function debugKey(code) {
 // ---- build everything
 const hud = game.hud = new Hud(game);
 const net = game.net = new Net(game);
-await buildWorld(scene);
+const built = await buildSite(game, site);
 let scenery = null;
-const sceneryDone = buildScenery(game).then((s) => { scenery = s; });   // dressing arrives when it is ready; the game does not wait for it
-// Over a man, a pile's floor is where the server lets you stand on him (shared/grid.js: a cylinder for the head, an
-// ellipse for the shoulders), and both are wider than he is. The pile draws a bare cell just under its floor, which
-// over him made a brown lid with skirts round his head, neck and chest. Those cells are drawn just under the dirt next
-// to them instead, or at the ground once none is left there, so the sheet runs on through him out of sight.
-// Only what is drawn changes: where you can stand is untouched.
-function tuckUnderGiant(f) {
-  const n = f.n, over = [], ground = [], draw = f.refresh;
-  for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) {
-    const k = j * n + i, w = worldH(f.x0 + i * f.cell, f.z0 + j * f.cell);
-    if (f.floor[k] > w + 1) { over.push(k); ground.push(w - 0.4); }
-  }
-  const near = [-n - 1, -n, -n + 1, -1, 1, n - 1, n, n + 1];
-  f.refresh = function () {
-    draw.call(this);
-    const p = this.mesh.geometry.attributes.position; let any = false;
-    for (let a = 0; a < over.length; a++) {
-      const k = over[a];
-      if (this.h[k] - this.floor[k] >= 0.05) continue;
-      let y = Infinity;
-      for (const d of near) if (this.h[k + d] - this.floor[k + d] >= 0.05) y = Math.min(y, this.top(k + d) - 0.3);
-      p.setY(k, y === Infinity ? ground[a] : Math.min(y, this.floor[k] - 0.4)); any = true;
-    }
-    if (any) this.mesh.geometry.computeVertexNormals();
-  };
-  f.refresh();
-}
-CFG.giants.forEach((g, i) => { const f = new DirtField(g, i + 1); tuckUnderGiant(f); if (game.solo && saved?.dirt) f.restore(saved.dirt[g.id]); f.shown = f.progress; game.fields.push(f); scene.add(f.mesh); });
-for (const [i, g] of CFG.giants.entries()) {
-  const m = await model(bustUrl(g.id));
-  let root;
-  if (m) root = m.root;
-  else { root = new THREE.Mesh(new THREE.BoxGeometry(22, CFG.giant.height, 9), ps1ify(new THREE.MeshLambertMaterial({ color: 0x223355 }))); root.geometry.translate(0, CFG.giant.height / 2, 0); }
-  root.position.set(g.x, CFG.giant.baseY, g.z);
-  scene.add(root);
-  // his own sign, floating over his head: name, how far out he is, and his clock
-  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 96;
-  const tex = new THREE.CanvasTexture(cv); tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.colorSpace = THREE.SRGBColorSpace;
-  const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, fog: false }));
-  sign.scale.set(36, 13.5, 1); sign.position.set(g.x, CFG.giant.baseY + CFG.giant.height + 11, g.z);
-  scene.add(sign);
-  const gi = { cfg: g, root, head: root.getObjectByName('Head'), sign, cv, tex, last: '' };
-  game.giants.push(gi);
-  portrait(gi, hud.face(g.id));
-}
-// His face for the HUD, photographed off the real model so it changes when the model does.
-function portrait(gi, cv) {
-  const S = cv.width, rt = new THREE.WebGLRenderTarget(S, S), tmp = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 1, 400);
-  gi.root.updateMatrixWorld(true);
-  const parent = gi.root.parent, box = new THREE.Box3().setFromObject(gi.head || gi.root), c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
-  if (!gi.head) { c.y = box.max.y - 5; size.set(9, 9, 9); }
-  tmp.background = new THREE.Color(0x4f7fb5);
-  const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(0.5, 0.6, 1);
-  tmp.add(new THREE.HemisphereLight(0xffffff, 0x554433, 1.5), sun, gi.root);
-  cam.position.set(c.x, c.y + size.y * 0.05, c.z + size.z / 2 + Math.max(size.x, size.y) * 0.62 / Math.tan(15 * Math.PI / 180));
-  cam.lookAt(c);
-  const keep = snap.value.clone(), px = new Uint8Array(S * S * 4);
-  snap.value.set(S / 2, S / 2);
-  renderer.setRenderTarget(rt); renderer.render(tmp, cam); renderer.readRenderTargetPixels(rt, 0, 0, S, S, px); renderer.setRenderTarget(null);
-  snap.value.copy(keep); parent.add(gi.root); rt.dispose();
-  const x = cv.getContext('2d'), img = x.createImageData(S, S);
-  for (let row = 0; row < S; row++) for (let k = 0; k < S * 4; k++) {   // flip upright, and from linear light to screen colour
-    const v = px[(S - 1 - row) * S * 4 + k];
-    img.data[row * S * 4 + k] = k % 4 === 3 ? 255 : Math.round(255 * Math.pow(v / 255, 1 / 2.2));
-  }
-  x.putImageData(img, 0, 0);
-}
-function drawSigns() {
-  game.giants.forEach((gi, i) => {
-    const st = game.status(i), pct = Math.min(100, game.fields[i].progress / CFG.dirt.doneAt * 100);
-    const text = st === 'dug' ? 'DUG OUT' : st === 'lost' ? 'TOO LATE' : game.supercharged(i) ? "HE'S OUT! DIG!" : game.clock(i);
-    // the last day runs red, the last hour flashes
-    const left = game.deadlines[i] - Date.now(), hot = st === 'buried' && !game.supercharged(i) && left < 86400e3, flash = hot && left < 3600e3 && Math.floor(game.time * 2) % 2 === 0;
-    const key = text + pctText(pct) + hot + flash;
-    if (key === gi.last) return;
-    gi.last = key;
-    const c = gi.cv.getContext('2d'), W = 256, col = st === 'dug' ? '#5fd07a' : st === 'lost' ? '#ff5a4f' : flash ? '#ffffff' : hot ? '#ff5a4f' : '#ffc21a';
-    c.clearRect(0, 0, W, 96);
-    c.fillStyle = '#14110d'; c.fillRect(0, 0, W, 96);
-    c.fillStyle = col; c.fillRect(0, 0, W, 4); c.fillRect(0, 92, W, 4);
-    c.textBaseline = 'middle';
-    c.fillStyle = '#ead9b0'; c.font = `24px ${FONT.big}`; c.textAlign = 'left'; c.fillText(gi.cfg.name, 12, 20);
-    c.fillStyle = col; c.font = `bold 16px ${FONT.px}`; c.textAlign = 'right'; c.fillText(st === 'dug' ? '100%' : pctText(pct), W - 12, 20);
-    // the bar: hazard stripes for what has been dug away
-    c.fillStyle = '#ead9b0'; c.fillRect(10, 34, W - 20, 16);
-    c.fillStyle = '#3a2a18'; c.fillRect(12, 36, W - 24, 12);
-    const fill = Math.round((W - 24) * pct / 100);
-    if (fill > 0) {
-      c.save(); c.beginPath(); c.rect(12, 36, Math.max(2, fill), 12); c.clip();
-      c.fillStyle = col; c.fillRect(12, 36, W, 12);
-      c.fillStyle = '#14110d'; for (let x = 0; x < W + 20; x += 12) { c.beginPath(); c.moveTo(x, 36); c.lineTo(x + 5, 36); c.lineTo(x - 7, 48); c.lineTo(x - 12, 48); c.fill(); }
-      c.restore();
-    }
-    let px = 28;
-    do { c.font = `bold ${px}px ${FONT.px}`; } while (c.measureText(text).width > W - 16 && (px -= 2) > 14);
-    c.fillStyle = col; c.textAlign = 'center'; c.fillText(text, W / 2, 72);
-    gi.tex.needsUpdate = true;
-  });
-}
+const sceneryDone = built.scenery.then((s) => { scenery = s; });   // dressing arrives when it is ready; the game does not wait for it
+// The piles: pileset.js (C2) builds what you see; the facade keeps game.fields / game.giants in step with the
+// registry and rebuilds them when the server's piles here differ from the ones we have.
+const piles = game.piles = new Piles(game, reg, pileset.build);
+piles.onDispose = (old) => pileset.dispose(game, old);
+// The placards on the HUD (one per pile) belong to hud.js (C6), which rebuilds them on every `piles` event.
+game.bus.on('piles', ({ list }) => {
+  if (game.lastVisit) game.lastVisit.pct = list.map((p) => game.lastVisit.byId[p.id] || 0);
+  game.syncArrays();
+});
+piles.sync();
+if (game.solo && saved?.dirt) for (const p of piles.list) { p.field.restore(saved.dirt[p.id]); p.field.shown = p.field.progress; }
+game.world(boot, true);
+await piles.ready;
 await fontsReady;
 const lobby = game.lobby = new Lobby(game);
-await lobby.build(game.solo ? saved?.mounds : null);
+await lobby.build(game.solo ? saved?.mounds?.[site.id] : null);
 const player = game.player = new Player(game);
+player.pos.set(site.spawn.x, 0, site.spawn.z);
 const plugins = await loadPlugins(game);
 
 // ---- start screen: who you are
@@ -412,20 +395,26 @@ showCode();
 $('copycode').onclick = () => navigator.clipboard?.writeText(fmtCode(net.code)).then(() => { $('copycode').textContent = 'copied'; }).catch(() => {});
 // Pass it on: the phone's own share sheet where there is one, the clipboard otherwise.
 const share = (btn) => {
-  const url = location.origin + location.pathname, text = player.dug >= 1 ? `I have dug ${Math.floor(player.dug).toLocaleString()} cubic metres to get Chuck and Hakeem out. Grab a shovel.` : 'Chuck and Hakeem are buried at the Capitol and will not leave. Grab a shovel.';
+  const url = location.origin + location.pathname, text = (player.dug >= 1 ? `I have dug ${Math.floor(player.dug).toLocaleString()} cubic metres. ` : '') + 'Chuck and Hakeem won\'t leave, and more senators are buried in their home states. Grab a shovel.';
   if (navigator.share) navigator.share({ title: document.title, text, url }).catch(() => {});
   else navigator.clipboard?.writeText(`${text} ${url}`).then(() => { btn.textContent = 'link copied'; }).catch(() => {});
 };
 game.share = share;
 $('sharestart').onclick = () => share($('sharestart'));
-$('shareend').onclick = () => share($('shareend'));
-$('lookaround').onclick = () => { $('end').hidden = true; game.looking = true; lock(); };   // the dig is settled, but you may still walk the grounds
 $('menubtn').onclick = () => { document.exitPointerLock?.(); clearInput(); $('play').textContent = 'Keep digging'; $('start').hidden = false; };
-// the server's word on each man, before the socket is even open (the start screen no longer prints it)
+// the server's word on each pile here, before the socket is even open, so a sign never shows a clock for a pile
+// already settled. /api/status v2 lists piles as { w, st, done, deadline } (fields it lacks are left alone).
 const crowdLine = () => fetch(at('/api/status')).then((r) => r.json()).then((s) => {
-  if (!(s.online >= 0)) return;
-  // the server's word on each man, before the socket is even open, so the placard never shows a clock for someone already out
-  if (Array.isArray(s.giants) && s.giants.length === CFG.giants.length && !game.net.everOnline) { game.dn = s.giants.map((x) => !!x.done); game.state = s.giants.map((x) => x.state); if (!q.get('deadline')) game.deadlines = s.giants.map((x) => Date.parse(x.deadline)); }
+  if (!(s.online >= 0) || game.net.everOnline || (s.v ?? 1) < 2 || !Array.isArray(s.piles)) return;
+  for (const e of s.piles) {
+    if (!e || piles.indexOf(e.w) < 0) continue;
+    const f = {};
+    if (Number.isInteger(e.st)) f.st = e.st; else if (e.done) f.st = ST.dug;
+    const dl = Number.isFinite(e.deadlineMs) ? e.deadlineMs : Date.parse(e.deadline);
+    if (Number.isFinite(dl)) f.deadlineMs = dl;
+    reg.patch(e.w, f);
+  }
+  game.syncArrays();
 }).catch(() => {});
 if (!game.solo) { crowdLine(); const iv = setInterval(() => (game.started ? clearInterval(iv) : crowdLine()), 10000); }
 clearInterval(loadTimer);
@@ -438,32 +427,16 @@ $('play').onclick = () => {
     return;
   }
   game.started = true; $('start').hidden = true; $('hud').hidden = false; resize();
-  // newcomers do not all stand on one spot, and you start out facing the man whose clock runs out first
+  // newcomers do not all stand on one spot, and you start out facing the pile here whose clock runs out first
+  // (or the site's first slot when nothing here can be dug)
   player.pos.x += (Math.random() - 0.5) * 30; player.pos.z += (Math.random() - 0.5) * 10;
-  const open = CFG.giants.map((g, i) => i).filter((i) => game.status(i) === 'buried').sort((a, b) => game.deadlines[a] - game.deadlines[b])[0] ?? 1, to = CFG.giants[open];
+  const open = game.fields.map((f, i) => i).filter((i) => game.status(i) === 'buried').sort((a, b) => game.deadlines[a] - game.deadlines[b])[0];
+  const to = open !== undefined ? game.giants[open].cfg : site.slots?.[0] || { x: 0, z: 0 };
   player.camYaw = player.yaw = Math.atan2(to.x - player.pos.x, to.z - player.pos.z); player.camPitch = innerWidth > innerHeight ? -0.08 : 0.12;   // low enough that his head and clock are in the first frame
   game.save(); if (!game.solo) net.connect(); lock(); game.bus.emit('start');
+  if (moved?.why === 'bounced') hud.toast(`${siteOf(moved.from).name} IS NOT OPEN\nyou are at ${site.name}`, 6, 2);
 };
-if (q.has('autostart')) $('play').onclick();
-
-function finish() {
-  const st = game.giants.map((_, i) => game.status(i)), out = st.filter((s) => s === 'dug').length;
-  const won = out === st.length && lobby.moundsLeft === 0;
-  game.over = won ? 'won' : 'lost';
-  for (const k in player.fx) player.fx[k] = 0;
-  player.deductible = 0;
-  document.exitPointerLock?.();
-  $('end').hidden = false;
-  $('endstat').textContent = `You moved ${Math.floor(player.dug).toLocaleString()} cubic metres, finishing on the ${player.toolCfg.name.toLowerCase()}.`;
-  $('endtitle').textContent = won ? 'DUG OUT' : out ? 'ONE OUT, ONE IN' : 'TOO LATE';
-  $('endtext').textContent = won ? 'Every mound is gone and both of them are out. New leadership it is.'
-    : out ? `${CFG.giants[st.indexOf('dug')].name} was dug out in time. ${CFG.giants[st.indexOf('lost')]?.name || 'The lobbies'} held on.`
-      : 'Time ran out. They are still stuck in there, and now it is official.';
-  if (won) localStorage.removeItem(SAVE);
-  game.bus.emit('over', { won, out, status: st });
-}
-// The switch can reopen a man after "too late" was called (his date moved, or he is out in real life).
-function resume() { game.over = null; game.looking = false; $('end').hidden = true; }
+if (q.has('autostart') || moved?.start) $('play').onclick();
 
 // ---- loop
 const clock = new THREE.Clock();
@@ -481,37 +454,29 @@ function frame(dt) {
       // shared milestones, so the whole crowd sees the pile going down
       game.fields.forEach((f) => { for (const [at, msg] of MILESTONES) if (f.shown < at && f.progress >= at) { hud.toast(`${f.giant.name}: ${msg}`, 4); game.bus.emit('milestone', { giant: f.giant, at, msg }); } f.shown = f.progress; });
       game.giants.forEach((gi, i) => { const sup = game.supercharged(i); if (sup && !game.told[i]) hud.toast(`${gi.cfg.name} IS OUT IN REAL LIFE\nsupercharged tools: finish the job`, 6); game.told[i] = sup; });
-      const st = game.giants.map((_, i) => game.status(i));
       game.giants.forEach((gi, i) => {
-        // the moment one of them comes out, or his clock runs out, is the biggest thing that happens here: say so
-        const name = gi.cfg.name, other = game.giants[1 - i], left = (game.deadlines[i] - Date.now()) / 1000;
-        if (gi.was && st[i] !== gi.was) {
-          if (st[i] === 'dug') {
-            hud.toast(`${name} IS OUT\nthe country dug him out`, 8, 4);
+        // the moment one of them comes out, or a deadline pile's clock runs out, is the biggest thing that happens here: say so
+        const st = game.status(i), name = gi.cfg.name, left = (game.deadlines[i] - Date.now()) / 1000, w = piles.list[i]?.w;
+        if (gi.was && st !== gi.was) {
+          if (st === 'dug') {
+            hud.toast(`${name} IS OUT\ndug out by the whole country`, 8, 4);
             for (let k = 0; k < 6; k++) game.puff(gi.cfg.x + Math.cos(k) * 16, game.surface(gi.cfg.x, gi.cfg.z + 20) + 2, gi.cfg.z + 14 + Math.sin(k) * 10, 20, 6);
             game.shake = Math.max(game.shake, 1.2); player.avatar.cheer(4);
-          } else if (st[i] === 'lost') hud.toast(`TOO LATE: ${name} IS IN` + (other && game.status(1 - i) === 'buried' ? `\n${other.cfg.name} is still buried. keep digging.` : ''), 8, 4);
-          game.bus.emit('giant', { i, giant: gi.cfg, status: st[i], was: gi.was });
-        } else if (!gi.was && st[i] === 'dug') gi.root.visible = false;   // he was already gone when you arrived
-        if (st[i] === 'buried' && !game.supercharged(i)) for (const [secs, word] of [[86400, '24 HOURS'], [3600, 'ONE HOUR'], [600, 'TEN MINUTES']]) {
-          if (gi.left > secs && left <= secs) { hud.toast(`${name}: ${word} LEFT\ncall someone`, 6, 2); game.bus.emit('clock', { i, giant: gi.cfg, secs }); }
+          } else if (st === 'lost') hud.toast(`TOO LATE: ${name} IS IN`, 8, 4);
+          game.bus.emit('giant', { i, w, giant: gi.cfg, status: st, was: gi.was });
+        } else if (!gi.was && st === 'dug') gi.root.visible = false;   // he was already gone when you arrived
+        // the countdown toasts are for piles that live by one clock (vote piles); a senator's layer dates are on his board
+        if (st === 'buried' && !game.supercharged(i) && piles.list[i]?.def.mode === 'deadline') for (const [secs, word] of [[86400, '24 HOURS'], [3600, 'ONE HOUR'], [600, 'TEN MINUTES']]) {
+          if (gi.left > secs && left <= secs) { hud.toast(`${name}: ${word} LEFT\ncall someone`, 6, 2); game.bus.emit('clock', { i, w, giant: gi.cfg, secs }); }
         }
-        gi.was = st[i]; gi.left = left;
+        gi.was = st; gi.left = left;
       });
-      // over when nobody is left to dig for: all out and the mounds gone, or every clock has been settled
-      if (!game.over && (st.every((s) => s === 'dug') ? lobby.moundsLeft === 0 : st.every((s) => s !== 'buried'))) finish();
     }
   } else if (player.body) { player.avatar.update(dt, { pos: player.pos, yaw: player.yaw, moving: false, digging: false, speed: 0, far: 5 }); if (!game.started) player.camYaw += dt * 0.25; }
-  if ((clockT += dt) > 0.5) { clockT = 0; drawSigns(); if (game.over === 'lost' && game.giants.some((_, i) => game.status(i) === 'buried')) resume(); }
+  if ((clockT += dt) > 0.5) { clockT = 0; pileset.drawSigns(game); }
   net.update(dt);
-  for (const f of game.fields) { f.growStep(dt); f.slump(dt); f.refreshIfStale(); }
+  pileset.update(game, dt);
   stepClods(dt);
-  for (const g of game.giants) {
-    if (g.head) g.head.rotation.y = Math.sin(game.time * 0.35 + g.cfg.x) * 0.35 + (g.turn || 0);   // g.turn / g.nod: add-ons make him look round or flinch
-    if (g.head) g.head.rotation.x = g.nod || 0;
-    // a man who has been dug out floats off like a parade balloon
-    if (g.was === 'dug' && g.root.visible) { g.root.position.y += dt * (g.root.position.y < CFG.giant.baseY + 28 ? 2.5 : 9); g.root.rotation.y += dt * 0.8; if (g.root.position.y > 420) g.root.visible = false; }   // slowly at first, so you can turn and look
-  }
   if (player.body) { if (!game.started) player.pos.y = game.surface(player.pos.x, player.pos.z); player.placeCamera(camera, game.started ? 0 : 5.2); }
   scenery?.update(dt);
   plugins.update(dt);
@@ -522,7 +487,7 @@ function frame(dt) {
   renderer.render(scene, camera);
 }
 game.frame = frame;   // tests can drive time by hand: game.testInput = {...}; game.frame(1 / 30)
-drawSigns();
+pileset.drawSigns(game);
 // ?capture: nothing moves unless a script calls game.frame(dt), so a recording can be stepped one exact frame at a time
 // Never more than 60 frames a second (a 120 Hz phone would do twice the work for nothing), and a slow phone digs at the same speed as a fast one.
 let lastT = 0;

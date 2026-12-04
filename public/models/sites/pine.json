@@ -1,0 +1,18 @@
+{
+  "id": "pine",
+  "class": "kit",
+  "title": "PINE",
+  "use": ["ny", "pa", "ct", "oh"],
+  "frame": "metres; y up; x to the right; the front faces +z; origin at the base centre on the ground",
+  "tris": 96,
+  "kb": 9.9,
+  "swatches": 3,
+  "colours": 13,
+  "min": [-3.06, 0.0, -3.31],
+  "max": [3.4, 14.0, 3.31],
+  "nodes": ["Pine"],
+  "built": {
+    "script": "tools/models/sites/kit.py",
+    "blender": "5.2.3 LTS"
+  }
+}

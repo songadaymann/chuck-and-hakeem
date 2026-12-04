@@ -1,0 +1,11 @@
+/* Watch mode (watch.js): one small panel, bottom left, out of the way of the tour. */
+#watchbox { position: fixed; left: 12px; bottom: 12px; z-index: 20; max-width: min(320px, 70vw); padding: 10px 12px;
+  border: 3px solid #14110d; background: #14110dd9; color: #fff; box-shadow: 4px 4px 0 #000; font: 13px/1.3 Silkscreen, monospace; pointer-events: auto; }
+#watchbox b { display: block; font: 400 20px/1.1 "Rubik Dirt", Impact, sans-serif; color: #ffc21a; }
+#watchbox .wn { display: block; opacity: .85; margin: 2px 0 6px; }
+#watchbox ul { list-style: none; margin: 0 0 8px; padding: 0; }
+#watchbox li { display: flex; justify-content: space-between; gap: 12px; }
+#watchbox li em { font-style: normal; color: #ffc21a; }
+#watchbox .wgo { display: inline-block; padding: 5px 9px; border: 2px solid #14110d; background: #ffc21a; color: #14110d; text-decoration: none; }
+#watchbox .wgo:hover, #watchbox .wgo:focus-visible { background: #fff; outline: none; }
+@media (max-width: 700px) { #watchbox { font-size: 11px; padding: 8px 10px; } #watchbox b { font-size: 16px; } }

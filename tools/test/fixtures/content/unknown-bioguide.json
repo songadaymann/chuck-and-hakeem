@@ -1,0 +1,2 @@
+{ "why": "a bioguide id that is in neither the phone book nor KNOWN_FORMER", "expect": "unknown bioguide Z999999",
+  "ops": [{ "file": "people/hakeem-capitol.json", "path": ["bioguide"], "set": "Z999999" }] }

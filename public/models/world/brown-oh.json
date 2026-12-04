@@ -1,0 +1,187 @@
+{
+ "id": "brown-oh",
+ "name": "brown-oh",
+ "variant": null,
+ "node": "Brown",
+ "about": "Written by tools/models/busts.py from tools/models/heads/brown-oh.json. glTF axes, metres: x = his left, y = up from the ground he stands on (the game adds CFG.giant.baseY), z = toward his front.",
+ "built": {
+  "blender": "5.2.3 LTS",
+  "script": "tools/models/busts.py",
+  "tex": 256
+ },
+ "glb": {
+  "file": "brown-oh.glb",
+  "sha256": "8534bb176b00e0d6bc30431519285b4defe2dadbbf6e22c77661deeb03619879",
+  "rev": "8534bb17",
+  "bytes": 165448,
+  "tris": 4406,
+  "nodes": {
+   "Brown": {
+    "tris": 1456,
+    "verts": 1338
+   },
+   "Head": {
+    "tris": 2694,
+    "verts": 1472
+   },
+   "Arm_L": {
+    "tris": 128,
+    "verts": 177
+   },
+   "Arm_R": {
+    "tris": 128,
+    "verts": 177
+   }
+  }
+ },
+ "box": {
+  "min": [
+   -11.024,
+   0.0,
+   -5.382
+  ],
+  "max": [
+   10.994,
+   36.0,
+   11.6
+  ]
+ },
+ "head": {
+  "pivot": [
+   0.0,
+   25.231,
+   -0.0
+  ],
+  "width": 10.19,
+  "crown": 36.0,
+  "nod": [
+   -0.6,
+   0.3
+  ],
+  "turn": 1.05
+ },
+ "face": {
+  "jaw": 23.48,
+  "nose": 28.22,
+  "noseFwd": 6.55,
+  "eye": 31.33,
+  "eyeIs": "estimate: 40% of the way from the nose tip to the crown"
+ },
+ "shoulders": {
+  "width": 22.02,
+  "ridge": 24.5
+ },
+ "standing": {
+  "head": {
+   "mean": -0.78,
+   "lowest": -6.09
+  },
+  "shoulders": {
+   "mean": -2.04,
+   "lowest": -24.0,
+   "highest": 9.81
+  },
+  "spots": 148,
+  "uncovered": 8,
+  "map": [
+   "                        ",
+   "         ooooooo        ",
+   "     a-.8a----a8---     ",
+   "  o-..+8a--..--a8---ao  ",
+   " ob.+++9--....--8-----  ",
+   " ca.+++9-......-9baa--b ",
+   " #b.++.9-......-9bbbaab ",
+   "  #-+.-7--.....-8ccbbbo ",
+   "   ##d-aa--....edddcc   ",
+   "     ##dcfa-..-5d##     ",
+   "          oooooo        ",
+   "           ooo          "
+  ]
+ },
+ "neck": {
+  "outside": 0,
+  "checks": [
+   [
+    0,
+    0,
+    0,
+    0.0
+   ],
+   [
+    0,
+    -0.6,
+    0,
+    0.0
+   ],
+   [
+    0,
+    0.3,
+    0,
+    0.0
+   ],
+   [
+    1.1,
+    0,
+    0,
+    0.0
+   ],
+   [
+    -1.1,
+    0,
+    0,
+    0.0
+   ],
+   [
+    1.1,
+    -0.6,
+    0,
+    0.0
+   ],
+   [
+    -1.1,
+    -0.6,
+    0,
+    0.0
+   ],
+   [
+    1.1,
+    0.3,
+    0,
+    0.0
+   ],
+   [
+    -1.1,
+    0.3,
+    0,
+    0.0
+   ]
+  ],
+  "note": "[turn, nod, points of the funnel outside the body, how far]; 0 outside is the bar for a new head"
+ },
+ "atlas": {
+  "cover": 0.693,
+  "colours": 256
+ },
+ "far": {
+  "file": "brown-oh_far.glb",
+  "tris": 440,
+  "bytes": 25504,
+  "tex": 64
+ },
+ "bobble": {
+  "file": "brown-oh_bobble.glb",
+  "tris": 4214,
+  "bytes": 153872,
+  "height": 24.58,
+  "pivot": [
+   0.0,
+   12.615,
+   -0.0
+  ]
+ },
+ "facePng": {
+  "file": "brown-oh_face.png",
+  "size": 96
+ },
+ "matchesShipped": null
+}

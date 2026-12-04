@@ -23,13 +23,20 @@
     "bindings": [
       { "name": "WORLD", "class_name": "World" },
       { "name": "ROOM", "class_name": "Room" },
-      { "name": "PLAYERS", "class_name": "Players" }
+      { "name": "PLAYERS", "class_name": "Players" },
+      { "name": "DESK", "class_name": "Desk" },
+      { "name": "LOCALS", "class_name": "Locals" }
     ],
     // A room with anyone in it never sleeps, so waiting for it to (the default: up to five minutes of old rooms
     // talking to a new Worker) buys nothing. A deploy is one clean blip: everyone reconnects within a few seconds.
     "code_update_strategy": { "mode": "immediate" }
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["World", "Room", "Players"] }],
+  // v2 (the R0 deploy) adds two empty classes. Cloudflare cannot roll back across an applied migration, so after R0
+  // the rollback build is the R0 build (RUNBOOK.md).
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["World", "Room", "Players"] },
+    { "tag": "v2", "new_sqlite_classes": ["Desk", "Locals"] }
+  ],
   // Keep our own log lines and errors, but not one log event per message: at this message volume that would cost far more than the game.
   "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } }
 }

@@ -1,0 +1,19 @@
+{
+  "st": "MI",
+  "name": "Michigan",
+  "registration": {
+    "text": "Postmarked at least 15 days before the election; or delivered in person to your city or township clerk by 8 p.m. on Election Day. If you are registering within 14 days of an election, you must provide residency verification to be eligible for that election.",
+    "daysBefore": null,
+    "form": "national mail form",
+    "srcUpdated": "2024-09-17",
+    "src": [
+      "https://www.eac.gov/sites/default/files/eac_assets/1/6/Federal_Voter_Registration_ENG.pdf"
+    ],
+    "asOf": "2026-12-02",
+    "ok": {
+      "by": "jonathan",
+      "at": "2026-12-03"
+    }
+  },
+  "primary": null
+}

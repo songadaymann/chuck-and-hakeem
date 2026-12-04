@@ -1,0 +1,115 @@
+{
+  "id": "blumenthal-ct",
+  "piles": [
+    {
+      "id": "blumenthal-ct",
+      "w": 7
+    }
+  ],
+  "name": "Richard Blumenthal",
+  "short": "BLUMENTHAL",
+  "state": "CT",
+  "chamber": "senate",
+  "party": "D",
+  "bioguide": "B001277",
+  "head": "public/models/world/blumenthal-ct.glb",
+  "primary": {
+    "date": "2028-08-08",
+    "inferred": true,
+    "text": "NOT SET YET. CONNECTICUT'S RULE IS THE SECOND TUESDAY IN AUGUST.",
+    "src": [
+      "https://en.wikipedia.org/wiki/2028_United_States_Senate_elections"
+    ],
+    "ok": {
+      "by": "jonathan",
+      "at": "2026-12-03"
+    }
+  },
+  "facts": [
+    {
+      "k": "status",
+      "text": "SENATOR SINCE 2011. SEAT UP IN 2028.",
+      "src": [
+        "https://en.wikipedia.org/wiki/2028_United_States_Senate_elections"
+      ],
+      "asOf": "2026-12-02",
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
+    },
+    {
+      "k": "plans",
+      "text": "SAID ON 2026-11-04 HE LOOKS FORWARD TO BEING ON THE BALLOT IN 2028.",
+      "src": [
+        "https://ctmirror.org/2026/11/04/blumenthal-signals-another-run-for-senate-in-2028/"
+      ],
+      "asOf": "2026-12-02",
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
+    }
+  ],
+  "receipts": [
+    {
+      "k": "money",
+      "usd": 4967813,
+      "window": "2017-22",
+      "asOf": "2026-12-02",
+      "text": "BIG MONEY TO THE CAMPAIGN THAT WON THE SEAT (2017-22): $4,967,813. $773,423 FROM BUSINESS PACS PLUS $4,194,390 IN CHEQUES OF $2,000 OR MORE.",
+      "src": [
+        "https://www.fec.gov/data/candidate/S0CT00177/?cycle=2022&election_full=true"
+      ],
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
+    },
+    {
+      "k": "vote",
+      "text": "2026-04-15: ONE OF SEVEN SENATE DEMOCRATS WHO VOTED AGAINST BOTH RESOLUTIONS TO BLOCK BULLDOZER AND BOMB SALES TO ISRAEL.",
+      "src": [
+        "https://theintercept.com/2026/04/15/senate-democrats-block-arms-sales-israel/",
+        "https://jewishinsider.com/2026/04/majority-senate-democrats-vote-block-arm-sales-israel/"
+      ],
+      "at": "2026-04-15",
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
+    }
+  ],
+  "waysOut": [
+    {
+      "k": "retire",
+      "text": "SAY HE WILL NOT RUN IN 2028.",
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
+    },
+    {
+      "k": "primary",
+      "text": "LOSE THE CONNECTICUT PRIMARY (EXPECTED 2028-08-08).",
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
+    },
+    {
+      "k": "stepaside",
+      "text": "SAY IN PUBLIC THAT SCHUMER SHOULD STEP ASIDE.",
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
+    }
+  ],
+  "call": {
+    "ask": null,
+    "silent": null,
+    "other": null
+  },
+  "lines": []
+}

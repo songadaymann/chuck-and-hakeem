@@ -1,0 +1,49 @@
+{
+ "v": 1,
+ "id": "blumenthal-ct",
+ "bioguide": "B001277",
+ "fec": {
+  "candidate": "S0CT00177",
+  "committee": "C00492991",
+  "cycle": 2022,
+  "periods": [
+   2018,
+   2020,
+   2022
+  ]
+ },
+ "window": "2017-22",
+ "basis": "offline-fixture",
+ "fetched": "2026-12-02",
+ "coverageEnd": null,
+ "usd": 4967813,
+ "parts": {
+  "businessPac": 773423,
+  "corp": 539598,
+  "trade": 233825,
+  "bigCheques": 4194390
+ },
+ "pacCount": null,
+ "receipts": 9358057,
+ "share": 0.531,
+ "dropped": {
+  "wrongLine": 0,
+  "notBusiness": 5000,
+  "memo": 107900,
+  "outOfWindow": 2500,
+  "excluded": [
+   {
+    "cm": "CFIX00068",
+    "usd": 5000,
+    "why": "union"
+   }
+  ]
+ },
+ "size": 1.82,
+ "L": 1.221,
+ "method": "big money = business-PAC gifts (Schedule B line F3X-23, sponsor type C/T/V/W, net of refunds, conduits/unions/parties dropped) + the $2,000+ individual-cheque bucket (Schedule A by size, election_full)",
+ "urls": [
+  "https://www.fec.gov/data/candidate/S0CT00177/?cycle=2022&election_full=true",
+  "https://www.fec.gov/data/disbursements/?data_type=processed&recipient_name=C00492991&spender_committee_org_type=C&spender_committee_org_type=T&spender_committee_org_type=V&spender_committee_org_type=W&line_number=F3X-23&two_year_transaction_period=2018&two_year_transaction_period=2020&two_year_transaction_period=2022"
+ ]
+}

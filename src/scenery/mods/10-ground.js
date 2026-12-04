@@ -2,10 +2,11 @@ import * as THREE from 'three';
 import { CFG } from '../../config.js';
 import { ps1ify, canvasTex } from '../../ps1.js';
 import * as K from '../kit.js';
-import { ROADS, WALKS, POOL, CIRCLES, MALL, lineDist, inPool, rng } from '../plan.js';
+import { ROADS, WALKS, POOL, CIRCLES, MALL, HUB_SLOTS, COMMONS, US_OUTLINE, US_LAKES, MAP_STATES, HI_BOX, lineDist, inPool, rng } from '../plan.js';
 
 // Every surface that is not lawn: streets, walks, the two circles, the pool and the Grant Memorial, the Mall's mown
-// panels and the paved city blocks outside the ring of streets. Four draw calls:
+// panels, the commons' gravel and the map of the country painted on the Mall (w-map), and the paved city blocks
+// outside the ring of streets. Four draw calls (the map and the commons are painted into the sheets, so they add none):
 //   two flat sheets (everything east of z = SPLIT, and the Mall west of it, so the Mall is culled when you face the
 //   Capitol), one mesh of stonework and bronze, and the water.
 // The sheets are painted like a PS1 floor: no depth writes, triangles in layer order (ground, walks, asphalt, paint),
@@ -14,6 +15,7 @@ import { ROADS, WALKS, POOL, CIRCLES, MALL, lineDist, inPool, rng } from '../pla
 const SPLIT = 210, EDGE = MALL.z1, SW = 3, GRAIN = 5, Y = 0.015;   // chunk boundary, end of the map, sidewalk width, metres per grain tile, height of the sheets
 const BASE = 0, WALK = 1, ROAD = 2, PAINT = 3;
 const C = {
+  land: 0xe6dcba, landEdge: 0x3c4a58, site: 0xe9a23b, lake: 0x5b8fb0, inset: 0x8fb8cf,
   lawn: 0x4e783e, lawnDark: 0x426a36, lawnLight: 0x5a8747, stripeA: 0x548241, stripeB: 0x48723a, worn: 0x7b6944, dirt: 0x705436,
   asphalt: 0x47494d, tar: [0x393b3f, 0x393b3f, 0x56585c], sidewalk: 0xbcb8ac, kerb: 0xd4d0c4, gravel: 0xc4aa7a, stone: [0xcdc7b8, 0xc2bbab, 0xd7d2c5], border: 0xa9a394, glass: 0x4f6c7c,
   city: 0x9c9991, lots: [0x8e8c85, 0x74767a, 0x8e8c85, 0x5c7c4c, 0xb4b1a8], yellow: 0xe6cf5a, white: 0xeeeeea, bike: 0x3f9a5c,
@@ -50,6 +52,15 @@ function sheets(gain) {
       quad(layer, a.x + a.nx * o0, a.z + a.nz * o0, a.x + a.nx * o1, a.z + a.nz * o1, b.x + b.nx * o1, b.z + b.nz * o1, b.x + b.nx * o0, b.z + b.nz * o0, c0, c1, c1, c0);
     }
   }
+  // Any simple polygon of [x, z] points, filled flat. `line`: also an edge `line` metres wide in `edge` (painted after).
+  function poly(layer, pts, color, line = 0, edge = color, lineLayer = layer) {
+    const tris = THREE.ShapeUtils.triangulateShape(pts.map(([x, z]) => new THREE.Vector2(x, z)), []);
+    for (const [a, b, c] of tris) tri(layer, pts[a][0], pts[a][1], pts[b][0], pts[b][1], pts[c][0], pts[c][1], color);
+    if (line > 0) for (let i = 0; i < pts.length; i++) {
+      const [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % pts.length], len = hyp(bx - ax, bz - az);
+      if (len > 0.01) bar(lineLayer, (ax + bx) / 2, (az + bz) / 2, (bx - ax) / len, (bz - az) / len, len + line, line, edge);
+    }
+  }
   function disc(layer, x, z, r, color, rim = color, n = 20) {
     for (let i = 0; i < n; i++) { const a = i / n * 6.2832, b = (i + 1) / n * 6.2832; tri(layer, x, z, x + Math.cos(a) * r, z + Math.sin(a) * r, x + Math.cos(b) * r, z + Math.sin(b) * r, color, rim, rim); }
   }
@@ -73,7 +84,7 @@ function sheets(gain) {
       return m;
     });
   }
-  return { tri, quad, rect, bar, strip, disc, zebra, meshes };
+  return { tri, quad, rect, bar, strip, disc, poly, zebra, meshes };
 }
 
 // Points along a line every `step` metres with a mitred sideways normal, plus one exactly on the chunk boundary.
@@ -129,7 +140,7 @@ function flats(S) {
   for (let i = 0; i < 11; i++) S.rect(BASE, -MALL.grassHalfX - 2 + i * sw, MALL.z0, -MALL.grassHalfX - 2 + (i + 1) * sw, 1000, i % 2 ? C.stripeA : C.stripeB);
 
   // -- where everyone has been trudging with shovels: a trampled skirt round the front of each pile and tracks to it
-  for (const g of CFG.giants) {
+  for (const g of HUB_SLOTS) {
     const s = Math.sign(g.x), R = CFG.dirt.radius, arc = [];
     for (let a = 30; a <= 150; a += 12) { const ca = Math.cos(a * Math.PI / 180), sa = Math.sin(a * Math.PI / 180), w = 5 + rnd() * 5; arc.push([ca, sa, w]); }
     for (let k = 0; k + 1 < arc.length; k++) {
@@ -140,6 +151,30 @@ function flats(S) {
       const st = stations(pts.map(([x, z]) => [x * s, z]));
       S.strip(BASE, st, -3, -0.9, C.lawn, C.worn); S.strip(BASE, st, -0.9, 0.9, C.worn); S.strip(BASE, st, 0.9, 3, C.worn, C.lawn);
     }
+  }
+
+  // -- the commons in front of the House floor: trodden gravel round the board and the photo frame, a pad at the bus
+  //    stop and the phone booth, and a track to them from the centre walk
+  { const P = COMMONS.plaza, ring = [];
+    for (let k = 0; k < 14; k++) { const a = k / 14 * 6.2832, j = 0.86 + 0.14 * Math.sin(k * 2.7); ring.push([(P.x0 + P.x1) / 2 + Math.cos(a) * (P.x1 - P.x0) / 2 * j, (P.z0 + P.z1) / 2 + Math.sin(a) * (P.z1 - P.z0) / 2 * j]); }
+    S.poly(WALK, ring, C.gravel);
+    for (const k of ['bus', 'booth']) S.disc(WALK, COMMONS[k].x, COMMONS[k].z, k === 'bus' ? 4.6 : 2.4, C.worn, C.gravel, 10);
+    const st = stations([[15, 84], [28, 80], [P.x0 + 3, 74.5]]);
+    S.strip(WALK, st, -2.2, -0.6, C.lawn, C.worn); S.strip(WALK, st, -0.6, 0.6, C.worn); S.strip(WALK, st, 0.6, 2.2, C.worn, C.lawn);
+    const sb = stations([[76, 79], [80, 84], [COMMONS.bus.x, COMMONS.bus.z - 2]]);
+    S.strip(WALK, sb, -1.4, 1.4, C.worn);
+  }
+
+  // -- the map you can walk on: land on the WALK layer, the site states and lakes over it, coast and borders as paint
+  S.poly(WALK, US_OUTLINE, C.land, 0.45, C.landEdge, PAINT);
+  for (const lake of US_LAKES) S.poly(ROAD, lake, C.lake, 0.3, C.landEdge, PAINT);
+  for (const st of MAP_STATES) {
+    if (st.shape) S.poly(ROAD, st.shape, C.site, 0.3, C.landEdge, PAINT);
+    for (const isl of st.islands || []) S.poly(ROAD, isl, C.site, 0.25, C.landEdge, PAINT);
+  }
+  { const B = HI_BOX;   // Hawaii's inset: a pale sea with a frame
+    S.rect(WALK, B.x0, B.z0, B.x1, B.z1, C.inset);
+    for (const [x0, z0, x1, z1] of [[B.x0, B.z0, B.x1, B.z0], [B.x1, B.z0, B.x1, B.z1], [B.x1, B.z1, B.x0, B.z1], [B.x0, B.z1, B.x0, B.z0]]) { const len = hyp(x1 - x0, z1 - z0); S.bar(PAINT, (x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / len, (z1 - z0) / len, len + 0.4, 0.4, C.landEdge); }
   }
 
   // -- walks: gravel on the lawns and down the Mall, stone slabs on the centre walk and the east plaza

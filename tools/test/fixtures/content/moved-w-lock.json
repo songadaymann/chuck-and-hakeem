@@ -1,0 +1,2 @@
+{ "why": "the merge-base lock had schumer-ny at w 3: w moved", "expect": "schumer-ny moved from w 3",
+  "baseLock": { "chuck-capitol": 0, "hakeem-capitol": 1, "schumer-ny": 3 }, "ops": [] }

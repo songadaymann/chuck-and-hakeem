@@ -1,11 +1,17 @@
 // Entry point on Cloudflare. Static files at the root are served straight from the asset store without running this
-// code; only /ws (join the shared dig), /api/* and everything under /leave come through here.
+// code; only /ws (join the shared dig), /api/* (status, admin, event/<w>) and everything under /leave come through here.
 import { worldName, shardName } from './era.js';
 import { CODE_ALPHABET } from '../shared/config.js';
+import { CLOSE_UPDATE, PROTO, NONE_W } from '../shared/proto.js';
+import { joinParams, seatOf, validSite } from './room/msgs.js';
+import { watchRoom } from './room/watch.js';
+import { handleVoice, isFake, hasProvider } from './sfu.js';
 import SHELL_THEME from '../mann-cool-shell-theme.json';
 export { World } from './world.js';
 export { Room } from './room.js';
 export { Players } from './players.js';
+export { Desk } from './desk.js';
+export { Locals } from './locals.js';
 
 // The game answers at the root of its own address and also under mann.cool/leave/. The browser side uses relative
 // addresses throughout, so here the prefix simply comes off before anything is matched.
@@ -49,16 +55,52 @@ export default {
     const world = env.WORLD.get(env.WORLD.idFromName(worldName));
     if (path === '/ws') {
       if (req.headers.get('Upgrade') !== 'websocket') return new Response('expected a websocket', { status: 426 });
-      const room = await world.assign();
-      if (!room) return full();
+      // Protocol v2 (BUILD-SPEC §2.6). A tab from before it says no v (or an older one): it is told to update, before the
+      // World is asked anything, so it never takes a seat. Its update banner does the rest (src/plugins/update.js).
+      const q = joinParams(url);
+      if (!q.current) return closed(CLOSE_UPDATE, 'update');
+      // A watch socket (watch=1) takes no seat: it goes straight to the site's first room and is never counted.
+      // Everyone else is seated by the World at the site they asked for (a sealed or closed site seats them at the hub;
+      // the room's hello says where they are).
+      let seat;
+      if (q.watch) seat = { room: watchRoom(q.site), site: q.site };
+      else {
+        try { seat = seatOf(await world.assign({ v: PROTO, site: q.site }), q.site); } catch (e) { seat = null; }
+        if (!seat) return full();
+      }
       const fwd = new Request(req);
-      fwd.headers.set('x-room', room);
+      fwd.headers.set('x-room', seat.room);
+      fwd.headers.set('x-site', seat.site);
+      fwd.headers.set('x-country', String(req.cf?.country || req.headers.get('CF-IPCountry') || '').slice(0, 2));
+      if (q.watch) fwd.headers.set('x-watch', '1'); else fwd.headers.delete('x-watch');
       // Always overwritten here, so a client cannot choose it. A load test that presents the admin key (as a header,
       // which a browser cannot send on a WebSocket) is not held to the per-network cap.
       const auth = req.headers.get('authorization');
       fwd.headers.set('x-ip', auth && env.ADMIN_KEY && (await sameText(env.ADMIN_KEY, auth.replace(/^Bearer /, ''))) ? '' : clientKey(req));
       fwd.headers.delete('authorization');
-      return env.ROOM.get(env.ROOM.idFromName(room)).fetch(fwd);
+      return env.ROOM.get(env.ROOM.idFromName(seat.room)).fetch(fwd);
+    }
+    // A vote or event pile's public page data (S6 fills World.event in; until then every pile answers 404).
+    const ev = /^\/api\/event\/(\d{1,5})$/.exec(path);
+    if (ev) {
+      const w = Number(ev[1]);
+      if (req.method !== 'GET') return tag(new Response('no', { status: 405 }));
+      let got = null;
+      if (w < NONE_W) try { got = await world.event({ v: PROTO, w }); } catch (e) { got = null; }
+      if (!got || got.error) return tag(Response.json({ error: 'not found' }, { status: 404, headers: { 'Cache-Control': 'no-store' } }));
+      return tag(Response.json(got, { headers: { 'Cache-Control': 'public, max-age=5' } }));
+    }
+    // proximity voice relay (V1): answers 503 until a relay is configured; voice itself stays off until the admin switch
+    // Every call goes through the Room the caller is seated in (?room=<site>:r<i>, from its `hi`), which allows only its
+    // own seats' live sessions, each ticket and grant once, and nothing while voice is off (room/voice.js gateFor).
+    if (path === '/api/voice') {
+      const room = url.searchParams.get('room') || '', m = /^([a-z]{2,12}):r(\d{1,4})$/.exec(room);
+      if (!m || !validSite(m[1])) return tag(Response.json({ error: 'bad room' }, { status: 400, headers: { 'Cache-Control': 'no-store' } }));
+      if (!isFake(env) && !hasProvider(env)) return tag(await handleVoice(req, env));   // 503 'voice off', without waking a Room
+      const fwd = new Request(req);
+      fwd.headers.set('x-ip', clientKey(req));
+      for (const h of ['x-room', 'x-site', 'x-watch', 'authorization']) fwd.headers.delete(h);
+      return tag(await env.ROOM.get(env.ROOM.idFromName(room)).fetch(fwd));
     }
     if (path === '/api/status') {
       // answered from memory for five seconds at a time, so hammering this URL never reaches the World
@@ -190,10 +232,11 @@ function clientKey(req) {
   return groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, '')).join(':');
 }
 
-// Accept and immediately close with our own code, so the browser can tell "full" from "broken".
-function full() {
+// Accept and immediately close with our own code, so the browser can tell "full" (or "update") from "broken".
+function closed(code, why) {
   const [client, server] = Object.values(new WebSocketPair());
   server.accept();
-  server.close(4503, 'full');
+  server.close(code, why);
   return new Response(null, { status: 101, webSocket: client });
 }
+const full = () => closed(4503, 'full');

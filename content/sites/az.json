@@ -1,0 +1,31 @@
+{
+  "id": "az",
+  "postcard": {
+    "text": "GREETINGS FROM THE KELLY DIG, ARIZONA",
+    "ok": {
+      "by": "jonathan",
+      "at": "2026-12-03"
+    }
+  },
+  "palette": {
+    "ground": "#c4824a",
+    "stone": "#d9a77b",
+    "sky": "#7fb6e0",
+    "accent": "#2e5c8a"
+  },
+  "finds": [
+    {
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      },
+      "set": [
+        "A FREEZE-DRIED ICE CREAM",
+        "A SAGUARO ARM (FALLEN)",
+        "A MISSION PATCH",
+        "A TURQUOISE BOLO TIE",
+        "A ROADRUNNER FEATHER"
+      ]
+    }
+  ]
+}

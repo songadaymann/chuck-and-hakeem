@@ -1,0 +1,20 @@
+{
+  "id": "nv_sign",
+  "class": "landmark",
+  "site": "nv",
+  "title": "THE WELCOME SIGN",
+  "footprint": [[-12, 12, -4, 3, 25]],
+  "glow": ["Glow"],
+  "frame": "metres; y up; x to the right; the front faces +z; origin at the base centre on the ground",
+  "tris": 286,
+  "kb": 24.6,
+  "swatches": 23,
+  "colours": 64,
+  "min": [-12.8, 0.0, -4.0],
+  "max": [12.8, 27.0, 3.0],
+  "nodes": ["Glow", "Landmark"],
+  "built": {
+    "script": "tools/models/sites/landmarks.py",
+    "blender": "5.2.3 LTS"
+  }
+}

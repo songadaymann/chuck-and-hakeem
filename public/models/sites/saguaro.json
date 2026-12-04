@@ -1,0 +1,18 @@
+{
+  "id": "saguaro",
+  "class": "kit",
+  "title": "SAGUARO",
+  "use": ["az"],
+  "frame": "metres; y up; x to the right; the front faces +z; origin at the base centre on the ground",
+  "tris": 168,
+  "kb": 13.5,
+  "swatches": 2,
+  "colours": 14,
+  "min": [-1.75, 0.0, -0.39],
+  "max": [1.55, 8.6, 0.39],
+  "nodes": ["Saguaro"],
+  "built": {
+    "script": "tools/models/sites/kit.py",
+    "blender": "5.2.3 LTS"
+  }
+}

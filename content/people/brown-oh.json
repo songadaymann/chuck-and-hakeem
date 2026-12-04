@@ -1,0 +1,114 @@
+{
+  "id": "brown-oh",
+  "piles": [
+    {
+      "id": "brown-oh",
+      "w": 3
+    }
+  ],
+  "name": "Sherrod Brown",
+  "short": "BROWN",
+  "state": "OH",
+  "chamber": "senate",
+  "party": "D",
+  "bioguide": "B000944",
+  "head": "public/models/world/brown-oh.glb",
+  "primary": {
+    "date": "2028-03-21",
+    "inferred": true,
+    "text": "NOT PUBLISHED YET. OHIO'S PRESIDENTIAL-YEAR RULE GIVES 2028-03-21; FILING CLOSES 2027-12-22.",
+    "src": [
+      "https://en.wikipedia.org/wiki/2028_United_States_Senate_election_in_Ohio"
+    ],
+    "ok": {
+      "by": "jonathan",
+      "at": "2026-12-03"
+    }
+  },
+  "facts": [
+    {
+      "k": "status",
+      "text": "SENATOR-ELECT (SENATOR 2007-2025). WON THE 2026-11-03 OHIO SPECIAL ELECTION; TERM STARTS 2026-12-15.",
+      "src": [
+        "https://en.wikipedia.org/wiki/2026_United_States_Senate_special_election_in_Ohio"
+      ],
+      "asOf": "2026-12-02",
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
+    },
+    {
+      "k": "plans",
+      "text": "CONFIRMED ON 2026-11-23 THAT HE WILL SEEK A FULL TERM IN 2028.",
+      "src": [
+        "https://www.cleveland.com/open/2026/11/sherrod-brown-confirms-he-will-run-for-us-senate-again-in-2028.html"
+      ],
+      "asOf": "2026-12-02",
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
+    }
+  ],
+  "receipts": [
+    {
+      "k": "money",
+      "usd": 14057819,
+      "window": "2026",
+      "asOf": "2026-12-02",
+      "text": "BIG MONEY TO THE CAMPAIGN THAT WON THE SEAT (2026): $14,057,819. $30,000 FROM BUSINESS PACS PLUS $14,027,819 IN CHEQUES OF $2,000 OR MORE.",
+      "src": [
+        "https://www.fec.gov/data/candidate/S6OH00163/?cycle=2026&election_full=true"
+      ],
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
+    },
+    {
+      "k": "said",
+      "text": "OCTOBER 2025, AFTER CRYPTO PACS SPENT MORE THAN $40M AGAINST HIM IN 2024: 'CRYPTOCURRENCY IS A PART OF AMERICA'S ECONOMY.'",
+      "src": [
+        "https://www.wosu.org/politics-government/2025-10-13/crypto-spent-millions-to-defeat-sherrod-brown-and-elect-allies-its-ready-for-a-repeat-in-2026"
+      ],
+      "at": "2025-10-13",
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
+    }
+  ],
+  "waysOut": [
+    {
+      "k": "retire",
+      "text": "SAY HE WILL NOT RUN IN 2028.",
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
+    },
+    {
+      "k": "primary",
+      "text": "LOSE THE OHIO PRIMARY (EXPECTED 2028-03-21).",
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
+    },
+    {
+      "k": "stepaside",
+      "text": "SAY IN PUBLIC THAT SCHUMER SHOULD STEP ASIDE.",
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
+    }
+  ],
+  "call": {
+    "ask": null,
+    "silent": null,
+    "other": null
+  },
+  "lines": []
+}

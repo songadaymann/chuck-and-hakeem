@@ -1,0 +1,19 @@
+{
+  "st": "AL",
+  "name": "Alabama",
+  "registration": {
+    "text": "Voter registration is closed during the fourteen days preceding an election. Applications must be post-marked or delivered by the fifteenth day prior to the election.",
+    "daysBefore": null,
+    "form": "national mail form",
+    "srcUpdated": "2024-08-08",
+    "src": [
+      "https://www.eac.gov/sites/default/files/eac_assets/1/6/Federal_Voter_Registration_ENG.pdf"
+    ],
+    "asOf": "2026-12-02",
+    "ok": {
+      "by": "jonathan",
+      "at": "2026-12-03"
+    }
+  },
+  "primary": null
+}

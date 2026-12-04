@@ -1,0 +1,97 @@
+{
+ "v": 1,
+ "id": "brown-oh",
+ "cand": "S6OH00163",
+ "cmte": "C00916288",
+ "cycle": 2026,
+ "periods": [
+  2026
+ ],
+ "fetched": "2026-12-02",
+ "_note": "FIXTURE, not fetched by script. Sums are the research pass figures (shots/expansion-plan/research/money.json, read from fec.gov 2026-12-02). Schedule B rows are synthetic splits of those sums with fake committee ids (CFIX…); the last rows are traps the sum must drop (labor, memo, out of window, conduit/union, wrong line, refunds).",
+ "totals": {
+  "receipts": 68409200,
+  "pacs": 1055783,
+  "unitemized": null,
+  "coverageEnd": "2026-10-14"
+ },
+ "sizes": [
+  [
+   2000,
+   14027819
+  ]
+ ],
+ "sb": [
+  {
+   "cm": "CFIX00014",
+   "t": "C",
+   "line": "F3X-23",
+   "amt": 3500,
+   "per": 2026
+  },
+  {
+   "cm": "CFIX00015",
+   "t": "C",
+   "line": "F3X-23",
+   "amt": 3500,
+   "per": 2026
+  },
+  {
+   "cm": "CFIX00016",
+   "t": "C",
+   "line": "F3X-23",
+   "amt": 3500,
+   "per": 2026
+  },
+  {
+   "cm": "CFIX00017",
+   "t": "C",
+   "line": "F3X-23",
+   "amt": 3500,
+   "per": 2026
+  },
+  {
+   "cm": "CFIX00018",
+   "t": "C",
+   "line": "F3X-23",
+   "amt": 3500,
+   "per": 2026
+  },
+  {
+   "cm": "CFIX00019",
+   "t": "T",
+   "line": "F3X-23",
+   "amt": 6200,
+   "per": 2026
+  },
+  {
+   "cm": "CFIX00020",
+   "t": "V",
+   "line": "F3X-23",
+   "amt": 6300,
+   "per": 2026
+  },
+  {
+   "cm": "CFIX00021",
+   "t": "L",
+   "line": "F3X-23",
+   "amt": 5000,
+   "per": 2026
+  },
+  {
+   "cm": "CFIX00014",
+   "t": "C",
+   "line": "F3X-23",
+   "amt": 3500,
+   "per": 2026,
+   "memo": true
+  },
+  {
+   "cm": "CFIX00022",
+   "t": "C",
+   "line": "F3X-23",
+   "amt": 2500,
+   "per": 2024
+  }
+ ]
+}

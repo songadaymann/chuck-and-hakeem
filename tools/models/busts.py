@@ -1,15 +1,62 @@
-"""The real busts: public/models/world/chuck.glb and hakeem.glb, made from two Meshy scans.
+"""The real busts: public/models/world/<id>.glb, one per head file in tools/models/heads/, each from a Meshy scan.
 
-    /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python tools/models/busts.py -- [options]
+    /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python-exit-code 1 --python tools/models/busts.py -- [options]
+    tools/models/busts_all.sh does all of it (every head, variants, contact sheet) into a scratch folder.
 
-    --only chuck|hakeem   build one man (default: both)
+    --all                 every head file (the default)
+    --only a,b            just these heads (ids = head file names)
+    --heads DIR           another folder of head files (default tools/models/heads)
+    --variants            also build each head file's variants, as <id>~<variant>.glb (+ sidecar, face); never installed
+    --no-extras           skip <id>_far.glb and <id>_bobble.glb
+    --no-face             skip <id>_face.png (it is rendered by tools/models/contact.py)
     --no-arms             leave out Arm_L / Arm_R (src/plugins/giants.js copes without them)
     --tex 256             side of the square texture in pixels (256; 512 is the most the look allows)
-    --tris-head N / --tris-torso N   override the triangle budgets in MEN below
-    --src-chuck PATH / --src-hakeem PATH   the scans (default: assets-src/meshy/<man>_source.glb)
-    --out DIR             where the GLBs go (default: public/models/world)
-    --debug DIR           also write the texture atlas as <man>_atlas.png and a few numbers there
-    --set key=number      try another value for one of the numbers in MEN (repeatable), e.g. --set head_scale=1.3
+    --tris-head N / --tris-torso N   override the triangle budgets in the head files
+    --src-<id> PATH       another scan for that head (default: its "src", else assets-src/meshy/<id>_source.glb)
+    --out DIR             where everything goes (default: public/models/world; tests and trials use a scratch folder)
+    --debug DIR           also write the texture atlas as <id>_atlas.png and a few numbers there
+    --set key=number      try another value for one of the numbers in the head file (repeatable), e.g. --set head_scale=1.3
+
+PER HEAD, written to --out:
+  <id>.glb          the bust (contract below)
+  <id>.json         sidecar (tracked): sha256 and rev of the GLB, Blender version, triangles and points per node, box,
+                    head pivot/width/crown and allowed nod, jaw/nose/eye heights, shoulder width, the standing map against
+                    the server's surfaces, the neck check (`neck.outside` must be 0 for a new head), and the extras below
+  <id>_far.glb      far LOD (170 to 600 m): one mesh, under 500 triangles, its own 64-pixel texture
+  <id>_face.png     96x96 portrait, straight on (map, boards, sign)
+  <id>_bobble.glb   bobblehead: the body at half size on a round base, the full-size head as 'Head' (springs on its pivot)
+For chuck and hakeem the run also checks the rebuilt GLB against private-assets.json (sha256; failing that, the same
+triangle and point counts and a box within 1 mm) and exits 1 if it differs.
+
+VARIANTS (the clothing and hair the first two men do not have; keys in the head file, tried on Hakeem's scan in
+heads/hakeem.json): outfit.tie=false paints the tie out (open collar, blouse); outfit.jacket=[r,g,b] recolours the suit
+(sweater, hoodie, no jacket); hair.colour recolours the hair above a hairline; face_low keeps triangles on the lower face
+(beards); nod narrows the nod the game should allow. Keys are listed and checked in KEYS below.
+
+SENATOR SCANS (the six of 2026-12-03; keys off when absent, so chuck and hakeem build byte-identical):
+  scan_scale the scan is scaled up about its origin before anything else, so a full-body scan (brown-oh, his head half
+             the size of a bust scan's) matches the scan-unit numbers built into this file (stub, swatches, tolerances).
+  crop       the scan is cut down before anything else (its cut-down copy is cached under its own name). Half-spaces
+             [px,py,pz, nx,ny,nz] keep the side the normal points to; {"box": [...]} drops what is inside. Only the
+             biggest piece left is kept. A crop under the chest makes the scan's bottom rim, and step 7 builds the
+             rest as a plain jacket: crossed arms (kelly-az, blumenthal-ct) and a full body leaning on a block
+             (brown-oh) are cut off this way. The colours are then traced on the cropped scan, so nothing removed can
+             colour what is left. For a tilted crop raise rim_tol.
+  keep       hair or a beard that hangs below the neck cut stays on the head: triangles under the cut inside a box
+             (and, with "at", close in colour to the scan there, within "tol") join the head if they touch it. The
+             torso keeps a hole there, capped. The head's bottom edge is then not flat: raise ring_tol (0.12 to 0.25)
+             so it is still taken as the neck ring; its pivot is worked out from the part of the edge on the cut.
+             A goatee or short beard usually needs no keep: tilt neck_n more steeply (fetterman-pa) so the cut passes
+             under it at the front and over the collar at the back.
+  env_lid    while the head is wrapped (envelope), its neck is closed with a lid on the cut, so rays from below stop
+             there instead of reaching the inside of the neck; without it the wrapped head's edge rode up to 0.12 above
+             the cut on every new scan and no neck ring was found. Every new head file sets it.
+  collar_at  the colour the cut clips on the head's lowest edge (tucked in and painted as neck): default shirt_at;
+             set it on a jacket's standing collar or a blouse when there is no shirt collar (cortezmasto-nv).
+  A woman's jacket with an open neck and no tie: vee null, tie_tip null (the front below the scan then carries the
+  rim's own colours straight down: her top between the open jacket's edges), collar_at on her collar.
+  head_scale: choose it so the build's layout line says the body slid up about 1 m against the collar (Head pivot near
+  y=25): a bigger head puts the pivot lower, the collar sinks into the body and the shoulders rise into horns.
 
 Sources (git-ignored): assets-src/meshy/chuck_source.glb  = "Meshy_AI_Capitol_Address"  (1.47 M triangles, microphone)
                        assets-src/meshy/hakeem_source.glb = "Meshy_AI_Statesman_in_Blue" (377 k triangles)
@@ -51,8 +98,8 @@ HOW (everything runs in the scan's own space until `layout`; Blender axes: X = h
               light, which has almost nothing coming from below: the head is smooth with nothing pointing far down,
               and the neck's funnel and the hole it stands in are shaded as the neck's wall.
 
-AFTER A REBUILD raise the ?v= number on the model's address in src/main.js (the files are cached for a day), and look at
-him in the game: buried, dug out, head turned and tipped back (the build prints how the neck holds at the extremes).
+AFTER A REBUILD raise bust.v in shared/piles.js (and the ?v= on the model's address in the client; the files are cached
+for a day) when the sidecar's glb.rev changed, and look at him in the game: buried, dug out, head turned and tipped back (the build prints how the neck holds at the extremes).
 """
 import bpy, bmesh, sys, os, math, json, struct, zlib, time
 import numpy as np
@@ -68,44 +115,92 @@ G = dict(height=36.0, shoulderY=24.0, torsoRX=11.0, torsoRZ=4.5, headR=4.5)
 HEAD_CREASE = 180  # degrees: edges on the head sharper than this are shaded as creases. 180 = none: the folds beside the nostrils, shaded hard, drew a black gash under the nose
 RIDGE_OVER = 0.5   # the shoulders' ridge is put this far above y=24: shoulders slope, so the ridge sinks players to the ankle and the slopes float them less
 
-# Per man. Lengths marked (scan) are in the scan's own units (the busts are about 1.9 wide); the rest are game metres.
-MEN = {
-    'chuck': dict(
-        node='Chuck', drop_loose=True, mid_tris=120000,
-        envelope=True,            # his glasses stand clear of his face: wrap the head in one skin before cutting it down
-        neck_p=(0.05, 0.0, 0.0), neck_n=(0.0, -0.49, 1.0),   # (scan) the cut: a point on it and its normal (tilted: collars sit higher at the back)
-        tris_head=2600, tris_torso=1000,
-        head_scale=1.36,          # head + neck + collar against the shoulders
-        blend=(0.30, 0.80),       # (scan) distance from the neck over which the scaled-up collar fades into the natural body
-        depth=0.86,               # front-to-back squash of the body (the server's shoulders are only 9 m deep)
-        shoulder_at=0.6,          # metres behind the root's axis where the shoulders' ridge is put
-        flat_top=0.0, stand_gap=1.5,   # the top of the head against the server's flat standing circle (see layout): natural dome, low spots lifted to within 1.5 m
-        shoulder_band=(0.48, 0.80),   # (scan, |x| from the body's middle) the stretch of shoulder that must sit at y=24
-        jacket=[(0.50, 0.95, 0.96), (0.0, 0.84, 0.90)],   # rings below the scan's rim: (height as a fraction of the rim's, x scale, depth scale)
-        vee=0.42, tie_tip=0.50,   # where the shirt's V closes and where the tie ends, as fractions of the rim's height
-        elbow=(8.9, 0.3, 12.6),   # metres: (x, depth (+ = back), height) of the left elbow
-        hair_at=(0.07, 0.1, 0.62),   # (scan) a point in his hair
-        lenses=[(-0.068, 0.172, 0.066, 0.040), (0.172, 0.172, 0.054, 0.040)],   # (scan: x, height, half width, half height) the inside of each lens of his glasses
-        eyes=[(-0.066, 0.192), (0.180, 0.192)],                                # (scan: x, height) where to paint his eyes behind them
-        skin_at=(0.07, -0.47, 0.42), suit_at=(0.55, -0.2, -0.45), shirt_at=(-0.12, -0.3, -0.35),   # (scan) where to sample colours for the made-up parts
-    ),
-    'hakeem': dict(
-        node='Hakeem', drop_loose=False, mid_tris=90000,
-        envelope=True,            # no glasses, but the wrapped head cuts down cleaner (no folded slivers on the forehead)
-        neck_p=(0.0, -0.3, 0.035), neck_n=(0.0, -0.78, 1.0),
-        tris_head=2400, tris_torso=1200,
-        head_scale=1.2,
-        blend=(0.30, 0.80),
-        depth=0.86,
-        shoulder_at=0.6,
-        flat_top=0.0, stand_gap=1.5,
-        shoulder_band=(0.48, 0.80),
-        jacket=[(0.50, 0.97, 0.97), (0.0, 0.88, 0.92)],
-        vee=None, tie_tip=None,
-        elbow=(8.9, 0.3, 12.6),
-        skin_at=(0.0, -0.5, 0.78), suit_at=(0.55, -0.25, -0.4), shirt_at=(0.10, -0.30, -0.08),   # shirt: beside the tie (a point above the collar reads his neck, and the cuffs come out brown)
-    ),
+HEADS_DIR = os.path.join(HERE, 'heads')
+
+# The keys of a head file (tools/models/heads/<id>.json), one per bust. Lengths marked (scan) are in the scan's own units
+# (the busts are about 1.9 wide); the rest are game metres. A key not listed here is refused, so a typo cannot pass
+# silently. 'req' = every head file must have it.
+KEYS = {
+    # who
+    'id': 'req: the bust id = the file name = the output name (<id>.glb); shared/piles.js bust.id points at it',
+    'node': 'req: name of the root node (the torso)',
+    'src': 'the scan, relative to the repo (default assets-src/meshy/<id>_source.glb; git-ignored)',
+    'scan': 'free text: which Meshy take this is', 'notes': 'free text',
+    # 1-3 load and cut
+    'drop_loose': 'req: drop every loose shell but the biggest (a microphone, a lapel pin)',
+    'mid_tris': 'req: triangles of the one-off cut-down copy the cutting works on',
+    'envelope': 'wrap the head in one skin before cutting it down (glasses and stray hair become ridges on it)',
+    'env_lid': 'close the neck with a lid on the cut while wrapping (thrown away after), so the skin ends on the cut and not up inside the neck (every new head wants it)',
+    'neck_p': 'req (scan): a point on the neck cut', 'neck_n': 'req (scan): the cut\'s normal (tilted: collars sit higher at the back)',
+    'scan_scale': 'multiply the scan\'s coordinates by this first (a full-body scan, whose head is half the size of a bust\'s): every (scan) number in the file, crop included, is then in the scaled units',
+    'crop': '(scan) cut the scan down before anything else: a list of [px,py,pz, nx,ny,nz] (keep the side the normal points to) and {"box": [x0,x1,y0,y1,z0,z1]} (drop what is inside); crossed arms, a full body, a block he leans on',
+    'keep': '(scan) below the neck cut but still the head\'s: a list of {"box": [x0,x1,y0,y1,z0,z1], "at": [x,y,z], "tol": 0.15}; triangles in the box (and, with "at", of the colour found there) join the head (long hair, a full beard)',
+    'ring_tol': '(scan) how far the head\'s bottom edge may stray from the neck cut and still be the neck ring (0.06; raise it with keep)',
+    'rim_tol': '(scan) how far above the lowest point the torso\'s bottom rim may reach (0.08; raise it for a tilted crop)',
+    'collar_at': '(scan) a point on what the neck cut clips (default shirt_at): a jacket\'s standing collar, a blouse',
+    # 4 budgets and where they go
+    'tris_head': 'req', 'tris_torso': 'req',
+    'face_bias': 'how hard the face keeps its triangles against the back of the head (0.02)',
+    'face_low': '0..1: also favour the lower face (beards, moustaches, open mouths); 0 = off',
+    'chest_bias': 'how hard collar, tie and lapels keep theirs (0.02)',
+    'ear_line': '(scan) where the head\'s front chart ends (0.03)',
+    'collar_tuck': 'scraps of collar on the head\'s lowest edge are pulled in this far toward the neck (0.86)',
+    'stub': '(scan) how deep the neck\'s funnel goes below the pivot (0.14)', 'stub_r': 'its bottom ring against the neck (0.15)', 'stub_back': '(scan) its bottom set back (0.05)',
+    # 6 layout
+    'head_scale': 'req: head + neck + collar against the shoulders',
+    'blend': 'req (scan): distance from the neck over which the scaled-up collar fades into the natural body',
+    'depth': 'req: front-to-back squash of the body (the server\'s shoulders are only 9 m deep)',
+    'shoulder_at': 'req: metres behind the root\'s axis where the shoulders\' ridge is put',
+    'flat_top': 'req: 0..1, lift the whole dome toward the server\'s flat standing circle (see layout)',
+    'stand_gap': 'req: lift the scalp only where it is more than this far under that circle',
+    'shoulder_band': 'req (scan, |x| from the body\'s middle): the stretch of shoulder that must sit at y=24',
+    'untwist': 'share of the shoulders\' twist that is squared to the front (1)',
+    # 7 extend, 8 arms
+    'jacket': 'req: rings below the scan\'s rim: [height as a fraction of the rim\'s, x scale, depth scale]',
+    'jacket_sides': 'points round each of those rings (24)',
+    'vee': 'req (null = none): where the shirt\'s V closes, as a fraction of the rim\'s height',
+    'tie_tip': 'req (null = none): where the tie ends, the same way',
+    'elbow': 'req: metres (x, depth (+ = back), height) of the left elbow',
+    # 10 colours
+    'tie_at': '(scan) a point on the tie, for a dark tie (deep red, navy) that is nearer the suit than the shirt: the jacket below the scan then still finds it, closes the V and brings it to a point',
+    'head_roll': 'radians: roll the head (and its neck) about the front-to-back axis through the pivot before the skull is centred, for a scan with the head tilted to one side (+ = top of the head toward his left)',
+    'skin_at': 'req (scan): a point on his skin', 'suit_at': 'req (scan): on the jacket', 'shirt_at': 'req (scan): on the shirt (it colours the cuffs)',
+    'hair_at': '(scan) a point in the hair: the hair is ironed flat before the head is cut down, and hair.colour needs it',
+    'lenses': '(scan: x, height, half width, half height) the inside of each lens of a pair of glasses: calmed toward skin',
+    'eyes': '(scan: x, height) where to paint eyes behind them',
+    # variants: new code paths for the senators (see VARIANTS in the module text); off when absent
+    'outfit': '{"tie": false} paints the tie out (open collar); {"jacket": [r,g,b]} recolours the suit (sweater, hoodie, no jacket)',
+    'hair': '{"colour": [r,g,b], "from": z} recolours the hair above scan height z (default hair_at\'s height - 0.2; needs hair_at)',
+    'nod': '[lowest, highest] head nod in radians the game should allow (default [-0.6, 0.3]); written to the sidecar',
+    'variants': '{name: {key: value, ...}}: other takes on the same scan, built only with --variants, as <id>~<name>.glb',
 }
+REQUIRED = [k for k, d in KEYS.items() if d.startswith('req')]
+NOD = (-0.6, 0.3)   # what src/plugins/giants.js does today: the look up at his sign plus a flinch, and the nod down
+
+
+def load_head(path):
+    """One head file -> its settings (lists stay lists: numpy takes them as it took the tuples MEN held)."""
+    with open(path) as fh: cfg = json.load(fh)
+    stem = os.path.splitext(os.path.basename(path))[0]
+    bad = sorted(set(cfg) - set(KEYS))
+    if bad: raise SystemExit('%s: unknown key(s) %s (see KEYS in tools/models/busts.py)' % (path, ', '.join(bad)))
+    miss = [k for k in REQUIRED if k not in cfg]
+    if miss: raise SystemExit('%s: missing %s' % (path, ', '.join(miss)))
+    if cfg['id'] != stem: raise SystemExit('%s: id %r must equal the file name' % (path, cfg['id']))
+    for name, over in (cfg.get('variants') or {}).items():
+        bad = sorted(set(over) - set(KEYS) | ({'id', 'variants'} & set(over)))
+        if bad: raise SystemExit('%s: variant %s: key(s) %s not allowed' % (path, name, ', '.join(bad)))
+    return cfg
+
+
+def load_heads(heads_dir=HEADS_DIR):
+    """Every head file, by id, in file-name order."""
+    out = {}
+    for f in sorted(os.listdir(heads_dir)):
+        if f.endswith('.json'):
+            c = load_head(os.path.join(heads_dir, f)); out[c['id']] = c
+    if not out: raise SystemExit('no head files in ' + heads_dir)
+    return out
 
 SCAN, STUB, EXT, DARK, SLEEVE, CUFF, HAND, THROAT = range(8)                    # what a triangle is, for the texture
 R_HEAD_F, R_HEAD_B, R_STUB, R_TORSO_F, R_TORSO_B, R_CAP, R_EXT, R_BOTTOM, R_ARM = range(9)   # which UV chart it belongs to
@@ -254,6 +349,37 @@ class Mesh:
         k = self.add([c], [], kind, region, src=None if src is None else [src], srcn=[self.srcn[loop].mean(0)])
         self.add([], [(b, a, k) for a, b in zip(loop, loop[1:] + loop[:1])], kind, region)
 
+    def cap_flat(self, loop, kind, region, normal):
+        """Close a hole that is not star-shaped about its middle (a fan from the middle folds over itself there): ear
+        clipping in the plane across `normal`, no new points, wound the way cap()'s fan is."""
+        n = np.asarray(normal, np.float64); n = n / np.linalg.norm(n)
+        a = np.cross(n, [1.0, 0, 0] if abs(n[0]) < 0.9 else [0, 1.0, 0]); a /= np.linalg.norm(a); b = np.cross(n, a)
+        q = self.v[loop]; xy = np.column_stack([q @ a, q @ b])
+        area = 0.5 * np.sum(xy[:, 0] * np.roll(xy[:, 1], -1) - np.roll(xy[:, 0], -1) * xy[:, 1]); sg = 1.0 if area > 0 else -1.0
+        cr = lambda o, p, r: (p[0] - o[0]) * (r[1] - o[1]) - (p[1] - o[1]) * (r[0] - o[0])
+        idx = list(range(len(loop))); tris = []; guard = 0
+        while len(idx) > 3 and guard < 10 * len(loop):
+            guard += 1; best = None
+            for j in range(len(idx)):
+                i0, i1, i2 = idx[j - 1], idx[j], idx[(j + 1) % len(idx)]
+                if cr(xy[i0], xy[i1], xy[i2]) * sg <= 1e-12: continue
+                tri = (xy[i0], xy[i1], xy[i2]); inside = False
+                for o in idx:
+                    if o in (i0, i1, i2): continue
+                    if all(cr(tri[e], tri[(e + 1) % 3], xy[o]) * sg >= 0 for e in range(3)): inside = True; break
+                if inside: continue
+                # the fattest ear first: fewer slivers
+                e = [np.linalg.norm(tri[1] - tri[0]), np.linalg.norm(tri[2] - tri[1]), np.linalg.norm(tri[0] - tri[2])]
+                qual = abs(cr(*tri)) / max(max(e) ** 2, 1e-12)
+                if best is None or qual > best[0]: best = (qual, j, (i0, i1, i2))
+            if best is None: break
+            tris.append(best[2]); idx.pop(best[1])
+        if len(idx) == 3: tris.append(tuple(idx))
+        elif len(idx) > 3:      # a self-crossing outline: fan the rest
+            tris += [(idx[0], idx[j], idx[j + 1]) for j in range(1, len(idx) - 1)]
+        self.add([], [(loop[r], loop[q_], loop[p_]) for p_, q_, r in tris], kind, region)
+        return len(tris)
+
 
 def tidy(m, a, b, least=60):
     """Charts a and b were split by a rule per triangle: hand any stray patch smaller than `least` triangles to the other."""
@@ -329,6 +455,22 @@ class Scan:
         bpy.context.view_layer.update()
         log('  scan:', len(self.t), 'triangles, texture', img.size[:], 'bbox', np.round(self.v.min(0), 3), np.round(self.v.max(0), 3))
 
+    def crop(self, spec, scale=None):
+        """Scale the scan, drop the triangles outside the crop (see scan_scale and crop in KEYS) and trace colours on
+        what is left from now on."""
+        if scale: self.v = self.v * float(scale)
+        c = self.v[self.t].mean(1); keep = np.ones(len(self.t), bool)
+        for s in spec or []:
+            if isinstance(s, dict):
+                x0, x1, y0, y1, z0, z1 = s['box']
+                keep &= ~((c[:, 0] > x0) & (c[:, 0] < x1) & (c[:, 1] > y0) & (c[:, 1] < y1) & (c[:, 2] > z0) & (c[:, 2] < z1))
+            else:
+                keep &= (c - np.asarray(s[:3])) @ np.asarray(s[3:6], np.float64) > 0
+        self.uv = self.uv[keep]; self.v, self.t = compact(self.v, self.t[keep])
+        me = self.ob.data; bpy.data.objects.remove(self.ob); bpy.data.meshes.remove(me)
+        self.ob = make_object(self.v, self.t, 'scan'); bpy.context.view_layer.update()
+        log('  cropped to', len(self.t), 'triangles')
+
     def colour_at(self, face, loc):
         """Base colour (sRGB 0..1) at points `loc` lying on triangles `face`."""
         a, b, c = (self.v[self.t[face, k]] for k in range(3))
@@ -367,9 +509,9 @@ class Scan:
 
 
 # ------------------------------------------------------------------ 2 mid
-def mid_mesh(scan, src_path, target, cache_dir):
+def mid_mesh(scan, src_path, target, cache_dir, tag=''):
     st = os.stat(src_path)
-    f = os.path.join(cache_dir, '%s_mid_%d_%d_%d.npz' % (os.path.splitext(os.path.basename(src_path))[0], st.st_size, int(st.st_mtime), target))
+    f = os.path.join(cache_dir, '%s_mid_%d_%d_%d%s.npz' % (os.path.splitext(os.path.basename(src_path))[0], st.st_size, int(st.st_mtime), target, tag))
     if os.path.exists(f):
         d = np.load(f); return d['v'], d['t']
     v, t = decimate(scan.v, scan.t, target)
@@ -379,8 +521,9 @@ def mid_mesh(scan, src_path, target, cache_dir):
 
 
 # ------------------------------------------------------------------ 3 split
-def split(v, t, P, N):
-    """Cut along the neck plane. Returns (head v, t), (torso v, t); the torso comes back without the scan's flat underside."""
+def split(v, t, P, N, keep=None, scan=None):
+    """Cut along the neck plane. Returns (head v, t), (torso v, t); the torso comes back without the scan's flat underside.
+    keep: boxes under the cut whose triangles (of a colour, if given) go with the head all the same (see KEYS)."""
     me = make_mesh(v, t)
     bm = bmesh.new(); bm.from_mesh(me); bpy.data.meshes.remove(me)
     bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-7, plane_co=Vector(P), plane_no=Vector(N), clear_inner=False, clear_outer=False)
@@ -388,6 +531,17 @@ def split(v, t, P, N):
     bm.verts.ensure_lookup_table(); bm.faces.ensure_lookup_table(); bm.faces.index_update(); bm.verts.index_update()
     Pv, Nv = Vector(P), Vector(N)
     above = [(f.calc_center_median() - Pv).dot(Nv) > 0 for f in bm.faces]
+    if keep:
+        fc = np.array([f.calc_center_median()[:] for f in bm.faces]); extra = np.zeros(len(fc), bool)
+        for kp in keep:
+            x0, x1, y0, y1, z0, z1 = kp['box']
+            inb = np.nonzero(~np.array(above) & (fc[:, 0] > x0) & (fc[:, 0] < x1) & (fc[:, 1] > y0) & (fc[:, 1] < y1) & (fc[:, 2] > z0) & (fc[:, 2] < z1))[0]
+            if kp.get('at') is not None and len(inb):
+                like = scan.swatch(kp['at'])
+                inb = inb[np.linalg.norm(scan.sample(fc[inb], np.zeros((len(inb), 3))) - like, axis=1) < kp.get('tol', 0.15)]
+            extra[inb] = True
+            log('    keep', kp['box'], ':', len(inb), 'triangles under the cut go with the head')
+        above = [a or bool(x) for a, x in zip(above, extra)]
     start = max((f for f in bm.faces if above[f.index]), key=lambda f: f.calc_center_median().z)
     head = {start.index}; todo = [start]
     while todo:
@@ -406,23 +560,37 @@ def split(v, t, P, N):
 
 
 # ------------------------------------------------------------------ 4, 5 low + seal
-def envelope(v, t, level=6):
+def envelope(v, t, level=6, lid=None):
     """Shrink-wrap: a fine sphere pulled in onto the head from outside, toward its middle. What comes back is the head's
     outer skin in one clean piece: free-standing spectacle frames and loose strands of hair become ridges ON the head,
     which is the only form in which they survive being cut down to a few thousand triangles. The neck stays open
-    (looking up through it you see the inside of the skull, and that is thrown away)."""
+    (looking up through it you see the inside of the skull, and that is thrown away).
+    lid = (P, N): first close each open edge (the neck, on the cut) with a fan, so a ray coming up from below stops on it instead
+    of reaching the inside of the neck or the back of the hair (which put the skin's edge far up inside the neck);
+    triangles wholly on the lid are dropped afterwards, so the skin's edge lies on the cut."""
+    n_scan = len(t)
+    if lid is not None:
+        P, N = lid; v = np.array(v, np.float64); t = np.array(t, np.int32); add_v = []; add_t = []
+        for loop in boundary_loops(t):
+            if len(loop) < 6: continue
+            k = len(v) + len(add_v); add_v.append(v[loop].mean(0))
+            add_t += [(b, a, k) for a, b in zip(loop, loop[1:] + loop[:1])]
+        if add_v: v = np.vstack([v, add_v]); t = np.vstack([t, np.array(add_t, np.int32)])
     ob = make_object(v, t, 'env'); bpy.context.view_layer.update()
     C = Vector((v.min(0) + v.max(0)) / 2); R = float(np.linalg.norm(v.max(0) - v.min(0)))
     bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=level, radius=1.0)
     bm.verts.index_update()
     d = [p.co.normalized() for p in bm.verts]; f = np.array([[p.index for p in q.verts] for q in bm.faces], np.int32)
     bm.free()
-    out = np.zeros((len(d), 3)); ok = np.zeros(len(d), bool)
+    out = np.zeros((len(d), 3)); ok = np.zeros(len(d), bool); on_lid = np.zeros(len(d), bool)
     for i, di in enumerate(d):
-        hit, loc, nrm, _ = ob.ray_cast(C + di * R, -di, distance=R)
-        if hit and nrm.dot(di) >= 0: out[i] = loc; ok[i] = True
+        hit, loc, nrm, fi = ob.ray_cast(C + di * R, -di, distance=R)
+        if hit and lid is not None and fi >= n_scan: out[i] = loc; ok[i] = True; on_lid[i] = True
+        elif hit and nrm.dot(di) >= 0: out[i] = loc; ok[i] = True
     me = ob.data; bpy.data.objects.remove(ob); bpy.data.meshes.remove(me)
-    return drop_crumbs(*compact(out, f[ok[f].all(1)]))
+    keep = ok[f].all(1)
+    if lid is not None: keep &= ~on_lid[f].all(1)
+    return drop_crumbs(*compact(out, f[keep]))
 
 
 def calm(v, t, strength, rounds=12):
@@ -438,7 +606,7 @@ def calm(v, t, strength, rounds=12):
 
 def build_head(v, t, cfg, P, N, scan):
     if cfg.get('envelope'):
-        v, t = envelope(v, t)
+        v, t = envelope(v, t, lid=(P, N) if cfg.get('env_lid') else None)
         if cfg.get('hair_at'):
             # strands of hair cost triangles the face needs: iron the hair flat first (hair = the colour found at hair_at)
             col = scan.sample(v, np.zeros_like(v)); hair = scan.swatch(cfg['hair_at'])
@@ -446,6 +614,8 @@ def build_head(v, t, cfg, P, N, scan):
     c = (v.min(0) + v.max(0)) / 2
     d = v - c; d /= np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9)
     w = 1 - smooth(-0.25, 0.35, -d[:, 1])                       # the face keeps its triangles, the back of the head pays
+    if cfg.get('face_low'):                                     # beards and moustaches: the face below the middle of the head keeps more again
+        w = w * (1 - cfg['face_low'] * smooth(0.0, 0.3, -d[:, 2]) * smooth(0.0, 0.4, -d[:, 1]))
     v, t = decimate(v, t, cfg['tris_head'], w, cfg.get('face_bias', 0.02))
     v, t = drop_crumbs(v, t)
     m = Mesh(v, t, SCAN, R_HEAD_F)
@@ -457,17 +627,20 @@ def build_head(v, t, cfg, P, N, scan):
     loops = sorted(boundary_loops(m.t), key=len, reverse=True)
     for li, loop in enumerate(loops):
         log('    head hole:', len(loop), 'points, off the neck plane', np.round(np.abs(h[loop]).max(), 3))
-        ring = li == 0 and np.abs(h[loop]).max() < 0.06 and len(loop) >= 6
+        ring = li == 0 and np.abs(h[loop]).max() < cfg.get('ring_tol', 0.06) and len(loop) >= 6
         if not ring:
             m.cap(loop, SCAN, m.region[0]); continue
         # the neck goes on down inside the collar as a funnel: from the cut to a small ring under the pivot. The game
         # throws the head back half a radian (the look up at his sign) and turns it a full radian: a stub as wide as
         # the neck swings its bottom edge out over the shirt; a funnel has no edge to show, only more neck.
         ctr = m.v[loop].mean(0)
+        if cfg.get('keep'):      # the edge strays below the cut where kept hair or beard hangs: centre on the part on the cut
+            on = [i for i in loop if abs(h[i]) < 0.04]
+            if len(on) >= 6: ctr = m.v[on].mean(0)
         # the cut clips the top of the shirt's collar here and there: those scraps of collar on the head's lowest edge are
         # pulled in toward the neck (they hide inside the body's collar) and are painted as skin in the bake
-        low = np.nonzero(h < 0.05)[0]
-        c_low = scan.sample(m.v[low], m.srcn[low]); skin = scan.swatch(cfg['skin_at']); shirt = scan.swatch(cfg['shirt_at'])
+        low = np.nonzero((h < 0.05) & (h > -0.03))[0] if cfg.get('keep') else np.nonzero(h < 0.05)[0]
+        c_low = scan.sample(m.v[low], m.srcn[low]); skin = scan.swatch(cfg['skin_at']); shirt = scan.swatch(cfg.get('collar_at') or cfg['shirt_at'])
         scrap = low[np.linalg.norm(c_low - shirt, axis=1) < np.linalg.norm(c_low - skin, axis=1)]
         m.v[scrap, :2] = ctr[:2] + (m.v[scrap, :2] - ctr[:2]) * cfg.get('collar_tuck', 0.86)
         log('    tucked', len(scrap), 'collar-coloured points on the edge of the head in toward the neck')
@@ -509,8 +682,11 @@ def build_torso(v, t, cfg, P, N):
     m.rim = None; m.ridge = ridge; m.cx = cx
     for loop in sorted(boundary_loops(m.t), key=len, reverse=True):
         log('    torso hole:', len(loop), 'points, z', np.round(m.v[loop][:, 2].min(), 3), np.round(m.v[loop][:, 2].max(), 3), 'off the neck plane', np.round(np.abs(h[loop]).max(), 3))
-        if m.rim is None and m.v[loop][:, 2].max() < zmin + 0.08: m.rim = loop
+        if m.rim is None and m.v[loop][:, 2].max() < zmin + cfg.get('rim_tol', 0.08): m.rim = loop
         elif np.abs(h[loop]).max() < 0.03: m.cap(loop, THROAT, R_CAP, sink=0.12)   # the hole the neck stands in: shadowed skin, well below the collar's edge
+        elif cfg.get('keep') and np.mean(np.abs(h[loop]) < 0.03) > 0.4:
+            # with kept hair the hole is ragged where it left the body: a fan from its middle folded over itself there
+            log('    throat hole closed flat across the cut:', m.cap_flat(loop, THROAT, R_CAP, N), 'triangles')
         else: m.cap(loop, SCAN, R_TORSO_B)
     return m
 
@@ -525,6 +701,10 @@ def layout(head, torso, cfg):
     # straightening of the neck): the server's standing circle is centred there, and a dome that is centred on the
     # pivot still covers it when the head turns
     hv = (head.v - P) * (S * U)
+    roll = cfg.get('head_roll', 0.0)
+    if roll:        # about the front-to-back axis through the pivot: the neck ring tilts with it, inside the collar
+        c_, s_ = math.cos(roll), math.sin(roll)
+        hv = np.column_stack([hv[:, 0] * c_ + hv[:, 2] * s_, hv[:, 1], -hv[:, 0] * s_ + hv[:, 2] * c_])
     top = hv[:, 2].max()
     dome = hv[hv[:, 2] > top - 3.0]
     off = -(dome[:, :2].min(0) + dome[:, :2].max(0)) / 2
@@ -803,7 +983,9 @@ def bake(scan, parts, uvs, cfg, W, name, debug):
         col[st] = neck * (1.0 - 0.14 * d)
         # and the lowest edge of the head itself, where the cut clipped the top of the shirt's collar: skin, not shirt
         P = np.array(cfg['neck_p'], np.float64); N = np.array(cfg['neck_n'], np.float64); N /= np.linalg.norm(N)
-        edge = (owner[f] == 1) & (k == SCAN) & ((src - P) @ N < 0.04) & (np.linalg.norm(col - shirt, axis=1) < np.linalg.norm(col - neck, axis=1))
+        collar = scan.swatch(cfg['collar_at']) if cfg.get('collar_at') else shirt
+        edge = (owner[f] == 1) & (k == SCAN) & ((src - P) @ N < 0.04) & (np.linalg.norm(col - collar, axis=1) < np.linalg.norm(col - neck, axis=1))
+        if cfg.get('keep'): edge &= (src - P) @ N > -0.03     # not the kept hair or beard under the cut
         col[edge] = neck
         # the body keeps a strip of his neck too (the scan's skin just under the cut, below the chin, deep in shadow
         # in the scan): the same plain tone, so that it is one neck with the funnel when the head tips back
@@ -829,6 +1011,11 @@ def bake(scan, parts, uvs, cfg, W, name, debug):
         ce = col[e]; ze = pos[e, 2]; xe = src[e, 0]; front = sn[e, 1] < -0.2
         lum = ce.mean(1); d_suit = np.linalg.norm(ce - suit, axis=1); d_shirt = np.linalg.norm(ce - shirt, axis=1)
         cloth = d_suit < d_shirt * 0.9
+        dark_tie = None
+        if cfg.get('tie_at') is not None:      # a dark tie: by its own colour, not as "not suit"
+            tie = scan.swatch(cfg['tie_at'])
+            dark_tie = np.linalg.norm(ce - tie, axis=1) < np.minimum(d_suit, d_shirt) * 0.8
+            cloth &= ~dark_tie
         plain = suit * grain(len(ce), 0.035)
         if cfg.get('vee') is not None:
             opening = ~cloth & front
@@ -838,6 +1025,7 @@ def bake(scan, parts, uvs, cfg, W, name, debug):
                 t_ = np.clip((zr - ze) / (zr - zv), 0, 1.5)
                 inside_v = np.abs(xe - x_c) < half * (1 - t_)
                 is_tie = opening & (np.linalg.norm(ce - shirt, axis=1) > 0.22)
+                if dark_tie is not None: is_tie = opening & dark_tie
                 if is_tie.any():
                     xt = xe[is_tie]; t_l, t_r = np.percentile(xt, 3), np.percentile(xt, 97); t_c = (t_l + t_r) / 2; t_h = (t_r - t_l) / 2
                     zt = zr * cfg['tie_tip']
@@ -865,6 +1053,7 @@ def bake(scan, parts, uvs, cfg, W, name, debug):
         ex = abs(cfg['elbow'][0]); hx = np.abs(pos[hmask, 0]) - ex; d = cfg['elbow'][1] - pos[hmask, 1]
         groove = (d > 10.6) & (np.abs(((hx + 2.0) / 1.0) % 1.0 - 0.5) > 0.4) & (np.abs(hx) < 1.9)
         col[hmask] = np.where(groove[:, None], skin * 0.7, skin * grain(int(hmask.sum()), 0.02))
+    col = variant_colours(col, scan, cfg, owner[f], k, src, sn, skin, suit, shirt, grain)
     big = np.zeros((WB, WB, 3)); big[ys, xs] = np.clip(col, 0, 1)
     own = fid >= 0
     # 2x2 box down to the final size, counting only owned samples
@@ -880,6 +1069,40 @@ def bake(scan, parts, uvs, cfg, W, name, debug):
     log('  atlas %dx%d, %.0f%% used' % (W, W, cover * 100))
     if cover < 0.55: log('  WARNING: the texture packed badly (under 55% used): nudge a number (stub, stub_r, flat_top) and build again')
     return img[::-1].copy(), dict(cover=float(cover))
+
+
+def variant_colours(col, scan, cfg, owner, k, src, sn, skin, suit, shirt, grain):
+    """The clothing and hair variants (outfit, hair in the head file). Each keeps the scan's own light and shade: a
+    texel is moved by the ratio of its brightness to the colour it is taken for. With neither key set, nothing changes."""
+    outfit = cfg.get('outfit') or {}; hair = cfg.get('hair') or {}
+    if not outfit and not hair: return col
+    col = col.copy(); lum = lambda c: np.maximum(np.asarray(c, np.float64).mean(-1), 1e-3)
+    P = np.array(cfg['neck_p'], np.float64); N = np.array(cfg['neck_n'], np.float64); N /= np.linalg.norm(N)
+    body = (owner == 0) & ((k == SCAN) | (k == EXT))
+    d = lambda c, ref: np.linalg.norm(c - np.asarray(ref), axis=1)
+    if outfit.get('tie') is False:
+        # the tie: on the chest's front, near the middle, below the cut, the colour that is none of skin, suit and shirt
+        strip = body & (sn[:, 1] < -0.2) & (np.abs(src[:, 0] - P[0]) < 0.16) & ((src - P) @ N < 0)
+        odd = strip & (d(col, skin) > 0.2) & (d(col, suit) > 0.2) & (d(col, shirt) > 0.2)
+        if odd.sum() > 20:
+            tie = np.median(col[odd], axis=0)
+            on = strip & (d(col, tie) < np.minimum(d(col, shirt), d(col, suit))) & (d(col, tie) < 0.3)
+            col[on] = shirt * grain(int(on.sum()), 0.015)
+            log('  variant: tie', np.round(tie, 2), 'painted out on', int(on.sum()), 'texels')
+        else: log('  variant: no tie found to paint out')
+    if outfit.get('jacket') is not None:
+        to = np.asarray(outfit['jacket'], np.float64)
+        cloth = (((owner == 0) & ((k == SCAN) | (k == EXT)) & (d(col, suit) < np.minimum(d(col, shirt), d(col, skin)))) | (k == SLEEVE) | (k == DARK))
+        col[cloth] = np.clip(to * (lum(col[cloth]) / lum(suit))[:, None], 0, 1)
+        log('  variant: jacket', np.round(suit, 2), '->', np.round(to, 2), 'on', int(cloth.sum()), 'texels')
+    if hair.get('colour') is not None:
+        if not cfg.get('hair_at'): raise SystemExit('hair.colour needs hair_at')
+        to = np.asarray(hair['colour'], np.float64); h0 = scan.swatch(cfg['hair_at'])
+        top = hair.get('from', cfg['hair_at'][2] - 0.2)          # (scan height) the hairline: brows and lashes below it keep their colour
+        on = (owner == 1) & (k == SCAN) & (src[:, 2] > top) & (d(col, h0) < np.minimum(0.25, d(col, skin)))
+        col[on] = np.clip(to * (lum(col[on]) / lum(h0))[:, None], 0, 1)
+        log('  variant: hair', np.round(h0, 2), '->', np.round(to, 2), 'on', int(on.sum()), 'texels')
+    return col
 
 
 # ------------------------------------------------------------------ 11 write
@@ -953,7 +1176,7 @@ def write_glb(path, name, parts, names, pivots, uvs, png_bytes):
         # chin, which shows when the head tips back) as a dark block on the collar. Normals that point down, on the head
         # and round the neck hole, are bent up to a shallow angle: those places are then in shade, not in the dark.
         if nm == 'Head': shade_undersides(cn, np.ones(len(m.t), bool))
-        elif nm == names[0]:
+        elif nm == names[0] and len(pivots) > 1 and names[1] == 'Head':
             c = m.v[m.t].mean(1) - pivots[1]
             shade_undersides(cn, (np.hypot(c[:, 0], c[:, 1]) < 6.0) & (c[:, 2] > -4.0) & (m.kind == SCAN))
         th = np.nonzero(m.kind == THROAT)[0]
@@ -1021,11 +1244,14 @@ def standing(parts):
             row += '#' if z < 12 else '.' if abs(d) < 0.5 else ('+' if d > 0 else '-') if abs(d) < 1.5 else str(min(9, int(abs(d)))) if d > 0 else chr(ord('a') + min(25, int(abs(d))) - 1)
         rows.append(row)
     head = np.array(head); sh = np.array(sh)
+    data = dict(head=dict(mean=round(float(head.mean()), 2), lowest=round(float(head.min()), 2)),
+                shoulders=dict(mean=round(float(sh.mean()), 2), lowest=round(float(sh.min()), 2), highest=round(float(sh.max()), 2)),
+                spots=int(len(sh) + len(head)), uncovered=int(miss), map=rows)
     return ('head top vs 35.5: mean %+.1f, lowest %+.1f | shoulders vs 24: mean %+.1f, lowest %+.1f, highest %+.1f, %d of %d spots have nothing under them'
-            % (head.mean(), head.min(), sh.mean(), sh.min(), sh.max(), miss, len(sh) + len(head))), rows
+            % (head.mean(), head.min(), sh.mean(), sh.min(), sh.max(), miss, len(sh) + len(head))), rows, data
 
 
-def neck_check(head, torso, piv):
+def neck_check(head, torso, piv, nod=NOD):
     """The game turns the head about its pivot by up to 1.05 rad and nods it between about -0.6 (the look up at his
     sign, plus a flinch) and +0.3. For each extreme: how many of the points round the bottom of the neck's funnel have
     come out of the body, and how far. Returns one line."""
@@ -1033,8 +1259,9 @@ def neck_check(head, torso, piv):
     bvh = BVHTree.FromPolygons(torso.v.tolist(), torso.t.tolist())
     p = head.v[head.stub_low] - piv
     q = np.column_stack([p[:, 0], p[:, 2], -p[:, 1]])           # the game's axes: x, up, front
-    out = []
-    for yaw, nod in ((0, 0), (0, -0.6), (0, 0.3), (1.1, 0), (-1.1, 0), (1.1, -0.6), (-1.1, -0.6), (1.1, 0.3), (-1.1, 0.3)):
+    out = []; data = []
+    lo, hi = nod
+    for yaw, nod in ((0, 0), (0, lo), (0, hi), (1.1, 0), (-1.1, 0), (1.1, lo), (-1.1, lo), (1.1, hi), (-1.1, hi)):
         cy, sy, cx, sx = math.cos(yaw), math.sin(yaw), math.cos(nod), math.sin(nod)
         a = np.column_stack([q[:, 0] * cy + q[:, 2] * sy, q[:, 1], -q[:, 0] * sy + q[:, 2] * cy])          # three.js: turn (Y) first, then nod (X)
         b = np.column_stack([a[:, 0], a[:, 1] * cx - a[:, 2] * sx, a[:, 1] * sx + a[:, 2] * cx])
@@ -1044,29 +1271,162 @@ def neck_check(head, torso, piv):
             loc, nrm, _, dist = bvh.find_nearest(Vector(pt))
             if (Vector(pt) - loc).dot(nrm) > 0: n += 1; far = max(far, dist)
         out.append('%+.1f/%+.1f: %d (%.1f m)' % (yaw, nod, n, far) if n else '%+.1f/%+.1f: 0' % (yaw, nod))
-    return 'neck, turn/nod: points of %d outside the body: ' % len(p) + ', '.join(out)
+        data.append([yaw, nod, n, round(far, 2)])
+    return 'neck, turn/nod: points of %d outside the body: ' % len(p) + ', '.join(out), data
+
+
+# ------------------------------------------------------------------ 12 extras: far LOD, bobblehead, sidecar, check
+FAR_TRIS = 440        # the far bust (170 to 600 m) must stay under 500 triangles
+FAR_TEX = 64          # and gets a 64-pixel copy of the texture
+BOBBLE_BODY = 0.5     # the bobblehead: the body at half size under the full-size head
+
+
+def far_lod(parts, uvs, img, path, node):
+    """One mesh, everything in place, cut down to under 500 triangles. Cutting down tears a packed atlas apart, so the
+    far mesh gets fresh UVs of its own and a 64-pixel texture baked from the full bust: each texel takes the colour of
+    the nearest point on the bust."""
+    from mathutils.bvhtree import BVHTree
+    off = np.cumsum([0] + [len(m.v) for m in parts])
+    V = np.vstack([m.v for m in parts]); T = np.vstack([m.t + off[i] for i, m in enumerate(parts)]); UV = np.vstack(uvs)
+    target = FAR_TRIS
+    for _ in range(6):
+        v, t = decimate(V, T, target)
+        if len(t) < 500: break
+        target = int(target * 0.9)
+    ob = make_object(v, t, 'far'); me = ob.data; me.uv_layers.new(name='UVMap')
+    for o in bpy.context.scene.objects: o.select_set(False)
+    ob.select_set(True); bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.03, correct_aspect=True, scale_to_bounds=True)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    uv = np.empty(len(me.loops) * 2, np.float64); me.uv_layers[0].data.foreach_get('uv', uv); uv = uv.reshape(-1, 3, 2)
+    bpy.data.objects.remove(ob); bpy.data.meshes.remove(me)
+    W = FAR_TEX; SS = 4
+    fid, bary = rasterise(uv, W * SS)
+    ys, xs = np.nonzero(fid >= 0); f = fid[ys, xs]; b = bary[ys, xs].astype(np.float64)
+    pos = (v[t[f]] * b[:, :, None]).sum(1)
+    bvh = BVHTree.FromPolygons(V.tolist(), T.tolist())
+    h, w = img.shape[:2]; col = np.zeros((len(f), 3))
+    for i in range(len(f)):
+        loc, _, fi, _ = bvh.find_nearest(Vector(pos[i]))
+        if loc is None: continue
+        a_, b_, c_ = V[T[fi]]; p = np.array(loc)
+        v0, v1, v2 = b_ - a_, c_ - a_, p - a_
+        d00, d01, d11, d20, d21 = v0 @ v0, v0 @ v1, v1 @ v1, v2 @ v0, v2 @ v1
+        den = max(d00 * d11 - d01 * d01, 1e-20); bv = (d11 * d20 - d01 * d21) / den; bw = (d00 * d21 - d01 * d20) / den
+        q = UV[fi, 0] * (1 - bv - bw) + UV[fi, 1] * bv + UV[fi, 2] * bw
+        col[i] = img[int(np.clip((1 - q[1]) * h, 0, h - 1)), int(np.clip(q[0] * w, 0, w - 1))]
+    big = np.zeros((W * SS, W * SS, 3)); big[ys, xs] = col; own = fid >= 0
+    a2 = big.reshape(W, SS, W, SS, 3).sum((1, 3)); c2 = own.reshape(W, SS, W, SS).sum((1, 3))
+    small, _ = spread(a2 / np.maximum(c2, 1)[..., None], c2 > 0, 16)
+    idx, pal = quantise(small[::-1].copy(), colours=64)
+    low = Mesh(v, t, SCAN, R_TORSO_F)
+    write_glb(path, node, [low], [node], [np.zeros(3)], [uv], png(idx, pal))
+    return dict(file=os.path.basename(path), tris=int(len(t)), bytes=os.path.getsize(path), tex=W)
+
+
+def bobble(parts, names, uvs, piv, data, path, node):
+    """Desk-toy bobblehead: the body at BOBBLE_BODY scale on a round base, the full-size head on top as 'Head' (the
+    game springs it about its pivot). Same texture as the bust. Arms left off."""
+    import copy
+    torso, head = parts[0], parts[1]
+    k = BOBBLE_BODY
+    tb = copy.copy(torso); tb.v = torso.v * k
+    pb = piv * k
+    hb = copy.copy(head); hb.v = head.v - piv + pb
+    # the base: a 16-sided disc under him, coloured from his jacket's underside (one point of the atlas)
+    r = 0.6 * (torso.v[:, 0].max() - torso.v[:, 0].min()) * k; hgt = 1.2; n = 16
+    a = np.arange(n) * 2 * math.pi / n
+    ring = lambda z: np.column_stack([np.cos(a) * r, np.sin(a) * r, np.full(n, z)])
+    bv = np.vstack([ring(0.0), ring(-hgt), [[0, 0, 0.0]], [[0, 0, -hgt]]])
+    tri = []
+    for i in range(n):
+        j = (i + 1) % n
+        tri += [(i, j, n + j), (i, n + j, n + i), (2 * n, j, i), (2 * n + 1, n + i, n + j)]
+    base = Mesh(bv, tri, DARK, R_BOTTOM)
+    dark = np.nonzero(torso.kind == DARK)[0]
+    spot = uvs[0][dark].reshape(-1, 2).mean(0) if len(dark) else uvs[0][0, 0]
+    buv = np.tile(spot, (len(base.t), 3, 1))
+    stats = write_glb(path, node, [tb, hb, base], [node, 'Head', 'Base'], [np.zeros(3), pb, np.zeros(3)], [uvs[0], uvs[1], buv], data)
+    return dict(file=os.path.basename(path), tris=int(sum(s[1] for s in stats)), bytes=os.path.getsize(path),
+                height=round(float(hb.v[:, 2].max() + hgt), 2), pivot=[round(float(x), 3) for x in (pb[0], pb[2], -pb[1])])
+
+
+def sha256(path):
+    import hashlib
+    with open(path, 'rb') as fh: return hashlib.sha256(fh.read()).hexdigest()
+
+
+def glb_summary(path):
+    """Triangles and points per mesh and the whole model's box (glTF axes, root space) read straight from a GLB."""
+    with open(path, 'rb') as fh: b = fh.read()
+    n = struct.unpack('<I', b[12:16])[0]; js = json.loads(b[20:20 + n])
+    lo = np.full(3, np.inf); hi = np.full(3, -np.inf); tris = {}; verts = {}
+    def walk(i, at):
+        nd = js['nodes'][i]; at = at + np.array(nd.get('translation', [0, 0, 0]))
+        if 'mesh' in nd:
+            pr = js['meshes'][nd['mesh']]['primitives'][0]; a = js['accessors'][pr['attributes']['POSITION']]
+            nonlocal lo, hi
+            lo = np.minimum(lo, at + a['min']); hi = np.maximum(hi, at + a['max'])
+            tris[nd['name']] = js['accessors'][pr['indices']]['count'] // 3; verts[nd['name']] = a['count']
+        for c in nd.get('children', []): walk(c, at)
+    for r in js['scenes'][0]['nodes']: walk(r, np.zeros(3))
+    return dict(tris=tris, verts=verts, lo=lo, hi=hi)
+
+
+def compare(built, id_):
+    """The rebuilt bust against the shipped one: sha256 against private-assets.json; failing that, the same triangle and
+    point counts and a box within 1 mm of the shipped file's (if that file is here). Returns (ok, line)."""
+    rel = 'public/models/world/%s.glb' % id_
+    try:
+        with open(os.path.join(ROOT, 'private-assets.json')) as fh: rec = json.load(fh)['files'].get(rel)
+    except (OSError, ValueError, KeyError): rec = None
+    if rec is None: return None, '%s is not in private-assets.json: nothing to compare with' % rel
+    got = sha256(built)
+    if got == rec['sha256']: return True, '%s: sha256 matches private-assets.json (byte-identical)' % id_
+    ship = os.path.join(ROOT, rel)
+    if not os.path.exists(ship) or sha256(ship) != rec['sha256']:
+        return False, '%s: sha256 differs from private-assets.json and the shipped file is not here to compare shape with' % id_
+    a, b = glb_summary(built), glb_summary(ship)
+    d = max(np.abs(a['lo'] - b['lo']).max(), np.abs(a['hi'] - b['hi']).max())
+    ok = a['tris'] == b['tris'] and a['verts'] == b['verts'] and d <= 0.001
+    return ok, '%s: sha256 differs; triangles %s, points %s, box within %.4f m (Blender %s): %s' % (
+        id_, 'equal' if a['tris'] == b['tris'] else '%s vs %s' % (a['tris'], b['tris']),
+        'equal' if a['verts'] == b['verts'] else '%s vs %s' % (a['verts'], b['verts']), d, bpy.app.version_string, 'SAME SHAPE' if ok else 'DIFFERENT')
 
 
 # ------------------------------------------------------------------ one man
-def build(man, opts):
-    cfg = dict(MEN[man])
+def build(name, cfg, opts, extras=True):
+    """name = the head's id, or id~variant. Writes <name>.glb and <name>.json to --out (plus the extras)."""
+    cfg = dict(cfg); cfg.pop('variants', None)
+    man = name
     for k in ('tris_head', 'tris_torso'):
         if opts.get(k): cfg[k] = int(opts[k])
-    for kv in opts.get('set', []):          # --set head_scale=1.3 : try a number from MEN without editing the file
-        k, val = kv.split('='); cfg[k] = float(val)
-    src = opts.get('src_' + man) or os.path.join(SRC_DIR, man + '_source.glb')
+    for kv in opts.get('set', []):          # --set head_scale=1.3 --set neck_n=[0,-0.5,1] : try a value from the head file without editing it
+        k, val = kv.split('=', 1)
+        if k not in KEYS: raise SystemExit('--set %s: unknown key (see KEYS)' % k)
+        cfg[k] = json.loads(val)
+    src = opts.get('src_' + cfg['id']) or os.path.join(ROOT, cfg.get('src') or os.path.join('assets-src', 'meshy', cfg['id'] + '_source.glb'))
     log(man.upper(), '<-', src)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scan = Scan(src, cfg['drop_loose'])
-    v, t = mid_mesh(scan, src, cfg['mid_tris'], os.path.join(os.path.dirname(src), 'cache'))
+    tag = ''
+    if cfg.get('crop') or cfg.get('scan_scale'):
+        import hashlib
+        scan.crop(cfg.get('crop'), cfg.get('scan_scale'))
+        tag = '_crop' + hashlib.sha1(json.dumps([cfg.get('crop'), cfg.get('scan_scale')]).encode()).hexdigest()[:8]
+    v, t = mid_mesh(scan, src, cfg['mid_tris'], os.path.join(os.path.dirname(src), 'cache'), tag)
+    if cfg.get('crop'):      # only the biggest piece: a crop can leave a hand or the corner of a block on its own
+        lab = components(t, len(v)); v, t = compact(v, t[lab == np.argmax(np.bincount(lab))])
     log('  mid:', len(t), 'triangles')
     P = np.array(cfg['neck_p'], np.float64); N = np.array(cfg['neck_n'], np.float64); N /= np.linalg.norm(N)
-    (hv, ht), (tv, tt) = split(v, t, P, N)
+    (hv, ht), (tv, tt) = split(v, t, P, N, cfg.get('keep'), scan)
     log('  split: head', len(ht), 'torso', len(tt))
     if opts.get('debug'): np.savez(os.path.join(opts['debug'], man + '_split.npz'), hv=hv, ht=ht, tv=tv, tt=tt)
     head = build_head(hv, ht, cfg, P, N, scan); torso = build_torso(tv, tt, cfg, P, N)
     if opts.get('debug'): np.savez(os.path.join(opts['debug'], man + '_low.npz'), hv=head.v, ht=head.t, tv=torso.v, tt=torso.t)
     if torso.rim is None: raise SystemExit('no bottom rim found on the torso')
+    if getattr(head, 'stub_low', None) is None: raise SystemExit('the head has no neck ring on the cut: move neck_p/neck_n')
     piv, info = layout(head, torso, cfg)
     extend(torso, cfg)
     parts = [torso, head]; names = [cfg['node'], 'Head']; pivots = [np.zeros(3), piv]
@@ -1074,9 +1434,11 @@ def build(man, opts):
         for nm, side in (('Arm_L', 1), ('Arm_R', -1)):
             m, p = build_arm(side, cfg); parts.append(m); names.append(nm); pivots.append(p)
     log('  layout: 1 scan unit = %.2f m; Head pivot (x, back, up) %s; body turned %+.1f deg and slid (x, back, up) %s m against the collar; skull moved (x, back) %s m over the neck' % (info['U'], np.round(piv, 2), -info['twist'], np.round(info['slide'], 2), np.round(info['straighten'], 2)))
-    line, rows = standing(parts)
+    line, rows, stand = standing(parts)
     log('  ' + line)
-    log('  ' + neck_check(head, torso, piv))
+    nod = tuple(cfg.get('nod') or NOD)
+    nline, ndata = neck_check(head, torso, piv, nod)
+    log('  ' + nline)
     if opts.get('debug'):
         print('\n'.join('      ' + r for r in rows), flush=True)
         for nm, m in zip(names, parts): print('      %-6s x %.1f..%.1f  depth %.1f..%.1f  height %.1f..%.1f' % ((nm,) + tuple(np.round(np.column_stack([m.v.min(0), m.v.max(0)]).ravel(), 1))), flush=True)
@@ -1085,7 +1447,8 @@ def build(man, opts):
     img, binfo = bake(scan, parts, uvs, cfg, W, man, opts.get('debug'))
     idx, pal = quantise(img)
     data = png(idx, pal)
-    out = os.path.join(opts.get('out') or OUT_DIR, man + '.glb')
+    outdir = opts.get('out') or OUT_DIR
+    out = os.path.join(outdir, man + '.glb')
     stats = write_glb(out, cfg['node'], parts, names, pivots, uvs, data)
     if opts.get('debug'):
         os.makedirs(opts['debug'], exist_ok=True)
@@ -1097,7 +1460,40 @@ def build(man, opts):
     hv = head.v[np.unique(head.t[head.kind == SCAN])]; nose = hv[np.argmin(hv[:, 1])]
     mid = hv[(np.abs(hv[:, 0] - nose[0]) < 1.0) & (hv[:, 1] < nose[1] + 3.5) & (hv[:, 2] < nose[2])]     # the face's middle strip, below the nose
     log('  for src/plugins/giants.js (JAW, CHIN): underside of the chin at y=%.1f, nose tip at y=%.1f (%.1f m in front of the axis)' % (mid[:, 2].min(), nose[2], -nose[1]))
-    return out
+    # ---- extras (after the bust is written, so nothing here can change its bytes)
+    r3 = lambda a: [round(float(x), 3) for x in a]
+    gl = lambda a: r3((a[0], a[2], -a[1]))                       # Blender axes -> glTF (x, up, front = +z)
+    side = dict(
+        id=cfg['id'], name=man, variant=man.split('~')[1] if '~' in man else None, node=cfg['node'],
+        about='Written by tools/models/busts.py from tools/models/heads/%s.json. glTF axes, metres: x = his left, y = up from the ground he stands on (the game adds CFG.giant.baseY), z = toward his front.' % cfg['id'],
+        built=dict(blender=bpy.app.version_string, script='tools/models/busts.py', tex=W),
+        glb=dict(file=man + '.glb', sha256=sha256(out), rev=sha256(out)[:8], bytes=os.path.getsize(out), tris=int(total),
+                 nodes={s[0]: dict(tris=int(s[1]), verts=int(s[2])) for s in stats}),
+        box=dict(min=r3((allv[:, 0].min(), allv[:, 2].min(), -allv[:, 1].max())), max=r3((allv[:, 0].max(), allv[:, 2].max(), -allv[:, 1].min()))),
+        head=dict(pivot=gl(piv), width=round(float(np.ptp(head.v[:, 0])), 2), crown=round(float(head.v[:, 2].max()), 2), nod=list(nod), turn=1.05),
+        face=dict(jaw=round(float(mid[:, 2].min()), 2), nose=round(float(nose[2]), 2), noseFwd=round(float(-nose[1]), 2),
+                  eye=round(float(nose[2] + 0.4 * (head.v[:, 2].max() - nose[2])), 2), eyeIs='estimate: 40% of the way from the nose tip to the crown'),
+        shoulders=dict(width=round(float(np.ptp(torso.v[:, 0])), 2), ridge=G['shoulderY'] + RIDGE_OVER),
+        standing=stand,
+        neck=dict(outside=int(sum(c[2] for c in ndata)), checks=ndata, note='[turn, nod, points of the funnel outside the body, how far]; 0 outside is the bar for a new head'),
+        atlas=dict(cover=round(binfo['cover'], 3), colours=int(len(pal))),
+    )
+    if extras:
+        side['far'] = far_lod(parts, uvs, img, os.path.join(outdir, man + '_far.glb'), cfg['node'])
+        log('  far: %(file)s %(tris)d triangles, %(bytes)d bytes' % side['far'])
+        side['bobble'] = bobble(parts, names, uvs, piv, data, os.path.join(outdir, man + '_bobble.glb'), cfg['node'])
+        log('  bobble: %(file)s %(tris)d triangles, %(height).1f m high' % side['bobble'])
+    if not opts.get('no_face'):
+        sys.path.insert(0, HERE)
+        import contact
+        fp = contact.portrait(out, os.path.join(outdir, man + '_face.png'), 96)
+        side['facePng'] = dict(file=os.path.basename(fp), size=96)
+        log('  face:', os.path.relpath(fp, ROOT))
+    if '~' not in man:
+        ok, cl = compare(out, cfg['id']); side['matchesShipped'] = ok
+        log('  check:', cl)
+    with open(os.path.join(outdir, man + '.json'), 'w') as fh: json.dump(side, fh, indent=1); fh.write('\n')
+    return out, side
 
 
 def main():
@@ -1105,11 +1501,24 @@ def main():
     opts = {}; i = 0
     while i < len(argv):
         k = argv[i].lstrip('-').replace('-', '_')
-        if k == 'no_arms': opts[k] = True; i += 1
+        if k in ('no_arms', 'all', 'variants', 'no_extras', 'no_face'): opts[k] = True; i += 1
         elif k == 'set': opts.setdefault('set', []).append(argv[i + 1]); i += 2
         else: opts[k] = argv[i + 1]; i += 2
-    for man in ([opts['only']] if opts.get('only') else list(MEN)):
-        build(man, opts)
+    heads = load_heads(opts.get('heads') or HEADS_DIR)
+    ids = opts['only'].split(',') if opts.get('only') else list(heads)
+    for h in ids:
+        if h not in heads: raise SystemExit('no head file for %r in %s' % (h, opts.get('heads') or HEADS_DIR))
+    if opts.get('out'): os.makedirs(opts['out'], exist_ok=True)
+    summary = []
+    for h in ids:
+        _, side = build(h, heads[h], opts, extras=not opts.get('no_extras'))
+        summary.append(side)
+        if opts.get('variants'):
+            for vn, over in sorted((heads[h].get('variants') or {}).items()):
+                cfg = dict(heads[h]); cfg.update(over)
+                _, s2 = build(h + '~' + vn, cfg, opts, extras=False); summary.append(s2)
+    log('done: ' + ', '.join('%s %d tris%s' % (s['name'], s['glb']['tris'], '' if s.get('matchesShipped') is None else (' MATCH' if s['matchesShipped'] else ' NO MATCH')) for s in summary))
+    if any(s.get('matchesShipped') is False for s in summary): sys.exit(1)
 
 
 if __name__ == '__main__':   # (so that importing this file to probe a scan does not rebuild the shipped models)

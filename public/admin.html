@@ -6,80 +6,181 @@
 <meta name="robots" content="noindex">
 <title>Control room</title>
 <style>
-  body { margin: 0; padding: 20px; background: #14110d; color: #ead9b0; font: 15px/1.45 ui-monospace, Menlo, monospace; max-width: 760px; }
-  h1 { font-size: 20px; color: #ffc21a; } h2 { font-size: 16px; margin: 26px 0 6px; color: #ffc21a; }
+  body { margin: 0; padding: 20px; background: #14110d; color: #ead9b0; font: 14px/1.45 ui-monospace, Menlo, monospace; max-width: 1180px; }
+  h1 { font-size: 20px; color: #ffc21a; } h2 { font-size: 16px; margin: 28px 0 6px; color: #ffc21a; border-top: 2px solid #3a2f22; padding-top: 14px; }
   label { display: block; margin: 8px 0 2px; } small { opacity: .7; display: block; }
-  input, select, button { font: inherit; padding: 6px 8px; background: #2a241b; color: #fff; border: 2px solid #6b4a2b; box-sizing: border-box; }
-  input, select { width: 100%; max-width: 360px; }
-  button { background: #ffc21a; color: #14110d; border-color: #14110d; cursor: pointer; margin-top: 16px; font-weight: bold; }
+  input, select, textarea, button { font: inherit; padding: 5px 7px; background: #2a241b; color: #fff; border: 2px solid #6b4a2b; box-sizing: border-box; }
+  input, select, textarea { width: 100%; max-width: 360px; } td input, td select { max-width: 130px; min-width: 84px; } textarea { max-width: 560px; }
+  button { background: #ffc21a; color: #14110d; border-color: #14110d; cursor: pointer; margin: 6px 4px 0 0; font-weight: bold; }
+  button.small { padding: 2px 6px; margin: 1px 2px; font-size: 12px; } button.danger { background: #ff5a4f; } button:disabled { opacity: .4; }
   fieldset { border: 2px solid #6b4a2b; margin: 14px 0; padding: 8px 14px 14px; } legend { color: #ffc21a; padding: 0 6px; }
-  pre { background: #000; padding: 10px; overflow: auto; font-size: 13px; }
-  #msg { color: #ff5a4f; min-height: 20px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; } th, td { border-bottom: 1px solid #3a2f22; padding: 4px 6px; text-align: left; vertical-align: top; }
+  th { color: #ffc21a; font-weight: normal; } .n { text-align: right; } .dim { opacity: .55; } .bad { color: #ff5a4f; } .good { color: #8fd16a; }
+  .wrap { overflow-x: auto; } .row { display: flex; gap: 12px; flex-wrap: wrap; } .row > label { flex: 1 1 200px; }
+  pre { background: #000; padding: 10px; overflow: auto; font-size: 13px; white-space: pre-wrap; }
+  #msg { color: #ff5a4f; min-height: 20px; position: sticky; top: 0; background: #14110d; padding: 4px 0; }
+  .tn { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; border-bottom: 1px solid #3a2f22; padding: 6px 0; }
+  .tn .what { flex: 1 1 260px; } .tn .vals { flex: 1 1 220px; font-size: 13px; } .tn .act { flex: 1 1 260px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .tn .act input { width: 130px; } .tn.set { background: #2b2410; } .tn.set .now { color: #ffc21a; font-weight: bold; }
+  .tag { display: inline-block; font-size: 11px; padding: 0 5px; border: 1px solid #6b4a2b; margin-left: 4px; } .tag.now { border-color: #8fd16a; color: #8fd16a; } .tag.next { border-color: #ffc21a; color: #ffc21a; } .tag.frozen { border-color: #ff5a4f; color: #ff5a4f; }
 </style>
 </head>
 <body>
 <h1>Chuck &amp; Hakeem: control room</h1>
 <label>Key <input id="key" type="password" autocomplete="off"></label>
-<small>Kept in this browser only. Changes reach every player within a couple of seconds.</small>
+<small>Kept in this browser only. Changes reach every player within a couple of seconds. Every text box here is yours, never a player's.</small>
 <button id="load">Load</button>
 <div id="msg"></div>
-<form id="form" hidden>
-  <div id="men"></div>
-  <h2>Pacing</h2>
-  <label>Most the pile may outrun its schedule while people are playing (times) <input id="burst" type="number" step="any"></label>
-  <small>Higher = the pile visibly moves more for the people who are here, and a quiet game is easier to win.</small>
-  <label>Strongest a single dig can ever be (times normal) <input id="max" type="number" step="any"></label>
-  <label>Weakest a single dig can ever be <input id="min" type="number" step="any"></label>
-  <label>Aim to finish at this fraction of the time left (0.9 = a little early) <input id="finishBy" type="number" step="any"></label>
-  <label>Shovels' worth of digging, around the clock, that each pile needs to finish on time (0 = no limit, nobody can lose) <input id="target" type="number" step="any"></label>
-  <small>Roughly: the men get in unless the average number of people online is about half this. It also caps how much one dig can do, so higher = each dig moves less.</small>
-  <label>Furthest the pile may get ahead of its schedule (fraction of the pile, 0.1 = 10%) <input id="lead" type="number" step="any"></label>
-  <small>Digs are full strength until the pile is half this far ahead, then weaken, so a big crowd cannot finish weeks early.</small>
-  <label>Each tool is worth this many times the one before <input id="boost" type="number" step="any"></label>
-  <small>1.28 makes the top machine about 9 times a shovel. 1 makes every tool equal.</small>
-  <h2>Dirt bombs</h2>
-  <label>Drop one when a pile gets this far ahead of its schedule (fraction of the pile, 0.05 = 5%; 0 = never) <input id="bombAt" type="number" step="any" min="0" max="1"></label>
-  <small>The next lobby in line airdrops dirt back on, bringing the pile back to its schedule, at most 5% of it per bomb. Digging stops for 13 seconds. Keep "furthest ahead" above this, or the pile never gets far enough ahead to set one off.</small>
-  <label>Least time between two bombs, on either pile (minutes) <input id="bombEvery" type="number" step="any" min="1"></label>
-  <small>Each bomb gives a crowd that has caught up with its limit another 5% of the pile to dig at full speed, without moving the finish date. Shorter = more of the night spent visibly digging (and more bombs).</small>
+<div id="all" hidden>
+
+<h2>Right now</h2>
+<pre id="now"></pre>
+
+<h2>Sites</h2>
+<small>Open sites hold a slot toward the most open at once. Closing a site frees its slot, pauses its layer clock and sends everyone there to the Capitol within a few seconds. A sealed site opens only with a free slot (or forced), and never while a pile there is unconfirmed.</small>
+<div class="wrap"><table id="sites"></table></div>
+<fieldset id="sitesBox"><legend>Most sites open at once, and the convoy</legend>
+  <div class="row">
+    <label>Most open at once (blank = the crowd rule, now <span id="omAuto">?</span>) <input id="openMax" type="number" step="1" min="0" max="7"></label>
+    <label>Convoy heading to <select id="convoyTo"></select></label>
+    <label>Convoy miles so far <input id="convoyMiles" type="number" step="any" min="0"></label>
+  </div>
+  <button id="saveSites" type="button">Save sites and convoy</button>
+  <button id="convoyReset" type="button">Convoy back to its own route (miles 0)</button>
+</fieldset>
+
+<h2>Piles</h2>
+<small>Ways out: <b>in</b> (re-elected: frozen), <b>out</b> (out in real life: tools supercharged), <b>changed</b> (changed course: what is left is halved at once, the sign says so). Set on the day it happens. "let go" lifts a hold; a halving cannot be undone.</small>
+<div class="wrap"><table id="piles"></table></div>
+<button id="savePiles" type="button">Save pile changes</button>
+
+<h2>Floor events</h2>
+<small>Votes on the Senate floor (slot 0) and House floor (slot 1). A draft is seen only here. Buzz (0-100) and sources are for you; buzz never leaves this page.</small>
+<div class="wrap"><table id="events"></table></div>
+<fieldset id="evForm"><legend id="evLegend">New draft</legend>
+  <div class="row">
+    <label>Title <input id="evTitle" maxlength="60"></label>
+    <label>Prop <select id="evProp"><option>bill</option><option>chair</option><option>gavel</option><option>can</option></select></label>
+    <label>Floor <select id="evSlot"><option value="0">Senate floor</option><option value="1">House floor</option></select></label>
+    <label>Direction <select id="evDir"><option value="dig">dig it out</option><option value="bury">bury it</option></select></label>
+  </div>
+  <div class="row">
+    <label>Vote expected (deadline, your local time) <input id="evDeadline" type="datetime-local"></label>
+    <label>Opens at (blank = when approved) <input id="evOpens" type="datetime-local"></label>
+    <label>Size (1 = the old Chuck/Hakeem pile; <span id="evSizeRange">0.3 to 4.9</span>) <input id="evSize" type="number" step="any" min="0.3" max="4.9"></label>
+    <label>Preset <select id="evPreset"><option value="">plain deadline</option><option value="cloture">cloture (3 layers, deadline = cloture vote + 30 h)</option></select></label>
+  </div>
+  <div class="row">
+    <label>Song URL (https:// or /audio/...) <input id="evSongUrl"></label>
+    <label>Song title <input id="evSongTitle" maxlength="80"></label>
+    <label>Buzz 0-100 <input id="evBuzz" type="number" step="1" min="0" max="100"></label>
+  </div>
+  <label>Note on the sign <input id="evNote" maxlength="140"></label>
+  <label>Sources, one per line: URL then a label <textarea id="evSrc" rows="3"></textarea></label>
+  <button id="evSave" type="button">Save draft</button> <button id="evCancel" type="button" hidden>Cancel edit</button>
+</fieldset>
+
+<h2>Season</h2>
+<small>Blank fields follow the game's own season (shared/config.js). Goal kinds: tot (m3 dug), calls, nests, kills, sites (ever opened), peak (most online at once).</small>
+<fieldset id="seasonBox"><legend>Season by hand</legend>
+<div class="row">
+  <label>Number <input id="seasonN" type="number" step="1" min="1"></label>
+  <label>Name <input id="seasonName" maxlength="40"></label>
+  <label>Ends (your local time) <input id="seasonEnds" type="datetime-local"></label>
+</div>
+<label>Goals, one per line: kind need (for example "tot 1000000") <textarea id="seasonGoals" rows="4"></textarea></label>
+<button id="saveSeason" type="button">Save season</button> <button id="resetSeason" type="button">Back to the game's own</button>
+</fieldset>
+<pre id="seasonNow"></pre>
+
+<h2>Voice</h2>
+<small>Open proximity voice through the relay. Off unless you switch it on; it also stays off without a relay, over the day's budget, or over voice's own cap. The switch takes everyone's voice down within a second.</small>
+<pre id="voiceNow"></pre>
+<button id="voiceOn" type="button">Switch voice ON</button> <button id="voiceOff" type="button" class="danger">Switch voice OFF (kill switch)</button> <button id="voiceUnmute" type="button">Clear all mutes</button>
+<h3 style="color:#ffc21a;font-size:14px;margin:16px 0 4px">Reported today</h3>
+<small>Players report from the voice card with a button (no typing). Each report also blocks, for the reporter. Enough different reporters in one day mute that player's mic for the mute time; they can still listen. Players are shown by the game's own name for them and an id; nobody here typed anything.</small>
+<div class="wrap"><table id="voiceReports"></table></div>
+<h3 style="color:#ffc21a;font-size:14px;margin:16px 0 4px">Muted now</h3>
+<small>Unmuting also forgives that player's reports today.</small>
+<div class="wrap"><table id="voiceMutes"></table></div>
+<fieldset id="voiceBox"><legend>Voice settings (blank = the game's own, greyed)</legend>
+  <div class="row">
+    <label>Different reporters in a day to mute <input id="vReportsToMute" type="number" step="1" min="1" max="50"></label>
+    <label>Mute lasts (hours) <input id="vMuteHours" type="number" step="any" min="0" max="720"></label>
+    <label>Voice's own daily cap ($) <input id="vPerDay" type="number" step="any" min="0" max="1000"></label>
+  </div>
+  <div class="row">
+    <label>Heard up to (m) <input id="vRange" type="number" step="any" min="2" max="200"></label>
+    <label>Full volume within (m) <input id="vFull" type="number" step="any" min="0" max="200"></label>
+    <label>Most voices heard at once <input id="vMost" type="number" step="1" min="1" max="16"></label>
+  </div>
+  <div class="row">
+    <label>Push-to-talk <select id="vPtt"><option value="">(game's own)</option><option value="true">on</option><option value="false">off: open mic toggle</option></select></label>
+    <label>Least m3 dug before others hear you <input id="vMinDug" type="number" step="any" min="0"></label>
+  </div>
+  <button id="saveVoice" type="button">Save voice settings</button>
+</fieldset>
+
+<h2>Pacing</h2>
+<small>Per kind: senators (person) and floor events (event). Blank = the game's own number (greyed). A pile's own fixed strength or mode, set in the pile table, wins over its kind.</small>
+<div class="wrap"><table id="kinds"></table></div>
+<button id="saveKinds" type="button">Save pacing</button>
+
+<h2>Tuning</h2>
+<small>The game's numbers, changed live: no deploy. A changed number shows in yellow with its default beside it. Each one says when it takes effect: <span class="tag now">now</span> at once, <span class="tag next">next</span> at the next delivery, layer, ride or join (the note says which), <span class="tag frozen">frozen</span> only for sites opened from now on. Nothing here moves dirt that was dug. To try a pacing change first, run it in Terminal: <code>node tools/simweek.mjs --check --tune quotaQ=0.0016</code>.</small>
+<div id="tuneErr" class="bad"></div>
+<div id="tuneBox"></div>
+<button id="tuneReset" type="button" class="danger">Put everything back to default</button>
+
+<form id="form">
   <h2>Crowd</h2>
   <label>Most players in the shared dig at once (blank = the game's own number) <input id="maxPlayers" type="number" step="1" min="0"></label>
-  <small>Everyone past this digs a private practice pile until a spot opens. Raise it in steps while watching the numbers below. 0 closes the shared dig to newcomers.</small>
+  <small>Everyone past this digs a private practice pile until a spot opens. 0 closes the shared dig to newcomers.</small>
   <label>Most connections from one network address in one room (blank = the game's own number) <input id="perIp" type="number" step="1" min="1"></label>
-  <small>A dorm or an office shares one address. Lower it only if one address is hogging seats.</small>
   <h2>Spending guard</h2>
-  <label>Daily budget in dollars, estimated (0 = no limit) <input id="perDay" type="number" step="any" min="0"></label>
-  <small>Cloudflare has no spending cap, so the game keeps its own estimate of today's bill (UTC day: it starts over at 7 pm Eastern). Past the budget nobody new gets into the shared dig (they dig a practice pile). Past twice the budget everyone is sent to practice until the day turns over. At the 4,000-player cap the game costs roughly $0.55 an hour.</small>
+  <label>Daily budget in dollars, estimated (blank = the game's own number, 0 = no limit) <input id="perDay" type="number" step="any" min="0"></label>
+  <small>The game keeps its own estimate of today's bill (UTC day). Past the budget nobody new is seated; past twice the budget everyone digs practice piles until the day turns over.</small>
   <h2>Notice line</h2>
   <label>Shown at the top of everyone's screen (blank for none) <input id="notice" maxlength="140"></label>
-  <button type="submit">Save</button>
+  <button type="submit">Save crowd, budget and notice</button>
 </form>
-<div id="levers" hidden>
-  <h2>Before a deploy</h2>
-  <small>A deploy restarts every room. Anything a player dug in the last minute and not yet written down would be lost.</small>
-  <button id="flush" type="button">Save everyone now</button>
-  <small>Press, wait about three seconds, then deploy.</small>
-  <h2>Players</h2>
-  <small>Counts every player code ever saved in this world (anyone who stayed long enough to be saved), and how many of them have dug at least 1 m3. Takes a few seconds.</small>
-  <button id="countPlayers" type="button">Count players</button>
-  <h2>Dirt bomb now</h2>
-  <small>Drops one at once on that pile, the biggest a bomb may be (5% of it), whatever the schedule says. For testing, or for fun.</small>
-  <div id="bombBtns"></div>
-  <h2>National counters</h2>
-  <small>Only to correct them (after a load test, say). Leave blank to keep.</small>
+
+<h2>Before a deploy</h2>
+<small>A deploy restarts every room. Anything dug in the last minute and not yet written down would be lost.</small>
+<button id="flush" type="button">Save everyone now</button>
+<small>Press, wait about three seconds, then deploy.</small>
+<h2>Players</h2>
+<small>Counts every player code ever saved, and how many of them dug at least 1 m3. Takes a few seconds.</small>
+<button id="countPlayers" type="button">Count players</button>
+<h2>National counters</h2>
+<small>Only to correct them (after a load test, say). Leave blank to keep.</small>
+<div class="row">
   <label>Cubic metres dug by everyone, ever <input id="tot" type="number" step="1" min="0"></label>
   <label>Calls to Congress logged <input id="calls" type="number" step="1" min="0"></label>
-  <button id="setCounters" type="button">Set counters</button>
 </div>
-<h2>Right now</h2>
-<pre id="now">not loaded</pre>
+<button id="setCounters" type="button">Set counters</button>
+<h2>State board</h2>
+<pre id="states"></pre>
+<h2>News (last 20)</h2>
+<pre id="news"></pre>
+</div>
 <script>
 const $ = (id) => document.getElementById(id);
-// Every number on the form. The HAND ones show only what was set by hand (blank = the game's own number, shown greyed).
-const NUMS = ['burst', 'max', 'min', 'finishBy', 'target', 'lead', 'boost', 'bombAt', 'bombEvery', 'maxPlayers', 'perIp', 'perDay'], HAND = ['maxPlayers', 'perIp'];
-let names = [];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const local = (ms) => (ms > 0 ? new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '');
+const when = (ms) => (ms > 0 ? new Date(ms).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
+const fromLocal = (v) => (v ? new Date(v).getTime() : null);
+const num = (v) => (v === '' || v == null ? null : Number(v));
+const pct = (v, d = 3) => (typeof v === 'number' ? (v * 100).toFixed(d) + '%' : '?');
+const sig = (v) => (typeof v === 'number' ? +v.toPrecision(3) : '?');
+const PACE = ['burst', 'max', 'min', 'finishBy', 'target', 'lead', 'boost', 'bombAt', 'bombEvery'];
+const PACE_HELP = { burst: 'most it may outrun its schedule (x)', max: 'strongest dig (x normal)', min: 'weakest dig', finishBy: 'finish at this share of the time left', target: 'shovels round the clock it needs (0 = no cap)',
+  lead: 'furthest ahead (share of pile)', boost: 'each tool x the one before', bombAt: 'bomb when this far ahead (0 = never)', bombEvery: 'least minutes between bombs' };
+const VOICE_KEYS = [['vReportsToMute', 'reportsToMute'], ['vMuteHours', 'muteHours'], ['vPerDay', 'perDay'], ['vRange', 'range'], ['vFull', 'full'], ['vMost', 'most'], ['vMinDug', 'minDug']];
+const WAYS = [['', '(no change)'], ['null', 'let go'], ['5', 'in'], ['6', 'out'], ['7', 'changed (halves it)'], ['13', 'archived']];
+let D = null;
 try { $('key').value = localStorage.getItem('admin-key') || ''; } catch (e) {}
-const local = (ms) => { const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); };
+
 // a relative address, so this page works at the root and under mann.cool/leave/ alike
 async function call(body) {
   $('msg').textContent = '';
@@ -88,54 +189,324 @@ async function call(body) {
   if (!r.ok) { $('msg').textContent = r.status === 401 ? 'wrong key (or no key has been set on the server)' : 'failed: ' + r.status; return null; }
   return r.json();
 }
+// Send a change, show the answer, and say so. A change the server refused shows up as nothing having moved.
+// `box` is the section the change came from: it is redrawn from the server's answer; every other section keeps
+// any edits you have not saved yet.
+async function send(body, said, box) {
+  const d = await call(body);
+  if (!d) return null;
+  if (box) mark(box);
+  show(d, false);
+  const no = Array.isArray(d.applied) ? Object.keys(body).filter((k) => !d.applied.includes(k)) : [];
+  if (!$('msg').textContent) $('msg').textContent = no.length ? `refused: ${no.join(', ')}` + (no.length < Object.keys(body).length ? ' (the rest saved)' : '') : said || 'saved';
+  return d;
+}
+// A section whose inputs you have touched is not redrawn by the 5-second refresh.
+const touched = (el) => [...el.querySelectorAll('input, select, textarea')].some((i) => (i.type === 'checkbox' ? String(i.checked) : i.value) !== (i.dataset.o ?? ''));
+const mark = (el) => { for (const i of el.querySelectorAll('input, select, textarea')) i.dataset.o = i.type === 'checkbox' ? String(i.checked) : i.value; };
+function setVal(id, v) { const el = $(id); el.value = v ?? ''; el.dataset.o = el.value; }
+
 function show(d, fill) {
   if (!d) return;
-  const c = d.control;
-  names = d.giants.map((g) => g.name);
-  if (fill) {
-    $('men').innerHTML = names.map((n, i) => `<fieldset><legend>${n}</legend>
-      <label>Status <select id="state${i}"><option value="play">Still in play: his clock is running</option><option value="in">Elected: frozen, "too late"</option><option value="out">Out in real life: supercharge everyone's tools</option></select></label>
-      <label>Deadline (your local time) <input id="deadline${i}" type="datetime-local"></label>
-      <label>Fixed dig strength (blank = let the game pace itself) <input id="fixed${i}" type="number" step="any"></label></fieldset>`).join('');
-    names.forEach((n, i) => { $('state' + i).value = c.state[i]; $('deadline' + i).value = local(c.deadline[i]); $('fixed' + i).value = c.fixed[i] ?? ''; });
-    for (const k of NUMS) $(k).value = HAND.includes(k) ? d.setByHand[k] ?? '' : c[k];
-    for (const k of HAND) $(k).placeholder = d.defaults[k];
-    $('notice').value = c.notice;
-    $('bombBtns').innerHTML = names.map((n, i) => `<button type="button" data-bomb="${i}">Bomb ${n}</button>`).join(' ');
-    for (const b of document.querySelectorAll('[data-bomb]')) b.onclick = async () => {
-      if (!confirm(`Drop a dirt bomb on ${names[b.dataset.bomb]} now? Everyone sees it.`)) return;
-      show(await call({ bomb: Number(b.dataset.bomb) }), false);
-      if (!$('msg').textContent) $('msg').textContent = 'bombs away';
-    };
-    $('form').hidden = $('levers').hidden = false;
-    loaded = read();
-  }
-  $('now').textContent = d.giants.map((g, i) => `${g.name}: ${(g.progress * 100).toFixed(2)}% dug, ${g.active ? 'active' : g.done ? 'dug out' : 'closed'}\n  ${(d.ahead[i] * 100).toFixed(2)}% ${d.ahead[i] < 0 ? 'behind' : 'ahead of'} schedule, about ${d.diggers[i].toFixed(1)} digging\n  needs ${d.needPerSec[i].toFixed(4)} m3/s to finish on time; a crowd of shovels may take ${d.speed[i].toFixed(4)} m3/s right now\n  one bite: shovel x${d.shovelMul[i].toPrecision(3)} of its normal depth, top machine x${d.topMul[i].toPrecision(3)}`).join('\n')
-    + `\n\n${d.online} online in ${d.rooms} room(s)` + (d.peak ? ` (most ever at once: ${d.peak}, ${new Date(d.peakAt).toLocaleString()})` : '') + `; room for ${c.maxPlayers}, ${c.perIp} per network address per room\nmounds open: ${d.moundsOpen} (${d.waves} opened so far)`
-    + `\n${d.tot.toLocaleString()} m3 dug by everyone, ever; ${d.calls.toLocaleString()} calls to Congress logged`
-    + `\ndirt bombs: ${d.bombs ?? 0} dropped` + (d.bomb ? `, one landing on ${names[d.bomb.i]} (${d.bomb.lobby}) in ${Math.max(0, d.bomb.hit / 1000).toFixed(0)} s` : '') + (d.lastBomb ? `; last one ${new Date(d.lastBomb).toLocaleTimeString()}` : '')
+  D = d;
+  $('all').hidden = false;
+  const c = d.control || {};
+  // ---- right now
+  $('now').textContent = `${d.online} online in ${d.rooms} room(s)` + (d.peak ? ` (most ever at once: ${d.peak}, ${new Date(d.peakAt).toLocaleString()})` : '') + `; room for ${c.maxPlayers}, ${c.perIp} per network address per room`
+    + `\n${(d.tot || 0).toLocaleString()} m3 dug by everyone, ever; ${(d.calls || 0).toLocaleString()} calls to Congress logged; mounds open: ${d.moundsOpen} (${d.waves} opened so far); nests ${d.nests}, lobbyists swatted ${d.kills}`
+    + `\ndirt bombs: ${d.bombs ?? 0} dropped` + (d.lastBomb ? `, last ${new Date(d.lastBomb).toLocaleTimeString()}` : '') + ((d.bombs2 || []).length ? `; in flight: ${d.bombs2.map((b) => `${b.lobby} on pile ${b.w}`).join(', ')}` : '')
     + (d.spend ? `\nestimated spend today (${d.spend.day}, UTC): $${d.spend.usd.toFixed(2)} of $${c.perDay} budget` + ['', ': OVER BUDGET, nobody new is seated', ': FAR OVER BUDGET, shared dig closed until the day turns over'][d.spend.limited] : '')
     + (d.counted ? `\nplayers ever: ${d.counted.codes.toLocaleString()} codes, ${d.counted.digging.toLocaleString()} of them dug 1 m3 or more (counted ${new Date(d.counted.at).toLocaleString()})` : '')
-    + (d.flushedAt ? `\nlast "save everyone now": ${new Date(d.flushedAt).toLocaleTimeString()}` : '');
+    + (d.flushedAt ? `\nlast "save everyone now": ${new Date(d.flushedAt).toLocaleTimeString()}` : '')
+    + `\narchived: ${(d.giants || []).map((g) => `${g.name} ${(g.progress * 100).toFixed(2)}% (${g.state})`).join(', ')}`;
+  // ---- sites
+  const ss = d.sitesState || {};
+  $('sites').innerHTML = '<tr><th>site</th><th>state</th><th class="n">online</th><th>opened</th><th>next date</th><th class="n">piles done</th><th></th></tr>' + (d.sites || []).map(([id, st, on, next, opened, done, total]) => {
+    const hub = id === 'capitol';
+    const btn = hub ? '<span class="dim">the hub, always open</span>' : st === 'open' || st === 'resting'
+      ? `<button class="small danger" data-site="${esc(id)}" data-st="closed">close</button>`
+      : `<button class="small" data-site="${esc(id)}" data-st="open">open</button><button class="small" data-site="${esc(id)}" data-st="force">open (no free slot needed)</button>`;
+    return `<tr><td>${esc(id.toUpperCase())}</td><td class="${st === 'closed' ? 'bad' : st === 'open' ? 'good' : ''}">${esc(st)}${ss[id]?.closedAt ? ' since ' + when(ss[id].closedAt) : ''}</td><td class="n">${on}</td><td>${when(opened)}</td><td>${when(next)}</td><td class="n">${done}/${total}</td><td>${btn}</td></tr>`;
+  }).join('');
+  for (const b of document.querySelectorAll('[data-site]')) b.onclick = () => {
+    const id = b.dataset.site, st = b.dataset.st;
+    if (st === 'closed' && !confirm(`Close ${id.toUpperCase()}? Everyone there is sent to the Capitol, and its layer clock pauses.`)) return;
+    send({ site: { [id]: st === 'force' ? { st: 'open', force: true } : st } }, `${id} ${st === 'closed' ? 'closed' : 'opened (if allowed)'}`);
+  };
+  $('omAuto').textContent = d.openMaxAuto ?? '?';
+  const sitesBox = $('sitesBox');
+  if (fill || !touched(sitesBox)) {
+    setVal('openMax', d.ctl2?.openMax ?? '');
+    const sealed = (d.convoyTargets || []).slice();   // sealed and confirmed: the only places the server lets it go
+    if (d.convoy?.to && !sealed.includes(d.convoy.to)) sealed.unshift(d.convoy.to);
+    $('convoyTo').innerHTML = (d.convoy ? '' : '<option value="">(nowhere left to go)</option>') + sealed.map((id) => `<option value="${esc(id)}">${esc(id.toUpperCase())}</option>`).join('');
+    setVal('convoyTo', d.convoy?.to ?? '');
+    setVal('convoyMiles', d.convoy ? d.convoy.miles : '');
+    mark(sitesBox);
+  }
+  // ---- piles
+  const pilesBox = $('piles');
+  if (fill || !touched(pilesBox)) {
+    pilesBox.innerHTML = '<tr><th>pile</th><th>site</th><th>state</th><th class="n">dug</th><th class="n">left m3</th><th class="n">diggers</th><th class="n">shovel x</th><th class="n">ahead</th><th>mode</th><th>way out</th><th>fixed x</th><th>mode by hand</th><th>deadline</th><th>note on the sign</th><th></th></tr>'
+      + (d.piles || []).map((p) => `<tr data-pile="${esc(p.id)}"><td>${esc(p.name)}<br><span class="dim">${esc(p.id)} w${p.w}</span></td><td>${esc(p.site)}</td><td>${esc(p.state)}${p.hold != null ? ' <span class="dim">(held)</span>' : ''}</td>`
+        + `<td class="n">${pct(p.progress)}</td><td class="n">${Math.round(p.left).toLocaleString()}<br><span class="dim">of ${Math.round(p.total).toLocaleString()}</span></td><td class="n">${p.diggers}</td>`
+        + `<td class="n">${sig(p.shovelMul)}<br><span class="dim">top ${sig(p.topMul)}</span></td><td class="n">${pct(p.ahead, 2)}</td><td>${esc(p.mode)}${p.layers ? ` <span class="dim">layer ${p.k + 1}/${p.layers}${p.due ? ', due ' + when(p.due) : ''}</span>` : ''}</td>`
+        + `<td><select data-f="st">${WAYS.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></td>`
+        + `<td><input data-f="fixed" type="number" step="any" value="${p.hand?.fixed ?? ''}" placeholder="auto"></td>`
+        + `<td><select data-f="mode"><option value="">(its own)</option>${['deadline', 'layers', 'quota'].map((m) => `<option${p.hand?.mode === m ? ' selected' : ''}>${m}</option>`).join('')}</select></td>`
+        + `<td>${p.mode === 'deadline' ? `<input data-f="deadline" type="datetime-local" value="${local(p.deadline)}">` : `<span class="dim">${when(p.deadline)}</span>`}</td>`
+        + `<td><input data-f="note" maxlength="140" value="${esc(p.note)}"></td>`
+        + `<td><button class="small" type="button" data-drop="${esc(p.id)}">bomb now</button></td></tr>`).join('');
+    mark(pilesBox);
+    for (const b of pilesBox.querySelectorAll('[data-drop]')) b.onclick = () => { if (confirm(`Drop a dirt bomb on ${b.dataset.drop} now? Everyone there sees it.`)) send({ drop: b.dataset.drop }, 'bombs away (if one may fall there now)'); };
+  } else for (const p of d.piles || []) {   // keep your edits; refresh only the numbers
+    const tr = pilesBox.querySelector(`tr[data-pile="${CSS.escape(p.id)}"]`);
+    if (tr) { tr.children[2].innerHTML = esc(p.state) + (p.hold != null ? ' <span class="dim">(held)</span>' : ''); tr.children[3].textContent = pct(p.progress); tr.children[5].textContent = p.diggers; tr.children[7].textContent = pct(p.ahead, 2); }
+  }
+  // ---- events
+  const evs = d.adminEvents || [];
+  $('events').innerHTML = '<tr><th>w</th><th>title</th><th>state</th><th>floor</th><th>prop / dir</th><th>opens</th><th>vote</th><th class="n">dug</th><th class="n">buzz</th><th>song / sources</th><th class="n">calls s/m/f</th><th></th></tr>'
+    + (evs.length ? evs.map((e) => {
+      const acts = [];
+      if (e.state === 'draft') acts.push(['edit', 'edit'], ['approve', 'approve'], ['drop', 'drop']);
+      if (e.state === 'scheduled') acts.push(['edit', 'edit'], ['open', 'open now'], ['archive', 'archive']);
+      if (e.state === 'open' || ['rest', 'final', 'dug', 'changed'].includes(e.state)) acts.push(['edit', 'edit'], ['won', 'won'], ['lost', 'lost'], ['ducked', 'ducked']);
+      if (['won', 'lost', 'ducked'].includes(e.state)) acts.push(['archive', 'archive']);
+      return `<tr><td>${e.w}</td><td>${esc(e.title)}${e.note ? `<br><span class="dim">${esc(e.note)}</span>` : ''}</td><td>${esc(e.state)}${e.result ? ' (' + esc(e.result) + ')' : ''}</td><td>${esc(e.slot)}</td><td>${esc(e.prop)} / ${esc(e.dir)}${e.preset ? ' / ' + esc(e.preset) : ''}</td>`
+        + `<td>${when(e.opensAt)}</td><td>${when(e.deadline)}</td><td class="n">${pct(e.progress, 1)}</td><td class="n">${e.buzz ?? 0}</td>`
+        + `<td>${e.song ? `<a href="${esc(e.song.url)}" target="_blank" rel="noopener">${esc(e.song.title || 'song')}</a>` : ''}${(e.src || []).map((s) => `<br><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.label || s.url)}</a>`).join('')}</td>`
+        + `<td class="n">${(e.co || []).join('/')}</td><td>${acts.map(([a, t]) => `<button class="small${['drop', 'lost', 'ducked'].includes(a) ? ' danger' : ''}" type="button" data-ev="${e.w}" data-op="${a}">${t}</button>`).join('')}</td></tr>`;
+    }).join('') : '<tr><td colspan="12" class="dim">none</td></tr>');
+  for (const b of document.querySelectorAll('[data-ev]')) b.onclick = () => evAct(Number(b.dataset.ev), b.dataset.op);
+  // ---- season
+  const se = d.season || {}, sh = d.ctl2?.season || {};
+  $('seasonNow').textContent = `${se.name} (season ${se.n}) ends ${se.ends ? new Date(se.ends).toLocaleString() : '?'}${se.over ? ': OVER' : ''}\n` + ((se.goals || []).map((g) => `${g.id}: ${g.have.toLocaleString()} of ${g.need.toLocaleString()} ${g.kind}${g.done ? ' DONE' : ''}`).join('\n') || 'no goals');
+  const seasonBox = $('seasonBox');
+  if (fill || !touched(seasonBox)) {
+    setVal('seasonN', sh.n ?? ''); $('seasonN').placeholder = se.n ?? '';
+    setVal('seasonName', sh.name ?? ''); $('seasonName').placeholder = se.name ?? '';
+    setVal('seasonEnds', sh.ends ? local(Date.parse(sh.ends)) : '');
+    setVal('seasonGoals', (sh.goals || []).map((g) => `${g.kind} ${g.need}`).join('\n')); $('seasonGoals').placeholder = (se.goals || []).map((g) => `${g.kind} ${g.need}`).join('\n');
+    mark(seasonBox);
+  }
+  // ---- voice
+  const v = d.voiceAdmin || {};
+  $('voiceNow').textContent = `voice is ${v.on ? 'ON' : 'OFF'}${v.why ? ' (' + ({ off: 'switched off here', noprov: 'no relay configured', busy: 'game over budget', spend: "voice's own daily cap reached" }[v.why] || v.why) + ')' : ''}`
+    + `\nswitch: ${v.cfg?.on ? 'on' : 'off'}; push-to-talk ${v.cfg?.pushToTalk ? 'on' : 'off'}; range ${v.cfg?.range} m; voice spend today $${(v.usd || 0).toFixed(2)} of $${v.cfg?.perDay}; reported today: ${v.reported || 0}; muted now: ${v.muted || 0}`;
+  const vrow = (r, muted) => `<tr><td>${esc(r.name || '(no name)')}</td><td class="dim">${esc(r.hid)}</td><td>${esc((r.site || '').toUpperCase())}</td>`
+    + (muted ? `<td class="n">${r.n}</td><td class="bad">until ${when(r.until)}</td><td><button class="small" data-vunmute="${esc(r.hid)}">unmute</button></td></tr>`
+      : `<td class="n ${r.n >= r.need ? 'bad' : ''}">${r.n} of ${r.need}</td><td>${when(r.at)}</td><td>${r.until ? `<span class="bad">muted until ${when(r.until)}</span> <button class="small" data-vunmute="${esc(r.hid)}">unmute</button>` : `<button class="small danger" data-vmute="${esc(r.hid)}">mute now</button>`}</td></tr>`);
+  $('voiceReports').innerHTML = '<tr><th>name</th><th>id</th><th>site</th><th class="n">reporters</th><th>last</th><th></th></tr>' + ((v.reports || []).map((r) => vrow(r, false)).join('') || '<tr><td colspan="6" class="dim">no reports today</td></tr>');
+  $('voiceMutes').innerHTML = '<tr><th>name</th><th>id</th><th>site</th><th class="n">reports today</th><th>muted</th><th></th></tr>' + ((v.mutes || []).map((r) => vrow(r, true)).join('') || '<tr><td colspan="6" class="dim">nobody muted</td></tr>');
+  for (const b of document.querySelectorAll('[data-vmute]')) b.onclick = () => { if (confirm(`Mute ${b.dataset.vmute} for ${v.cfg?.muteHours} hours?`)) send({ vmute: { add: [b.dataset.vmute] } }, 'muted'); };
+  for (const b of document.querySelectorAll('[data-vunmute]')) b.onclick = () => send({ vmute: { del: [b.dataset.vunmute] } }, 'unmuted (and today\'s reports forgiven)');
+  const vbox = $('voiceBox'), hand = v.hand || {};
+  if (fill || !touched(vbox)) {
+    for (const [id, k] of VOICE_KEYS) { setVal(id, hand[k] ?? ''); $(id).placeholder = v.own?.[k] ?? ''; }
+    setVal('vPtt', typeof hand.pushToTalk === 'boolean' ? String(hand.pushToTalk) : '');
+    mark(vbox);
+  }
+  // ---- pacing per kind
+  const kinds = d.kinds || {}, kindBox = $('kinds');
+  if (fill || !touched(kindBox)) {
+    kindBox.innerHTML = '<tr><th>setting</th><th>senators (person)</th><th>floor events (event)</th></tr>'
+      + `<tr><td>mode</td>${['person', 'event'].map((k) => `<td><select data-kind="${k}" data-k="mode"><option value="">(${esc(kinds[k]?.code?.mode || '?')})</option>${['deadline', 'layers', 'quota'].map((m) => `<option${kinds[k]?.hand?.mode === m ? ' selected' : ''}>${m}</option>`).join('')}</select></td>`).join('')}</tr>`
+      + PACE.map((p) => `<tr><td>${p}<br><span class="dim">${PACE_HELP[p]}</span></td>${['person', 'event'].map((k) => `<td><input data-kind="${k}" data-k="${p}" type="number" step="any" value="${kinds[k]?.hand?.[p] ?? ''}" placeholder="${kinds[k]?.code?.[p] ?? ''}"></td>`).join('')}</tr>`).join('');
+    mark(kindBox);
+  }
+  // ---- crowd, budget, notice
+  if (fill || !touched($('form'))) {
+    const hand = d.setByHand || {};
+    for (const k of ['maxPlayers', 'perIp', 'perDay']) { setVal(k, hand[k] ?? ''); $(k).placeholder = d.defaults?.[k] ?? ''; }
+    setVal('notice', c.notice || '');
+    mark($('form'));
+  }
+  // ---- tuning
+  const tb = $('tuneBox'), tu = d.tuning || { rows: [] };
+  { // the event form's size range follows the tuned numbers
+    const lo = tu.rows.find((r) => r.k === 'evSizeMin')?.value, hi = tu.rows.find((r) => r.k === 'evSizeMax')?.value;
+    if (typeof lo === 'number' && typeof hi === 'number') { $('evSizeRange').textContent = `${lo} to ${hi}`; $('evSize').min = lo; $('evSize').max = hi; }
+  }
+  $('tuneErr').textContent = (tu.errors || []).length ? 'last change refused: ' + tu.errors.join('; ') : '';
+  if (fill || !touched(tb)) {
+    const fmt = (v) => (typeof v === 'number' ? (Math.abs(v) >= 1e5 ? v.toLocaleString('en-US') : String(+v.toPrecision(6))) : '?');
+    const groups = [...new Set(tu.rows.map((r) => r.group))];
+    const GROUP_NAMES = { pacing: 'Pacing', sites: 'Open sites and the convoy', boosts: 'Boosts', events: 'Vote events', ride: 'Bus ride and watch mode', size: 'Pile size cap', needs: 'Totals that unlock tiers 10 to 12', lobby: 'Lobbyists against the big machines', locals: 'Locals limits', voice: 'Voice numbers' };
+    tb.innerHTML = groups.map((g) => `<fieldset><legend>${esc(GROUP_NAMES[g] || g)}</legend>` + tu.rows.filter((r) => r.group === g).map((r) => {
+      const changed = r.set && r.value !== r.def;
+      return `<div class="tn${r.set ? ' set' : ''}" data-tk="${esc(r.k)}">`
+        + `<div class="what">${esc(r.label)} <span class="dim">${esc(r.k)}</span><br><span class="tag ${esc(r.when)}">${esc(r.when)}</span> <span class="dim">${esc(r.note || '')}</span></div>`
+        + `<div class="vals">now <span class="now">${fmt(r.value)}</span>${r.set ? ' (set by you)' : ''}${changed || r.set ? `<br>default ${fmt(r.def)}` : ' (the default)'}<br><span class="dim">allowed ${fmt(r.min)} to ${fmt(r.max)}${r.int ? ', whole numbers' : ''}</span></div>`
+        + `<div class="act"><input type="number" inputmode="decimal" step="${r.int ? 1 : 'any'}" min="${r.min ?? ''}" max="${r.max ?? ''}" value="" placeholder="${esc(fmt(r.value))}" aria-label="${esc(r.label)}">`
+        + `<button class="small" type="button" data-tsave="${esc(r.k)}">Save</button><button class="small" type="button" data-tdef="${esc(r.k)}"${r.set ? '' : ' disabled'}>Back to default</button></div></div>`;
+    }).join('') + '</fieldset>').join('');
+    mark(tb);
+    for (const b of tb.querySelectorAll('[data-tsave]')) b.onclick = () => {
+      const r = tu.rows.find((x) => x.k === b.dataset.tsave), el = b.parentElement.querySelector('input');
+      if (el.value === '') { $('msg').textContent = 'type a number first'; return; }
+      tuneSend(r, Number(el.value));
+    };
+    for (const b of tb.querySelectorAll('[data-tdef]')) b.onclick = () => tuneSend(tu.rows.find((x) => x.k === b.dataset.tdef), null);
+  }
+  $('states').textContent = (d.states || []).map(([s, m]) => `${s} ${m.toLocaleString()} m3`).join('\n') || 'nothing yet';
+  $('news').textContent = (d.news || []).slice().reverse().map(([at, k, ref]) => `${new Date(at).toLocaleString()}  ${k}  ${ref}`).join('\n') || 'none';
 }
+
 $('load').onclick = async () => show(await call(), true);
-let loaded = null;
-const read = () => {
-  const num = (id) => ($(id).value === '' ? null : Number($(id).value));
-  const v = { state: names.map((n, i) => $('state' + i).value), deadline: names.map((n, i) => new Date($('deadline' + i).value).getTime()), fixed: names.map((n, i) => num('fixed' + i)), notice: $('notice').value };
-  for (const k of NUMS) v[k] = num(k);
-  return v;
-};
-// Only what you changed is sent, so everything you leave alone keeps following the game's own settings.
-$('form').onsubmit = async (e) => {
-  e.preventDefault();
-  const v = read(), body = {};
-  for (const k of ['state', 'fixed']) if (JSON.stringify(v[k]) !== JSON.stringify(loaded[k])) body[k] = v[k];
-  if (JSON.stringify(v.deadline) !== JSON.stringify(loaded.deadline)) body.deadline = v.deadline.map((x, i) => (x === loaded.deadline[i] ? 'keep' : x));   // an untouched date keeps following the game's own
-  for (const k of [...NUMS, 'notice']) if (v[k] !== loaded[k]) body[k] = v[k];
+
+// ---- sites and convoy
+$('saveSites').onclick = () => {
+  const body = {}, om = $('openMax');
+  if (om.value !== om.dataset.o) body.openMax = num(om.value);
+  const cv = {};
+  if ($('convoyTo').value && $('convoyTo').value !== $('convoyTo').dataset.o) cv.to = $('convoyTo').value;
+  if ($('convoyMiles').value !== $('convoyMiles').dataset.o && $('convoyMiles').value !== '') cv.miles = Number($('convoyMiles').value);
+  if (Object.keys(cv).length) body.convoy = cv;
   if (!Object.keys(body).length) { $('msg').textContent = 'nothing changed'; return; }
-  show(await call(body), true);
-  if (!$('msg').textContent) $('msg').textContent = 'saved';
+  send(body, null, $('sitesBox'));
+};
+$('convoyReset').onclick = () => { if (confirm('Send the convoy back to its own next stop, at 0 miles?')) send({ convoy: null }, 'convoy reset', $('sitesBox')); };
+
+// ---- piles: only what you changed is sent
+$('savePiles').onclick = () => {
+  const pile = {};
+  let halves = [];
+  for (const tr of $('piles').querySelectorAll('tr[data-pile]')) {
+    const o = {}, id = tr.dataset.pile;
+    for (const el of tr.querySelectorAll('[data-f]')) {
+      if (el.value === (el.dataset.o ?? '')) continue;
+      const f = el.dataset.f;
+      if (f === 'st') { o.st = el.value === 'null' ? null : Number(el.value); if (o.st === 7) halves.push(id); }
+      else if (f === 'fixed') o.fixed = num(el.value);
+      else if (f === 'mode') o.mode = el.value || null;
+      else if (f === 'deadline') { const t = fromLocal(el.value); if (t) o.deadline = t; }
+      else if (f === 'note') o.note = el.value || null;
+    }
+    if (Object.keys(o).length) pile[id] = o;
+  }
+  if (!Object.keys(pile).length) { $('msg').textContent = 'nothing changed'; return; }
+  if (halves.length && !confirm(`Mark ${halves.join(', ')} as changed? What is left is halved at once, for everyone, and cannot be undone.`)) return;
+  send({ pile }, null, $('piles'));
+};
+
+// ---- events
+let editing = null;
+function evFields() {
+  const f = { title: $('evTitle').value.trim(), prop: $('evProp').value, slot: Number($('evSlot').value), dir: $('evDir').value, deadline: fromLocal($('evDeadline').value), opensAt: fromLocal($('evOpens').value),
+    size: num($('evSize').value), preset: $('evPreset').value || null, note: $('evNote').value, buzz: num($('evBuzz').value),
+    song: $('evSongUrl').value.trim() ? { url: $('evSongUrl').value.trim(), title: $('evSongTitle').value.trim() } : null,
+    src: $('evSrc').value.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const i = l.indexOf(' '); return i < 0 ? { url: l, label: '' } : { url: l.slice(0, i), label: l.slice(i + 1).trim() }; }) };
+  return f;   // with the cloture preset the server works the vote time out of the deadline (deadline - 30 h)
+}
+function evFill(e) {
+  setVal('evTitle', e?.title); setVal('evProp', e?.prop || 'bill'); setVal('evSlot', String(e ? ['senate-floor', 'house-floor'].indexOf(e.slot) : 0)); setVal('evDir', e?.dir || 'dig');
+  setVal('evDeadline', local(e?.deadline)); setVal('evOpens', e?.approvedAt ? '' : local(e?.opensAt)); setVal('evSize', e?.size ?? ''); setVal('evPreset', e?.preset || '');
+  setVal('evNote', e?.note); setVal('evBuzz', e?.buzz ?? ''); setVal('evSongUrl', e?.song?.url); setVal('evSongTitle', e?.song?.title);
+  setVal('evSrc', (e?.src || []).map((s) => `${s.url} ${s.label || ''}`.trim()).join('\n'));
+  $('evLegend').textContent = e ? `Edit event ${e.w} (${e.state})` : 'New draft';
+  $('evSave').textContent = e ? 'Save changes' : 'Save draft';
+  $('evCancel').hidden = !e;
+}
+$('evCancel').onclick = () => { editing = null; evFill(null); };
+$('evSave').onclick = () => {
+  const f = evFields();
+  if (!editing) {
+    if (!f.title || !f.deadline) { $('msg').textContent = 'a draft needs a title and a vote time'; return; }
+    const o = { op: 'create', title: f.title, prop: f.prop, slot: f.slot, dir: f.dir, deadline: f.deadline, note: f.note, src: f.src };
+    if (f.opensAt) o.opensAt = f.opensAt;
+    if (f.size != null) o.size = f.size;
+    if (f.preset) o.preset = f.preset;
+    if (f.buzz != null) o.buzz = f.buzz;
+    if (f.song) o.song = f.song;
+    return send({ event: o }, 'draft saved: approve it in the list').then((d) => { if (d) evFill(null); });
+  }
+  // an edit sends only the fields you changed (the server refuses fields locked at this stage)
+  const o = { op: 'edit', w: editing.w }, byId = { evTitle: 'title', evProp: 'prop', evSlot: 'slot', evDir: 'dir', evDeadline: 'deadline', evOpens: 'opensAt', evSize: 'size', evPreset: 'preset', evNote: 'note', evBuzz: 'buzz', evSrc: 'src' };
+  for (const [id, k] of Object.entries(byId)) if ($(id).value !== ($(id).dataset.o ?? '')) o[k] = f[k];
+  if ($('evSongUrl').value !== $('evSongUrl').dataset.o || $('evSongTitle').value !== $('evSongTitle').dataset.o) o.song = f.song;
+  if (Object.keys(o).length === 2) { $('msg').textContent = 'nothing changed'; return; }
+  send({ event: o }).then((d) => { if (d && (d.adminEvents || []).some((e) => e.w === editing.w)) { editing = null; evFill(null); } });
+};
+function evAct(w, op) {
+  const e = (D?.adminEvents || []).find((x) => x.w === w);
+  if (!e) return;
+  if (op === 'edit') { editing = e; evFill(e); $('evForm').scrollIntoView({ behavior: 'smooth' }); return; }
+  if (['won', 'lost', 'ducked'].includes(op)) { if (confirm(`Resolve "${e.title}" as ${op.toUpperCase()}? It cannot be changed afterwards.`)) send({ event: { op: 'resolve', w, result: op } }, `resolved: ${op}`); return; }
+  if (op === 'drop' && !confirm(`Drop the draft "${e.title}"? Its number is not used again.`)) return;
+  if (op === 'approve' && !confirm(`Approve "${e.title}"? Its direction (${e.dir}) is fixed from here, and it shows on the floor ${e.opensAt > Date.now() ? 'from ' + when(e.opensAt) : 'now'}.`)) return;
+  if (op === 'open' && !confirm(`Open "${e.title}" now?`)) return;
+  if (op === 'archive' && !confirm(`Archive "${e.title}"? It leaves the floor.`)) return;
+  send({ event: { op, w } }, `${op}: done if allowed at this stage`);
+}
+
+// ---- season
+$('saveSeason').onclick = () => {
+  const s = {}, ch = (id) => $(id).value !== ($(id).dataset.o ?? '');
+  if (ch('seasonN')) s.n = num($('seasonN').value);
+  if (ch('seasonName')) s.name = $('seasonName').value || null;
+  if (ch('seasonEnds')) s.ends = fromLocal($('seasonEnds').value);
+  if (ch('seasonGoals')) {
+    const lines = $('seasonGoals').value.split('\n').map((l) => l.trim()).filter(Boolean);
+    s.goals = lines.length ? lines.map((l) => { const [kind, need] = l.split(/\s+/); return { kind, need: Number(need) }; }) : null;
+  }
+  if (!Object.keys(s).length) { $('msg').textContent = 'nothing changed'; return; }
+  send({ season: s }, null, $('seasonBox'));
+};
+$('resetSeason').onclick = () => { if (confirm("Put the season back to the game's own?")) send({ season: null }, 'season reset', $('seasonBox')); };
+
+// ---- voice
+$('voiceOn').onclick = () => { if (confirm('Switch open proximity voice ON for everyone? (It still stays off without a relay or over budget.)')) send({ voice: { on: true } }, 'voice switched on'); };
+$('voiceOff').onclick = () => send({ voice: { on: false } }, 'voice switched off: everyone drops within a second');
+$('voiceUnmute').onclick = () => { if (confirm('Clear every voice mute (reports and by hand)?')) send({ vmute: { clear: true } }, 'mutes cleared'); };
+$('saveVoice').onclick = () => {
+  const o = {};
+  for (const [id, k] of VOICE_KEYS) if ($(id).value !== ($(id).dataset.o ?? '')) o[k] = num($(id).value);
+  if ($('vPtt').value !== ($('vPtt').dataset.o ?? '')) o.pushToTalk = $('vPtt').value === '' ? null : $('vPtt').value === 'true';
+  if (!Object.keys(o).length) { $('msg').textContent = 'nothing changed'; return; }
+  send({ voice: o }, null, $('voiceBox'));
+};
+
+// ---- pacing per kind
+$('saveKinds').onclick = () => {
+  const kind = {};
+  for (const el of $('kinds').querySelectorAll('[data-kind]')) {
+    if (el.value === (el.dataset.o ?? '')) continue;
+    const o = kind[el.dataset.kind] ||= {};
+    o[el.dataset.k] = el.dataset.k === 'mode' ? el.value || null : num(el.value);
+  }
+  if (!Object.keys(kind).length) { $('msg').textContent = 'nothing changed'; return; }
+  send({ kind }, null, $('kinds'));
+};
+
+// ---- tuning: one number at a time; voice numbers and the event bomb gap go through their own settings
+async function tuneSend(r, v) {
+  if (!r) return;
+  const body = r.via === 'voice' ? { voice: { [r.k]: v } } : r.via === 'event' ? { kind: { event: { [r.k]: v } } } : { tune: { [r.k]: v } };
+  const d = await send(body, v === null ? `${r.k} back to its default` : `${r.k} set to ${v}`, $('tuneBox'));
+  if (!d) return;
+  const now = (d.tuning?.rows || []).find((x) => x.k === r.k);
+  if (r.via && now && v !== null && now.value !== v) $('msg').textContent = `refused: ${r.k} must be from ${r.min} to ${r.max}`;
+  else if (!r.via && Array.isArray(d.applied) && !d.applied.includes('tune')) $('msg').textContent = 'refused: ' + ((d.tuning?.errors || []).join('; ') || 'not a number in range');
+}
+$('tuneReset').onclick = () => {
+  const rows = D?.tuning?.rows || [], set = rows.filter((r) => r.set);
+  if (!set.length) { $('msg').textContent = 'everything is already at its default'; return; }
+  if (!confirm(`Put all ${set.length} changed number(s) back to the game's own?\n\n${set.map((r) => `${r.k}: ${r.value} -> ${r.def}`).join('\n')}\n\nVoice on/off and push-to-talk are not touched.`)) return;
+  const body = { tune: null };
+  const vk = set.filter((r) => r.via === 'voice').map((r) => r.k);
+  if (vk.length) body.voice = Object.fromEntries(vk.map((k) => [k, null]));
+  if (set.some((r) => r.via === 'event')) body.kind = { event: { bombEvery: null } };
+  send(body, 'every number is back to its default', $('tuneBox'));
+};
+
+// ---- crowd, budget, notice
+$('form').onsubmit = (e) => {
+  e.preventDefault();
+  const body = {};
+  for (const k of ['maxPlayers', 'perIp', 'perDay']) if ($(k).value !== $(k).dataset.o) body[k] = num($(k).value);
+  if ($('notice').value !== $('notice').dataset.o) body.notice = $('notice').value || null;
+  if (!Object.keys(body).length) { $('msg').textContent = 'nothing changed'; return; }
+  send(body, null, $('form'));
 };
 $('countPlayers').onclick = async () => {
   const b = $('countPlayers'); b.disabled = true;
@@ -151,19 +522,14 @@ $('countPlayers').onclick = async () => {
     $('msg').textContent = `${codes.toLocaleString()} players ever, ${digging.toLocaleString()} dug 1 m3 or more` + (failed ? ` (${failed} shards did not answer: the real numbers are a little higher)` : '');
   } finally { b.disabled = false; }
 };
-$('flush').onclick = async () => {
-  show(await call({ flush: true }), false);
-  if (!$('msg').textContent) $('msg').textContent = 'every room is saving its players: give it three seconds, then deploy';
-};
-$('setCounters').onclick = async () => {
+$('flush').onclick = () => send({ flush: true }, 'every room is saving its players: give it three seconds, then deploy');
+$('setCounters').onclick = () => {
   const body = {};
   for (const k of ['tot', 'calls']) if ($(k).value !== '') body[k] = Number($(k).value);
   if (!Object.keys(body).length) { $('msg').textContent = 'nothing to set'; return; }
-  show(await call(body), false);
-  $('tot').value = $('calls').value = '';
-  if (!$('msg').textContent) $('msg').textContent = 'counters set';
+  send(body, 'counters set').then(() => { $('tot').value = $('calls').value = ''; });
 };
-setInterval(async () => { if (!$('form').hidden && !document.hidden) show(await call(), false); }, 5000);
+setInterval(async () => { if (!$('all').hidden && !document.hidden) show(await call(), false); }, 5000);
 </script>
 </body>
 </html>

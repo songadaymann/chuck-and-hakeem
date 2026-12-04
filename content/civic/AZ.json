@@ -1,0 +1,33 @@
+{
+  "st": "AZ",
+  "name": "Arizona",
+  "registration": {
+    "text": "29 days before the election.",
+    "daysBefore": 29,
+    "form": "national mail form",
+    "srcUpdated": "2006-03-01",
+    "src": [
+      "https://www.eac.gov/sites/default/files/eac_assets/1/6/Federal_Voter_Registration_ENG.pdf"
+    ],
+    "asOf": "2026-12-02",
+    "ok": {
+      "by": "jonathan",
+      "at": "2026-12-03"
+    }
+  },
+  "primary": {
+    "date": "2028-07-18",
+    "inferred": true,
+    "office": "senate",
+    "pile": "kelly-az",
+    "text": "NOT SET YET. UNDER THE 2026 ARIZONA LAW (SECOND-TO-LAST TUESDAY IN JULY); A BILL MAY MOVE IT TO MAY.",
+    "src": [
+      "https://en.wikipedia.org/wiki/2028_United_States_Senate_elections"
+    ],
+    "asOf": "2026-12-02",
+    "ok": {
+      "by": "jonathan",
+      "at": "2026-12-03"
+    }
+  }
+}

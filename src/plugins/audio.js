@@ -5,6 +5,7 @@
 import './audio.css';
 import { at as address } from '../base.js';
 import { roadAt, walkAt, inPool } from '../scenery/plan.js';
+import { CLIENT } from '../../shared/tunables.js';   // CLIENT.duck: OWNER, how far the soundtrack drops under an event song (tunable live)
 
 const KEY = 'dig-them-out-mute', MAX = 10;   // at most this many sounds at once (the bed and engines are extra)
 // The song: "Chuck And Hakeem Won't Leave", written and performed by Jonathan Mann (his Song A Day about this game).
@@ -15,6 +16,7 @@ const SONG = '/audio/chuck-and-hakeem-wont-leave.mp3', SONG_TITLE = "Chuck And H
 // at -28, the first NEW TOOL fanfare at -18, a man coming out at -12; the wind-and-city bed lies at -41. Its highest
 // peak (-19 dBFS) stays under one bite's (-15). Twice the number is 6 dB more.
 const MUSIC_LEVEL = 0.16;
+let ducked = false;
 const MUSIC_START = 3, MUSIC_GAP = 20, MUSIC_FADE = 1.5;   // seconds: after Start before it begins, of quiet between two plays, of fade-in
 const KEY_MUSIC = 'dig-them-out-music', KEY_WAS = 'dig-them-out-sound-was';   // KEY is the older one: '1' there means the effects are off
 const hz = (m) => 440 * 2 ** ((m - 69) / 12);                            // MIDI note number to frequency
@@ -26,6 +28,7 @@ const vary = (x, k = 0.04) => x * (1 + (Math.random() - 0.5) * 2 * k);   // neve
 const MIX = {
   shovel: [0.19, 0.1, 2], pickaxe: [0.22, 0.1, 2], jackhammer: [0.1, 0.2, 2], trencher: [0.12, 0.2, 2], skid_steer: [0.14, 0.3, 2], backhoe_loader: [0.13, 0.3, 2],
   excavator: [0.13, 0.3, 2], bulldozer: [0.16, 0.3, 2], mining_shovel: [0.13, 0.3, 2], bucket_wheel_excavator: [0.1, 0.25, 2],
+  dragline: [0.12, 0.5, 1], bagger_293: [0.09, 0.25, 2], tunnel_borer: [0.1, 0.3, 2],   // tiers 10-12: levels set by ear against their neighbours, not measured
   thunk: [0.16, 0.25, 1], denied: [0.26, 0.2, 1], streak: [0.09, 0.3, 2], step: [0.3, 0.12, 2], splash: [0.19, 0.25, 2],
   hasbara: [0.19, 0.6, 1], deductible: [0.25, 0.6, 1], pricehike: [0.38, 0.6, 1], slick: [0.22, 0.6, 1], buyout: [0.42, 0.6, 1], tos: [0.22, 0.6, 1],
   lobbyist: [0.12, 1.5, 1], shot: [0.27, 0.15, 2], bonk: [0.3, 0.06, 2], splat: [0.29, 0.1, 2], paper: [0.2, 0.2, 1],
@@ -39,7 +42,8 @@ const MIX = {
 };
 // each machine's engine: pitch (Hz), chugs a second, how dull, how much rattle, how loud
 const ENGINES = { skid_steer: [62, 15, 560, 0.3, 0.1], backhoe_loader: [52, 12, 480, 0.35, 0.11], excavator: [45, 10, 420, 0.4, 0.12], bulldozer: [38, 8, 360, 0.6, 0.14],
-  mining_shovel: [33, 6.5, 320, 0.6, 0.16], bucket_wheel_excavator: [27.5, 4.4, 280, 0.8, 0.2] };
+  mining_shovel: [33, 6.5, 320, 0.6, 0.16], bucket_wheel_excavator: [27.5, 4.4, 280, 0.8, 0.2],
+  dragline: [30, 3.2, 300, 0.5, 0.18], bagger_293: [24, 3.6, 250, 0.9, 0.2], tunnel_borer: [36, 9, 380, 1, 0.18] };
 // aircraft from the sky scenery: how far they carry (m), how loud
 const FLYERS = { airliner: [520, 0.22], helicopter: [170, 0.2], banner: [150, 0.14], geese: [130, 1] };
 
@@ -111,7 +115,7 @@ export function engine(ac, game) {
 
   // ---- the recipes
   const S = {
-    // your ten tools
+    // your thirteen tools
     shovel(v) { hiss(v, 0, vary(2600), 0.12, 0.45, 'bandpass', 800, { a: 0.03, q: 1.2 }); thud(v, 0.07, vary(105), 0.16, 0.9); patter(v, 0.5, 4); },
     pickaxe(v) { const f = vary(1750, 0.06); tone(v, 0, f, 0.09, 0.45, 'triangle'); tone(v, 0, f * 1.51, 0.06, 0.25); hiss(v, 0, 5000, 0.03, 0.3, 'highpass'); thud(v, 0.02, vary(120), 0.11, 0.7); patter(v, 0.45, 3); },
     jackhammer(v) { const am = chop(v, 0.4, vary(17, 0.08), 1, 'square', filt(v, 1700)); tone(v, 0, vary(88), 0.36, 0.55, 'square', 0, { into: am, hold: 0.28 }); hiss(v, 0, 2600, 0.36, 0.5, 'bandpass', 0, { into: am, hold: 0.28 }); },
@@ -129,6 +133,20 @@ export function engine(ac, game) {
     },
     mining_shovel(v) { heavy(v, 0, vary(46), 0.9); heavy(v, 0.06, 92, 0.4, 0.5); clank(v, 0.02, vary(330)); groan(v, 0.3, vary(105), 70, 0.5); groan(v, 0.9, 80, 150, 1); patter(v, 1.2, 8, 500, 0.9); },
     bucket_wheel_excavator(v) { heavy(v, 0, vary(50, 0.08), 0.4, 0.9); clank(v, 0, vary(410, 0.12), 0.2); hiss(v, 0.05, 500, 0.4, 0.4, 'lowpass', 200); patter(v, 0.3, 3, 500, 0.3); },
+    // the bucket dropped, dragged in on its chains, and hoisted: one long haul per six-second cycle
+    dragline(v) {
+      heavy(v, 0, vary(40), 0.7, 0.9); clank(v, 0.05, vary(300), 0.25);
+      for (let i = 0; i < 7; i++) tone(v, 0.4 + i * 0.16, vary(620, 0.1), 0.05, 0.12, 'square');   // chain links over the sheave
+      hiss(v, 0.3, 380, 1.3, 0.5, 'lowpass', 160, { a: 0.2, hold: 0.6 }); groan(v, 1.2, vary(70), 120, 1.1, 0.4); patter(v, 1.6, 7, 450, 0.9);
+    },
+    // the Bucket-Wheel's sound, a size up: lower, and a second clank from the next bucket coming round
+    bagger_293(v) { heavy(v, 0, vary(42, 0.08), 0.45, 0.95); clank(v, 0, vary(340, 0.12), 0.2); clank(v, 0.22, vary(300, 0.12), 0.12); hiss(v, 0.05, 420, 0.45, 0.45, 'lowpass', 170); patter(v, 0.3, 3, 450, 0.3); },
+    // the cutterhead grinding through: a rough, shuddering scrape with grit in it
+    tunnel_borer(v) {
+      const am = chop(v, 0.6, vary(21, 0.08), 0.8, 'sawtooth', filt(v, 900)), f = vary(58);
+      tone(v, 0, f, 0.55, 0.6, 'sawtooth', 0, { into: am, a: 0.05, hold: 0.3 }); hiss(v, 0, 1300, 0.55, 0.4, 'bandpass', 700, { into: am, a: 0.05, hold: 0.3, q: 1.2 });
+      heavy(v, 0, vary(48), 0.3, 0.5); patter(v, 0.2, 4, 650, 0.4);
+    },
     // a bite that found only lawn, and one the insurers refused
     thunk(v, o) { const f = vary(190 - (o.tier || 0) * 12); tone(v, 0, f, 0.09, 0.8, 'triangle', f * 0.6); hiss(v, 0, 500, 0.06, 0.4); },
     denied(v) { hiss(v, 0, 320, 0.07, 1); tone(v, 0, 90, 0.14, 1, 'sine', 55); hiss(v, 0.01, 2500, 0.03, 0.25, 'bandpass'); const lp = filt(v, 900); for (const t of [0.12, 0.27]) tone(v, t, 150, 0.11, 0.22, 'square', 0, { into: lp, hold: 0.07 }); },
@@ -176,6 +194,7 @@ export function engine(ac, game) {
       if (n >= 2) brass(v, end, n >= 6 ? [48, 55, 60, 64, 67] : [55, 60, 64], long, 0.15, lp);
       if (n >= 4) { hiss(v, end, 7000, 0.9, 0.25, 'highpass'); heavy(v, end, 65, 0.5, 0.6); for (const k of [1, 1.26]) tone(v, end + long * 0.5, 220 * k, 0.45, 0.16, 'square', 0, { into: lp, a: 0.02, hold: 0.33 }); }   // a machine: cymbal, drum and its own horn
       if (n >= 8) { for (let i = 0; i < 6; i++) heavy(v, i * 0.07, 72, 0.12, 0.25 + i * 0.07); crowd(v, end, 2.6, 0.35); brass(v, end + 0.3, [72, 76, 79], long, 0.1, lp); }
+      if (n >= 10) bell(v, end + long * 0.6, hz(84), 0.35 + (n - 10) * 0.1);   // tiers 10-12: the bell on top, louder each rung
     },
     milestone(v) { crowd(v, 0, 1.7, 0.6); run(v, 0.1, [67, 72], 0.16, 0.5, 0.35, 'triangle'); },
     out(v) {   // the biggest sound in the game: a man comes out
@@ -319,7 +338,7 @@ export function engine(ac, game) {
     lp.frequency.value = dull; lp.connect(am);
     const osc = [[1, 'sawtooth', 0.5], [1.5, 'square', 0.2], [2.02, 'sawtooth', 0.25]].map(([k, type, vol]) => { const o = dOsc(d, type, f * k, lp, vol); o.f0 = f * k; return o; });
     dNoise(d, 'bandpass', dull * 2.2, 0.8, am, rattle);
-    if (id === 'bucket_wheel_excavator') {   // 71 metres of it: a deep rumble under everything, and the wheel creaking round
+    if (id === 'bucket_wheel_excavator' || id === 'bagger_293') {   // 71 metres of it (or 225): a deep rumble under everything, and the wheel creaking round
       dNoise(d, 'lowpass', 150, 0.7, d.out, 1.6);
       dOsc(d, 'sine', 0.23, dNoise(d, 'bandpass', 340, 9, d.out, 1.2).frequency, 120);
     }
@@ -541,7 +560,7 @@ export function init(game) {
   });
   on('denied', () => { bit = null; play('denied'); });
   on('toolUp', (e) => { if (!e.quiet) upTier = Math.max(upTier, e.tier); });   // several at once: one fanfare, for the best of them (see update)
-  on('paintUp', (e) => { if (!e.quiet) upTier = Math.max(upTier, game.player.tier); });   // a new paint job gets the top machine's fanfare
+  on('paintUp', (e) => { if (!e.quiet) upTier = Math.max(upTier, game.player.tier); });   // a new paint job gets your machine's fanfare
   on('badge', () => play('woo'));
   on('hurt', (e) => play(e.effect));
   on('dead', () => play('dead'));
@@ -589,6 +608,9 @@ export function init(game) {
     const b = bit, up = upTier, p = game.player;
     bit = null; upTier = 0;
     if (!card.hidden && busy()) close();
+    // an event pile's song (giants.js, v-song) is playing near you: the soundtrack steps back under it (C8's request)
+    const duck = !!game.plugins?.giants?.song?.playing;
+    if (duck !== ducked) { if (E && songApi.playing) tuneFade(duck ? MUSIC_LEVEL * CLIENT.duck : MUSIC_LEVEL, 1); ducked = duck; }
     if (!E || muted || E.ac.state !== 'running') return;
     if (up) play('toolUp', { tier: up });
     // A bite that found no dirt: it hit a nest (say so at once; the server's count comes later), or a lobbyist, or the lawn.
@@ -637,6 +659,8 @@ export function init(game) {
     }
   }
   if (game.started) tuneStart(false);   // loaded after Start was pressed
+  // the effects' AudioContext, for add-ons that mix into the same one (voice.js); null until the first tap made it
+  game.audio = { get ctx() { return E?.ac || null; } };
   // what other add-ons get as game.plugins.audio: play(name, opts) with any name in MIX; muted (the effects are off);
   // music (the song: on, playing, and for tests time, level, el); voices (how many effects are sounding, for tests)
   const songApi = { title: SONG_TITLE, by: SONG_BY, get on() { return music; }, set on(v) { apply(!muted, !!v); },

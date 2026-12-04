@@ -15,10 +15,13 @@ const G = CFG.giant, C = CFG.capitol;
 //    3 m further forward than the round head. Only while the man is there to bump into, and moving with him.
 function bodyTop(game, x, z) {
   for (const gi of game.giants) {
-    if (!gi.root?.visible) continue;
-    const c = gi.cfg, dx = x - c.x, dz = z - c.z, up = gi.root.position.y - G.baseY;
-    if (Math.abs(dx) < G.torsoRX && dz > G.torsoRZ && dz < G.torsoRZ + 7.1) return G.baseY + 13 + up;
-    if ((dx / G.headR) ** 2 + ((dz - 1.5) / (G.headR + 2)) ** 2 < 1) return G.baseY + G.height - 0.5 + up;
+    if (!gi.root?.visible || gi.cfg.prop || !gi.kind || gi.kind === 'stand-in') continue;   // props, and the stand-in block: the dirt floor is their shape
+    const c = gi.cfg, L = gi.L || 1, f = c.facing || 0, y = gi.root.position.y;
+    let dx = x - (gi.x ?? c.x), dz = z - (gi.z ?? c.z);
+    if (Math.abs(dx) > 40 * L || Math.abs(dz) > 40 * L) continue;
+    if (f) { const co = Math.cos(f), s = Math.sin(f); [dx, dz] = [dx * co - dz * s, dx * s + dz * co]; }   // into his own frame, as shared/grid.js does
+    if (Math.abs(dx) < G.torsoRX * L && dz > G.torsoRZ * L && dz < (G.torsoRZ + 7.1) * L) return y + 13 * L;
+    if ((dx / (G.headR * L)) ** 2 + ((dz - 1.5 * L) / ((G.headR + 2) * L)) ** 2 < 1) return y + (G.height - 0.5) * L;
   }
   return -Infinity;
 }
@@ -26,14 +29,16 @@ function bodyTop(game, x, z) {
 //    you could walk out over the building. Bare roof is closed; roof with dirt still on it stays open (some of each
 //    pile spilled onto the roofs and has to be dug like the rest).
 const roofAt = (x, z) => Math.abs(x) <= C.halfX && Math.abs(z) <= C.halfZ && !CFG.giants.some((c) => Math.abs(x - c.x) <= C.notchHalfX && z >= C.notchBackZ);
-const bareRoof = (game, x, z) => roofAt(x, z) && game.surface(x, z) - worldH(x, z) < 0.3;
+//    Only at the Capitol: every other site is level ground with no roofs.
+const bareRoof = (game, x, z) => game.site?.terrain === 'capitol' && roofAt(x, z) && game.surface(x, z) - worldH(x, z) < 0.3;
 
 // You: movement, digging, health and status effects. What you look like lives in Avatar.
 export class Player {
   constructor(game) {
     this.game = game;
     this.avatar = new Avatar(game.scene);
-    this.pos = new THREE.Vector3(CFG.spawn.x, 0, CFG.spawn.z);
+    const sp = game.site?.spawn || CFG.spawn;
+    this.pos = new THREE.Vector3(sp.x, 0, sp.z);
     this.vel = new THREE.Vector3(); this.want = new THREE.Vector3(); this.aim = new THREE.Vector3(); this.vy = 0;
     this.yaw = Math.PI; this.camYaw = Math.PI; this.camPitch = 0.35;
     this.hp = P.hp; this.dug = 0; this.tier = 0;
@@ -64,7 +69,7 @@ export class Player {
     if (s > this.stars) {
       const job = CFG.paints[s - 1];
       this.setStars(s);
-      if (this.game.started) { this.game.hud.toast(`NEW PAINT JOB: ${job.name.toUpperCase()}\n${'\u2605'.repeat(s)} FOR YOUR BUCKET-WHEEL`, 5, 3); this.avatar.cheer(2.5); }
+      if (this.game.started) { this.game.hud.toast(`NEW PAINT JOB: ${job.name.toUpperCase()}\n${'\u2605'.repeat(s)} FOR YOUR MACHINE`, 5, 3); this.avatar.cheer(2.5); }
       this.game.bus?.emit('paintUp', { stars: s, paint: job, quiet: !this.game.started });
     }
   }
@@ -104,8 +109,7 @@ export class Player {
       this.dead -= dt; this.digging = false;
       this.avatar.setVisible(false);
       if (this.dead <= 0) {   // back on your feet at the foot of the pile you were working, with a moment before anything can hit you
-        const gi = CFG.giants[this.pos.x < 0 ? 0 : 1];
-        do this.pos.set(gi.x + (Math.random() - 0.5) * 20, 0, gi.z + 48 + Math.random() * 8); while (g.solids.some((b) => this.pos.x > b.x0 && this.pos.x < b.x1 && this.pos.z > b.z0 && this.pos.z < b.z1));
+        this.respawnAt();
         this.vel.set(0, 0, 0); this.safe = P.grace; this.hp = P.hp; this.deductible = 0; for (const k in this.fx) this.fx[k] = 0; this.avatar.setVisible(true); g.bus.emit('respawn');
       }
       return;
@@ -154,6 +158,23 @@ export class Player {
     if (this.avatar.tag && g.hud.toastT > 0) this.avatar.tag.visible = false;   // your own name steps aside for the big line
   }
 
+  // In front of the nearest pile here (the one you were working), or at the site's spawn if it has none, never
+  // inside a building.
+  respawnAt() {
+    const g = this.game, p = this.pos;
+    let best = null, bd = Infinity;
+    for (const gi of g.giants) { const x = gi.x ?? gi.cfg.x, z = gi.z ?? gi.cfg.z, d = (x - p.x) ** 2 + (z - p.z) ** 2; if (d < bd) { bd = d; best = { x, z, L: gi.L || 1, f: gi.cfg.facing || 0 }; } }
+    const sp = g.site?.spawn || CFG.spawn;
+    for (let n = 0; n < 40; n++) {
+      if (best) {
+        const out = CFG.dirt.size / 2 * best.L + 16 + Math.random() * 8, side = (Math.random() - 0.5) * 20, s = Math.sin(best.f), c = Math.cos(best.f);
+        p.set(best.x + s * out + c * side, 0, best.z + c * out - s * side);
+      } else p.set(sp.x + (Math.random() - 0.5) * 20, 0, sp.z + (Math.random() - 0.5) * 10);
+      if (!g.solids.some((b) => p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1)) return;
+    }
+    p.set(sp.x, 0, sp.z);
+  }
+
   // Slide along anything too steep to climb (walls are cliffs in the height map).
   tryMove(dx, dz) {
     const g = this.game, d = Math.hypot(dx, dz);
@@ -162,7 +183,11 @@ export class Player {
     // (a building you are somehow already inside does not hold you: nobody is ever sealed in)
     // (the same goes for the walls below: anyone already standing in one can walk out of it)
     const px = this.pos.x, pz = this.pos.z, inBody = g.surface(px, pz) < bodyTop(g, px, pz) - 0.5, onBare = bareRoof(g, px, pz);
-    const ok = (x, z) => x * x + z * z < CFG.worldRadius ** 2 && g.surface(x, z) - this.pos.y < 0.5 + d * 2.5 && !g.solids.some((b) => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && !(px > b.x0 && px < b.x1 && pz > b.z0 && pz < b.z1))
+    const R = g.site?.radius ?? CFG.worldRadius, flat = g.site?.terrain !== 'capitol';
+    // A pile's grid ends in a lip: the outer ring of cells is bare and the next one in is several metres thick (more
+    // at a bigger L), steeper than you can walk. On level sites you scramble up it; at the Capitol it stays as it was.
+    const climb = (x, z) => { if (!flat) return 2.5; const f = g.piles?.at(x, z); return f && Math.min(x - f.x0, f.x0 + f.size - x, z - f.z0, f.z0 + f.size - z) < f.cell * 2.5 ? 12 : 2.5; };
+    const ok = (x, z) => x * x + z * z < R * R && g.surface(x, z) - this.pos.y < 0.5 + d * climb(x, z) && !g.solids.some((b) => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && !(px > b.x0 && px < b.x1 && pz > b.z0 && pz < b.z1))
       && (inBody || g.surface(x, z) >= bodyTop(g, x, z) - 0.5) && (onBare || !bareRoof(g, x, z));
     if (ok(this.pos.x + dx, this.pos.z + dz)) { this.pos.x += dx; this.pos.z += dz; }
     else if (ok(this.pos.x + dx, this.pos.z)) this.pos.x += dx;

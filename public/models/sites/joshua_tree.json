@@ -1,0 +1,18 @@
+{
+  "id": "joshua_tree",
+  "class": "kit",
+  "title": "JOSHUA TREE",
+  "use": ["nv"],
+  "frame": "metres; y up; x to the right; the front faces +z; origin at the base centre on the ground",
+  "tris": 179,
+  "kb": 14.8,
+  "swatches": 3,
+  "colours": 21,
+  "min": [-2.75, 0.0, -1.33],
+  "max": [2.95, 6.1, 1.33],
+  "nodes": ["JoshuaTree"],
+  "built": {
+    "script": "tools/models/sites/kit.py",
+    "blender": "5.2.3 LTS"
+  }
+}

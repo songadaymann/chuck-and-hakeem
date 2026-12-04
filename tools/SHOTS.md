@@ -1,7 +1,7 @@
 # The launch-video shots
 
 Upright clips (1080 x 1920, 30 fps) of the real game, staged by `src/plugins/director.js` and recorded one exact frame
-at a time by `tools/shots.mjs`. 54 shots, 271 seconds in all. The table below is printed from the code
+at a time by `tools/shots.mjs`. 54 shots, 271 seconds in all (plus the 34 of "The update vlog" below and `scout`). The table below is printed from the code
 (`node tools/shots.mjs --list`); if the two disagree, the code is right.
 
 ## The framing rule
@@ -151,3 +151,48 @@ Everything is in the `SHOTS` table in `src/plugins/director.js`: a name, the scr
 and a camera (`cam(T, game, S)`, a straight `path: [from, to]`, or `follow: true` for the real player camera).
 Stage with the helpers there (`put`, `wear`, `bench`, `suit`, a `crowd: { n, piles, tiers, from }`), seed anything
 random from `S.R`, and never read the wall clock. The lobby mounds are found by lobby id, never by position.
+
+## The update vlog (2026-11-25)
+
+A second set, for the vlog that reports on the game two weeks in: 34 more shots in the same `SHOTS` table, beat
+`vlog2-1` to `vlog2-7` (the seven beats of that script: the update; the numbers; the tool ladder, the Bucket-Wheel and
+its paint jobs; Hakeem out; Chuck still in play; who is next; thanks). Record them like any others:
+
+```
+node tools/shots.mjs --only 'now-*,peak-*,paint-*,rainbow-hero,hakeem-out*,next-pile,mystery-*' --out shots/vlog-update/clips/tall
+node tools/shots.mjs --only 'now-*,peak-*,paint-*,rainbow-hero,hakeem-out*,next-pile,mystery-*' --wide --out shots/vlog-update/clips/wide
+```
+
+**The world today.** A shot with `today: true` is staged in the world as it stood on the morning of 2026-11-25
+(`today()` in the director): both piles exactly as the live server had them (`PILES`, the dirt left on every cell,
+read off the live dig), so Chuck is out to the waist with a low bank along the front of his hole and a taller one
+against the wing wall, and his sign reads 80.9% (78.4% of the pile is gone; the sign counts toward the 97% that
+frees him); Hakeem is dug out and not there, under a green DUG OUT sign; Chuck's clock reads six days and an hour and
+a half; and a bite takes only a sliver off the pile, as it does live, so the hero can dig at what is left for a whole
+take. The launch shots above are untouched: they still open on two full piles on November 12.
+
+What the set adds to the director:
+
+- `today: true` (above); `clockAt(game, when)` sets the clocks to any moment (the `peak-*` shots use the afternoon of
+  November 13, when the server counted its 122; the `hakeem-out*` shots use the morning of November 18).
+- `crowd: { stars: [..] }` gives the crowd's Bucket-Wheels paint jobs; `fleet(game, S, list)` stands more machines
+  exactly where you say, as other players; `bigTags()` holds their name tags (name, rank, stars) up large over each
+  machine, because the game draws a tag only within 30 m and a Bucket-Wheel fills the frame from much further off
+  (`paint-fleet` is the one shot that does this).
+- `mystery(game, S, x, z, radius, height)` builds a fresh pile with a blank box of a head and a question mark on
+  every side: plain shapes, nobody's likeness, made for the shot and gone with the page (`next-pile`, `mystery-*`).
+- `quiet: true` keeps both men's speech bubbles and the game's remarks off the screen (the `paint-*` shots, so the
+  montage cuts clean, and `next-pile`, which also hides the two countdown signs: they would sit right behind the
+  newcomer's head).
+- `sheetLeft: true` puts a panel in the left of a 16:9 frame (the reps shots). The new reps shots type ZIP 80202
+  (`&zip=` overrides): one House district and two senators, public office numbers from the game's own phone book.
+- `&cam=x,y,z,lookX,lookY,lookZ[,fov]` replaces any shot's camera, and the `scout` shot is today's world with nobody
+  in it: `node tools/shots.mjs --only scout --at 0 --dpr 1 --query 'cam=-50,40,120,-50,18,10,55'` is a quick still
+  for finding a framing.
+
+The headline shots (beats 2, 3, 6 and 7) keep the top centre of the frame for a card; `next-pile` keeps clear sky
+over the question-mark head for a sign. `peak-crowd-*` stage exactly 122 simulated players and no hero.
+
+`tools/livefilm.mjs` has three more moves for the dig as it is now (`chuck-rise`, `chuck-halo`, `empty-to-chuck`) and
+`--presenter`, which slides the live picture the way the staged shots do (up in an upright frame, left in 16:9).
+The clips cut from all of this, with what each shows, are listed in `shots/vlog-update/clips/CLIPS.md`.

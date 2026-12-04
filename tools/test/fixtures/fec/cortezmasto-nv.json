@@ -1,0 +1,120 @@
+{
+ "v": 1,
+ "id": "cortezmasto-nv",
+ "cand": "S6NV00200",
+ "cmte": "C00575548",
+ "cycle": 2022,
+ "periods": [
+  2018,
+  2020,
+  2022
+ ],
+ "fetched": "2026-12-02",
+ "_note": "FIXTURE, not fetched by script. Sums are the research pass figures (shots/expansion-plan/research/money.json, read from fec.gov 2026-12-02). Schedule B rows are synthetic splits of those sums with fake committee ids (CFIX…); the last rows are traps the sum must drop (labor, memo, out of window, conduit/union, wrong line, refunds).",
+ "totals": {
+  "receipts": 67150989,
+  "pacs": 3460434,
+  "unitemized": 26400000,
+  "coverageEnd": null
+ },
+ "sizes": [
+  [
+   2000,
+   11851399
+  ]
+ ],
+ "sb": [
+  {
+   "cm": "CFIX00032",
+   "t": "C",
+   "line": "F3X-23",
+   "amt": 260900,
+   "per": 2018
+  },
+  {
+   "cm": "CFIX00033",
+   "t": "C",
+   "line": "F3X-23",
+   "amt": 260900,
+   "per": 2020
+  },
+  {
+   "cm": "CFIX00034",
+   "t": "C",
+   "line": "F3X-23",
+   "amt": 260900,
+   "per": 2022
+  },
+  {
+   "cm": "CFIX00035",
+   "t": "C",
+   "line": "F3X-23",
+   "amt": 260900,
+   "per": 2018
+  },
+  {
+   "cm": "CFIX00036",
+   "t": "C",
+   "line": "F3X-23",
+   "amt": 261252,
+   "per": 2020
+  },
+  {
+   "cm": "CFIX00037",
+   "t": "T",
+   "line": "F3X-23",
+   "amt": 112100,
+   "per": 2018
+  },
+  {
+   "cm": "CFIX00038",
+   "t": "V",
+   "line": "F3X-23",
+   "amt": 112100,
+   "per": 2020
+  },
+  {
+   "cm": "CFIX00039",
+   "t": "W",
+   "line": "F3X-23",
+   "amt": 112100,
+   "per": 2022
+  },
+  {
+   "cm": "CFIX00040",
+   "t": "T",
+   "line": "F3X-23",
+   "amt": 112100,
+   "per": 2018
+  },
+  {
+   "cm": "CFIX00041",
+   "t": "V",
+   "line": "F3X-23",
+   "amt": 112300,
+   "per": 2020
+  },
+  {
+   "cm": "CFIX00042",
+   "t": "L",
+   "line": "F3X-23",
+   "amt": 5000,
+   "per": 2018
+  },
+  {
+   "cm": "CFIX00032",
+   "t": "C",
+   "line": "F3X-23",
+   "amt": 260900,
+   "per": 2018,
+   "memo": true
+  },
+  {
+   "cm": "CFIX00043",
+   "t": "C",
+   "line": "F3X-23",
+   "amt": 2500,
+   "per": 2016
+  }
+ ]
+}

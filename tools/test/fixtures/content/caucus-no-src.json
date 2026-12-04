@@ -1,0 +1,2 @@
+{ "why": "a caucus entry with no source", "expect": "caucus entries\\[2\\]: missing src",
+  "ops": [{ "file": "caucus/2026-leader-vote.json", "path": ["entries", 2, "src"], "delete": true }] }

@@ -1,0 +1,187 @@
+{
+ "id": "schatz-hi",
+ "name": "schatz-hi",
+ "variant": null,
+ "node": "Schatz",
+ "about": "Written by tools/models/busts.py from tools/models/heads/schatz-hi.json. glTF axes, metres: x = his left, y = up from the ground he stands on (the game adds CFG.giant.baseY), z = toward his front.",
+ "built": {
+  "blender": "5.2.3 LTS",
+  "script": "tools/models/busts.py",
+  "tex": 256
+ },
+ "glb": {
+  "file": "schatz-hi.glb",
+  "sha256": "5003b4f41dc89210997906db289e16d8d1b6c98eb85d4abeda12d12a06e832af",
+  "rev": "5003b4f4",
+  "bytes": 154488,
+  "tris": 4188,
+  "nodes": {
+   "Schatz": {
+    "tris": 1256,
+    "verts": 1166
+   },
+   "Head": {
+    "tris": 2676,
+    "verts": 1443
+   },
+   "Arm_L": {
+    "tris": 128,
+    "verts": 177
+   },
+   "Arm_R": {
+    "tris": 128,
+    "verts": 177
+   }
+  }
+ },
+ "box": {
+  "min": [
+   -11.181,
+   0.0,
+   -5.12
+  ],
+  "max": [
+   11.781,
+   36.0,
+   11.6
+  ]
+ },
+ "head": {
+  "pivot": [
+   0.0,
+   24.269,
+   -0.0
+  ],
+  "width": 9.48,
+  "crown": 36.0,
+  "nod": [
+   -0.6,
+   0.3
+  ],
+  "turn": 1.05
+ },
+ "face": {
+  "jaw": 23.49,
+  "nose": 28.59,
+  "noseFwd": 6.39,
+  "eye": 31.55,
+  "eyeIs": "estimate: 40% of the way from the nose tip to the crown"
+ },
+ "shoulders": {
+  "width": 22.96,
+  "ridge": 24.5
+ },
+ "standing": {
+  "head": {
+   "mean": -1.04,
+   "lowest": -13.27
+  },
+  "shoulders": {
+   "mean": -2.67,
+   "lowest": -24.0,
+   "highest": 6.03
+  },
+  "spots": 148,
+  "uncovered": 4,
+  "map": [
+   "                        ",
+   "        ooooooo         ",
+   "     a...a----aabbc     ",
+   "   a-...a--..--a--aabo  ",
+   "  d-..----....--.----ao ",
+   " hc.--a6-......-6------ ",
+   " hd--ab4-......-.------ ",
+   "  hcbbcba-....-a-----a  ",
+   "   ##ddcf-....amabbbb   ",
+   "     ##e3b----bbbce     ",
+   "         oooooo         ",
+   "           oo           "
+  ]
+ },
+ "neck": {
+  "outside": 0,
+  "checks": [
+   [
+    0,
+    0,
+    0,
+    0.0
+   ],
+   [
+    0,
+    -0.6,
+    0,
+    0.0
+   ],
+   [
+    0,
+    0.3,
+    0,
+    0.0
+   ],
+   [
+    1.1,
+    0,
+    0,
+    0.0
+   ],
+   [
+    -1.1,
+    0,
+    0,
+    0.0
+   ],
+   [
+    1.1,
+    -0.6,
+    0,
+    0.0
+   ],
+   [
+    -1.1,
+    -0.6,
+    0,
+    0.0
+   ],
+   [
+    1.1,
+    0.3,
+    0,
+    0.0
+   ],
+   [
+    -1.1,
+    0.3,
+    0,
+    0.0
+   ]
+  ],
+  "note": "[turn, nod, points of the funnel outside the body, how far]; 0 outside is the bar for a new head"
+ },
+ "atlas": {
+  "cover": 0.772,
+  "colours": 256
+ },
+ "far": {
+  "file": "schatz-hi_far.glb",
+  "tris": 440,
+  "bytes": 26016,
+  "tex": 64
+ },
+ "bobble": {
+  "file": "schatz-hi_bobble.glb",
+  "tris": 3996,
+  "bytes": 143228,
+  "height": 25.07,
+  "pivot": [
+   0.0,
+   12.134,
+   -0.0
+  ]
+ },
+ "facePng": {
+  "file": "schatz-hi_face.png",
+  "size": 96
+ },
+ "matchesShipped": null
+}

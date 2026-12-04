@@ -1,0 +1,18 @@
+{
+  "id": "site_trailer",
+  "class": "kit",
+  "title": "SITE OFFICE",
+  "use": ["*"],
+  "frame": "metres; y up; x to the right; the front faces +z; origin at the base centre on the ground",
+  "tris": 92,
+  "kb": 9.6,
+  "swatches": 7,
+  "colours": 47,
+  "min": [-5.0, 0.0, -1.5],
+  "max": [5.0, 3.4, 2.58],
+  "nodes": ["SiteTrailer"],
+  "built": {
+    "script": "tools/models/sites/kit.py",
+    "blender": "5.2.3 LTS"
+  }
+}

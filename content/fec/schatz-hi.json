@@ -1,0 +1,43 @@
+{
+ "v": 1,
+ "id": "schatz-hi",
+ "bioguide": "S001194",
+ "fec": {
+  "candidate": "S4HI00136",
+  "committee": "C00540732",
+  "cycle": 2022,
+  "periods": [
+   2018,
+   2020,
+   2022
+  ]
+ },
+ "window": "2017-22",
+ "basis": "offline-fixture",
+ "fetched": "2026-12-02",
+ "coverageEnd": null,
+ "usd": 2144309,
+ "parts": {
+  "businessPac": 1132784,
+  "corp": 791969,
+  "trade": 340815,
+  "bigCheques": 1011525
+ },
+ "pacCount": null,
+ "receipts": 4719780,
+ "share": 0.454,
+ "dropped": {
+  "wrongLine": 0,
+  "notBusiness": 5000,
+  "memo": 158300,
+  "outOfWindow": 2500,
+  "excluded": []
+ },
+ "size": 1.196,
+ "L": 1.061,
+ "method": "big money = business-PAC gifts (Schedule B line F3X-23, sponsor type C/T/V/W, net of refunds, conduits/unions/parties dropped) + the $2,000+ individual-cheque bucket (Schedule A by size, election_full)",
+ "urls": [
+  "https://www.fec.gov/data/candidate/S4HI00136/?cycle=2022&election_full=true",
+  "https://www.fec.gov/data/disbursements/?data_type=processed&recipient_name=C00540732&spender_committee_org_type=C&spender_committee_org_type=T&spender_committee_org_type=V&spender_committee_org_type=W&line_number=F3X-23&two_year_transaction_period=2018&two_year_transaction_period=2020&two_year_transaction_period=2022"
+ ]
+}

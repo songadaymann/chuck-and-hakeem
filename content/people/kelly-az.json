@@ -1,0 +1,114 @@
+{
+  "id": "kelly-az",
+  "piles": [
+    {
+      "id": "kelly-az",
+      "w": 6
+    }
+  ],
+  "name": "Mark Kelly",
+  "short": "KELLY",
+  "state": "AZ",
+  "chamber": "senate",
+  "party": "D",
+  "bioguide": "K000377",
+  "head": "public/models/world/kelly-az.glb",
+  "primary": {
+    "date": "2028-07-18",
+    "inferred": true,
+    "text": "NOT SET YET. UNDER THE 2026 ARIZONA LAW (SECOND-TO-LAST TUESDAY IN JULY); A BILL MAY MOVE IT TO MAY.",
+    "src": [
+      "https://en.wikipedia.org/wiki/2028_United_States_Senate_elections"
+    ],
+    "ok": {
+      "by": "jonathan",
+      "at": "2026-12-03"
+    }
+  },
+  "facts": [
+    {
+      "k": "status",
+      "text": "SENATOR SINCE 2020. SEAT UP IN 2028.",
+      "src": [
+        "https://en.wikipedia.org/wiki/2028_United_States_Senate_elections"
+      ],
+      "asOf": "2026-12-02",
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
+    },
+    {
+      "k": "plans",
+      "text": "SAYS HE IS WEIGHING A 2028 PRESIDENTIAL RUN.",
+      "src": [
+        "https://www.kjzz.org/politics/2026-02-17/sen-mark-kelly-says-hes-weighing-a-run-for-president-in-2028"
+      ],
+      "asOf": "2026-12-02",
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
+    }
+  ],
+  "receipts": [
+    {
+      "k": "money",
+      "usd": 13640055,
+      "window": "2021-22",
+      "asOf": "2026-12-02",
+      "text": "BIG MONEY TO THE CAMPAIGN THAT WON THE SEAT (2021-22): $13,640,055. $245,600 FROM BUSINESS PACS PLUS $13,394,456 IN CHEQUES OF $2,000 OR MORE.",
+      "src": [
+        "https://www.fec.gov/data/candidate/S0AZ00350/?cycle=2022&election_full=true"
+      ],
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
+    },
+    {
+      "k": "vote",
+      "text": "JANUARY 2025: ONE OF 12 SENATE DEMOCRATS WHO VOTED FOR THE LAKEN RILEY ACT.",
+      "src": [
+        "https://www.senate.gov/legislative/LIS/roll_call_votes/vote1191/vote_119_1_00007.htm"
+      ],
+      "at": "2025-01",
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
+    }
+  ],
+  "waysOut": [
+    {
+      "k": "retire",
+      "text": "SAY HE WILL NOT RUN FOR THE SENATE IN 2028.",
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
+    },
+    {
+      "k": "primary",
+      "text": "LOSE THE ARIZONA PRIMARY (EXPECTED 2028-07-18).",
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
+    },
+    {
+      "k": "stepaside",
+      "text": "SAY IN PUBLIC THAT SCHUMER SHOULD STEP ASIDE.",
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
+    }
+  ],
+  "call": {
+    "ask": null,
+    "silent": null,
+    "other": null
+  },
+  "lines": []
+}

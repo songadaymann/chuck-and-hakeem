@@ -1,0 +1,2 @@
+{ "why": "a receipt with an empty source list", "expect": "receipts\\[1\\]: missing src",
+  "ops": [{ "file": "people/schumer-ny.json", "path": ["receipts", 1, "src"], "set": [] }] }

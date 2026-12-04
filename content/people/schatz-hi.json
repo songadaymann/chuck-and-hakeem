@@ -1,0 +1,114 @@
+{
+  "id": "schatz-hi",
+  "piles": [
+    {
+      "id": "schatz-hi",
+      "w": 8
+    }
+  ],
+  "name": "Brian Schatz",
+  "short": "SCHATZ",
+  "state": "HI",
+  "chamber": "senate",
+  "party": "D",
+  "bioguide": "S001194",
+  "head": "public/models/world/schatz-hi.glb",
+  "primary": {
+    "date": "2028-08-12",
+    "inferred": true,
+    "text": "NOT SET YET. HAWAII'S RULE IS THE SECOND SATURDAY IN AUGUST.",
+    "src": [
+      "https://en.wikipedia.org/wiki/2028_United_States_Senate_elections"
+    ],
+    "ok": {
+      "by": "jonathan",
+      "at": "2026-12-03"
+    }
+  },
+  "facts": [
+    {
+      "k": "status",
+      "text": "SENATOR SINCE 2012. ELECTED DEMOCRATIC WHIP, UNOPPOSED, ON 2026-12-01.",
+      "src": [
+        "https://www.staradvertiser.com/2026/12/01/breaking-news/schatz-to-become-senates-second-highest-ranking-democrat/"
+      ],
+      "asOf": "2026-12-02",
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
+    },
+    {
+      "k": "plans",
+      "text": "HAS NOT STATED HIS 2028 PLANS.",
+      "src": [
+        "https://en.wikipedia.org/wiki/2028_United_States_Senate_elections"
+      ],
+      "asOf": "2026-12-02",
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
+    }
+  ],
+  "receipts": [
+    {
+      "k": "money",
+      "usd": 2144310,
+      "window": "2017-22",
+      "asOf": "2026-12-02",
+      "text": "BIG MONEY TO THE CAMPAIGN THAT WON THE SEAT (2017-22): $2,144,310. $1,132,784 FROM BUSINESS PACS PLUS $1,011,525 IN CHEQUES OF $2,000 OR MORE.",
+      "src": [
+        "https://www.fec.gov/data/candidate/S4HI00136/?cycle=2022&election_full=true"
+      ],
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
+    },
+    {
+      "k": "vote",
+      "text": "MARCH 2025: ONE OF THE TEN DEMOCRATS WHO VOTED WITH SCHUMER TO ADVANCE THE REPUBLICAN FUNDING BILL.",
+      "src": [
+        "https://www.axios.com/2025/03/14/senate-democrats-vote-with-republicans-avoid-government-shutdown"
+      ],
+      "at": "2025-03-14",
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
+    }
+  ],
+  "waysOut": [
+    {
+      "k": "retire",
+      "text": "SAY HE WILL NOT RUN IN 2028.",
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
+    },
+    {
+      "k": "primary",
+      "text": "LOSE THE HAWAII PRIMARY (EXPECTED 2028-08-12).",
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
+    },
+    {
+      "k": "stepaside",
+      "text": "SAY IN PUBLIC THAT SCHUMER SHOULD STEP ASIDE.",
+      "ok": {
+        "by": "jonathan",
+        "at": "2026-12-03"
+      }
+    }
+  ],
+  "call": {
+    "ask": null,
+    "silent": null,
+    "other": null
+  },
+  "lines": []
+}

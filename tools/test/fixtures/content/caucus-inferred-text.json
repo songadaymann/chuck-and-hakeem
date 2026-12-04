@@ -1,0 +1,2 @@
+{ "why": "a caucus entry whose text infers a vote", "expect": "inferred vote",
+  "ops": [{ "file": "caucus/2026-leader-vote.json", "path": ["entries", 1, "text"], "set": "PROBABLY VOTED FOR SCHUMER." }] }

@@ -1,8 +1,8 @@
 import './ranks.css';
 import { CFG, rankFor } from '../config.js';
 
-// Things to work for besides the next tool: your rank (one per tool), stars and Bucket-Wheel paint jobs past the top
-// machine (CFG.paints), and badges for lobbyists stopped, nests flattened and saves (CFG.badges). The room counts and
+// Things to work for besides the next tool: your rank (one per tool), stars and the paint jobs that come with them for
+// whatever machine you drive (CFG.paints), and badges for lobbyists stopped, nests flattened and saves (CFG.badges). The room counts and
 // saves the numbers; this shows them on the start screen ("Your progress") and cheers when a badge is earned.
 const NAMES = { kills: ['lobbyist stopped', 'lobbyists stopped'], nests: ['nest flattened', 'nests flattened'], saves: ['save', 'saves'] };
 const BADGE = { kills: 'LOBBYISTS STOPPED', nests: 'NESTS FLATTENED', saves: 'SAVES' };
@@ -25,11 +25,13 @@ export function init(game) {
       const next = KEYS.map((k, i) => { const t = CFG.badges[k].find((x) => st[i] < x); return t ? [(t - st[i]) / t, `${n(t)} ${NAMES[k][1]}`] : null; }).filter(Boolean).sort((a, b) => a[0] - b[0])[0];
       if (next) rows.push(`<div class="next">next badge: ${next[1]}</div>`);
     }
-    // the way ahead: the next tool, or past the top one, the next paint job
+    // the way ahead: the next tool, and the next paint job if it comes first (paints go on any machine you drive)
     const dug = net?.online ? p.serverDug : p.dug, tool = CFG.tools[p.tier + 1], paint = CFG.paints[p.stars];
+    const worn = p.stars ? `Paint job: ${CFG.paints[p.stars - 1].name}. ` : '';
     if (tool) rows.push(`<div class="next">next rank: ${CFG.ranks[p.tier + 1]}, with the ${tool.name} at ${n(tool.need)} m³</div>`);
-    else if (paint) rows.push(`<div class="next">${p.stars ? `Bucket-Wheel paint: ${CFG.paints[p.stars - 1].name}. ` : ''}next: ${paint.name} at ${n(paint.at)} m³ (${n(Math.max(0, paint.at - dug))} to go)</div>`);
-    else rows.push('<div class="next">every paint job earned. you are a legend</div>');
+    if (paint && (!tool || paint.at < tool.need)) rows.push(`<div class="next">${worn}next paint job: ${paint.name} at ${n(paint.at)} m³ (${n(Math.max(0, paint.at - dug))} to go)</div>`);
+    else if (worn) rows.push(`<div class="next">${worn.trim()}</div>`);
+    if (!tool && !paint) rows.push('<div class="next">every tool and paint job earned. you are a legend</div>');
     box.innerHTML = rows.join('');
   }
 

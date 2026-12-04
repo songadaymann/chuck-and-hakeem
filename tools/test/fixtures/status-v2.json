@@ -1,0 +1,25 @@
+{
+  "v": 2,
+  "online": 37,
+  "rooms": 2,
+  "tot": 1234567,
+  "calls": 812,
+  "nests": 40,
+  "kills": 950,
+  "limited": 0,
+  "peak": 412,
+  "peakAt": "2026-11-13T20:01:00.000Z",
+  "openMax": 3,
+  "sites": [["capitol", "open", 12, 0, 0, 0, 2], ["ny", "open", 20, 1800000000000, 1797000000000, 0, 1], ["pa", "open", 5, 1800000000000, 1797000000000, 0, 1], ["oh", "sealed", 0, 0, 0, 0, 1]],
+  "convoy": null,
+  "piles": [
+    { "id": "schumer-ny", "w": 2, "name": "SCHUMER", "site": "ny", "progress": 0.0412, "st": 1, "state": "open" },
+    { "id": "fetterman-pa", "w": 4, "name": "FETTERMAN", "site": "pa", "progress": 0.0105, "st": 1, "state": "open" }
+  ],
+  "giants": [
+    { "name": "CHUCK", "progress": 0.5123, "done": false, "state": "auto", "deadline": "2026-12-01T17:00:00.000Z", "active": false },
+    { "name": "HAKEEM", "progress": 0.6011, "done": false, "state": "auto", "deadline": "2026-11-18T17:00:00.000Z", "active": false }
+  ],
+  "events": [],
+  "season": { "id": 1, "endsAt": "2027-01-03T17:00:00.000Z" }
+}

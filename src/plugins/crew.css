@@ -1,0 +1,78 @@
+/* LOCALS: a HUD chip in the little button grid at the top (MENU and BUS on the first row, SOUND and this on the second;
+   on an upright phone, in the stack by the map above BUS), a line on the start screen, and a placard to start, join,
+   share or leave a Local. Flags are small canvases drawn from public/ui/emblems.png, shown pixelated. */
+img.flag { image-rendering: pixelated; vertical-align: middle; border: 0; }
+
+#hud > #crew { position: static; }
+#hud #crewchip { position: fixed; pointer-events: auto; touch-action: none; text-shadow: none; display: flex; align-items: center; gap: 5px;
+  top: calc(max(12px, env(safe-area-inset-top)) + 28px); left: calc(max(14px, env(safe-area-inset-left)) + 352px);
+  font-size: 11px; padding: 3px 7px; box-shadow: 2px 2px 0 var(--ink); opacity: .85; background: var(--card); }
+#hud #crewchip .flag { margin: -2px 0; }
+#hud #crewchip.in { background: var(--yellow); opacity: .95; }
+#hud #crewchip[hidden] { display: none; }
+@media (max-width: 700px), (max-height: 500px) { #hud #crewchip { left: calc(max(14px, env(safe-area-inset-left)) + 272px); } }
+#hud #crewchip i.w { font-style: normal; }
+/* an upright phone: in the top row beside MENU, over the lobby list (which starts under MENU), not over you in the
+   middle of the screen. In a Local it shows the flag and the number only. */
+@media (max-width: 700px) and (orientation: portrait) {
+  #hud #crewchip, body.touch #hud #crewchip { top: max(12px, env(safe-area-inset-top)); left: auto; right: max(14px, env(safe-area-inset-right)); bottom: auto; }
+  #hud #crewchip i.w { display: none; }
+  /* under mann.cool's shell the top row is its buttons: one row down, at the top of the lobby list (style.css moves the list down for it) */
+  html:has(> mann-cool-game-shell) #hud #crewchip, html:has(> mann-cool-game-shell) body.touch #hud #crewchip { top: calc(max(12px, env(safe-area-inset-top)) + 54px); }
+}
+@media (min-height: 501px) and (min-width: 701px), (min-height: 501px) and (orientation: landscape) { html:has(> mann-cool-game-shell) #hud #crewchip { top: calc(max(12px, env(safe-area-inset-top)) + 84px); } }
+@media (max-height: 500px) and (orientation: landscape) { html:has(> mann-cool-game-shell) #hud #crewchip { left: calc(var(--mc-home, calc(max(12px, env(safe-area-inset-left)) + 214px)) + 66px); } }
+
+#crewcard { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: #000a; }
+#crewcard .box { width: min(460px, calc(100vw - 16px)); transform: none; padding-bottom: 0; }
+#crewcard h2 { margin: 2px 40px 6px 0; font: 34px/0.95 var(--big); text-transform: uppercase; color: var(--red); }
+#crewcard h3 { display: inline-block; margin: 12px 0 6px; padding: 2px 8px; font-size: 13px; text-transform: uppercase; background: var(--ink); color: var(--card); }
+#crewcard .x { position: absolute; right: 12px; top: 22px; }
+#crewcard .intro { font-size: 13px; }
+#crewcard .fine { margin: 4px 0 8px; font-size: 11px; opacity: .85; }
+#crewcard .note { margin: 8px 0; padding: 4px 8px; font-size: 12px; background: #fff8; border-left: 4px solid var(--red); }
+#crewcard .part { margin: 4px 0 10px; }
+#crewcard .joinrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+#crewcard input.joincode { width: 8.6em; padding: 4px 2px; font: 400 22px/1 var(--px); letter-spacing: 3px; text-align: center; text-transform: uppercase;
+  background: #fffc; border: 3px solid var(--ink); user-select: text; -webkit-user-select: text; }
+#crewcard input.joincode:focus { outline: 3px solid var(--yellow); outline-offset: 0; }
+#crewcard button:disabled { opacity: .45; cursor: default; box-shadow: none; }
+#crewcard .preview { margin: 4px 0 6px; }
+#crewcard .icons { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; margin: 6px 0; }
+#crewcard .icons button { padding: 2px; box-shadow: none; background: transparent; border: 3px solid transparent; line-height: 0; }
+#crewcard .icons button.on { border-color: var(--ink); background: #fff8; }
+#crewcard .icons img { width: 100%; height: auto; max-width: 36px; }
+#crewcard .cols { display: flex; gap: 6px; margin: 6px 0 10px; flex-wrap: wrap; }
+#crewcard .cols button { width: 30px; height: 24px; padding: 0; box-shadow: none; }
+#crewcard .cols button.on { outline: 3px solid var(--ink); outline-offset: 2px; }
+#crewcard .go { font-size: 16px; }
+#crewcard .mine { display: flex; gap: 12px; align-items: center; margin: 6px 0 10px; }
+#crewcard .mine .who b { display: block; font: 30px/1 var(--big); }
+#crewcard .mine .who span { display: block; margin-top: 3px; font-size: 11px; text-transform: uppercase; }
+#crewcard .code { margin: 0 0 10px; padding: 8px; background: #fff6; border: 3px solid var(--ink); }
+#crewcard .code .lbl { display: block; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--dirt); }
+#crewcard .code b { display: block; margin: 2px 0 8px; font: 400 26px/1 var(--px); letter-spacing: 4px; user-select: text; -webkit-user-select: text; }
+#crewcard .code .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+#crewcard .leave { margin: 0 0 6px; }
+#crewcard .linkask { margin: 0 0 10px; padding: 8px; background: var(--yellow); border: 3px solid var(--ink); }
+#crewcard .linkask p { margin: 0 0 6px; font-weight: 700; }
+#crewcard .crewboard ol { margin: 0; padding: 0; list-style: none; }
+#crewcard .crewboard li { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 12px; border-bottom: 1px dashed #14110d55; }
+#crewcard .crewboard li.me { background: #ffc21a66; }
+#crewcard .crewboard li b { min-width: 7.5em; font-weight: 400; }
+#crewcard .crewboard li span { margin-left: auto; opacity: .85; }
+#crewcard .foot { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: flex-end; margin: 10px -22px 0; padding: 8px 22px 10px; background: var(--card); border-top: 3px solid var(--ink); }
+.crewsec .hint button { margin-left: 4px; }
+
+@media (max-width: 700px) {
+  #crewcard { align-items: flex-start; }
+  #crewcard .box { width: 100%; max-height: 100vh; max-height: 100dvh; border-width: 0 0 4px; box-shadow: none; padding-left: 14px; padding-right: 14px; }
+  #crewcard .foot { margin: 10px -14px 0; padding: 8px 14px calc(10px + env(safe-area-inset-bottom)); }
+  #crewcard h2 { font-size: 28px; }
+  html:has(> mann-cool-game-shell) #crewcard { padding-top: calc(max(12px, env(safe-area-inset-top)) + 50px); }
+  html:has(> mann-cool-game-shell) #crewcard .box { max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - 50px); }
+}
+@media (max-height: 500px) and (orientation: landscape) { #crewcard { align-items: flex-start; } #crewcard .intro { display: none; } #crewcard h2 { font-size: 24px; } }
+/* a phone on its side: on the BUS row (MENU, SOUND, BUS stack down the left), so the guide's chip, which sits up top to
+   the right of SOUND (plugins/guide.css), never covers it */
+@media (max-height: 500px) and (orientation: landscape) { #hud #crewchip { top: calc(max(12px, env(safe-area-inset-top)) + 56px); } }

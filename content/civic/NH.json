@@ -1,0 +1,19 @@
+{
+  "st": "NH",
+  "name": "New Hampshire",
+  "registration": {
+    "text": "New Hampshire town and city clerks will accept this application only as a request for their own absentee voter mail-in registration form, which must be received by your city or town clerk by 10 days before the election. You need to fill in only Box 1 and Box 2 or 3. The application should be mailed to your town or city clerk at your zip code. These addresses are listed on the Secretary of State web site at www.state.nh.us/sos/clerks.htm. It should be mailed in plenty of time for your town or city clerk to mail you their own form and for you to return that form to them by 10 days before the election.",
+    "daysBefore": null,
+    "form": "national mail form",
+    "srcUpdated": "2006-03-01",
+    "src": [
+      "https://www.eac.gov/sites/default/files/eac_assets/1/6/Federal_Voter_Registration_ENG.pdf"
+    ],
+    "asOf": "2026-12-02",
+    "ok": {
+      "by": "jonathan",
+      "at": "2026-12-03"
+    }
+  },
+  "primary": null
+}

@@ -11,6 +11,7 @@ shots/
 .env.*
 !.env.example
 .dev.vars.*
+!.dev.vars.example
 *.pem
 *.p8
 *.key
@@ -59,7 +60,31 @@ tools/cover/parts/
 # >>> assets.mjs: generated from private-assets.json by `node scripts/assets.mjs docs`; do not edit by hand >>>
 /public/asset-stamp.json
 /private-assets/
+/public/models/world/blumenthal-ct.glb
+/public/models/world/blumenthal-ct_bobble.glb
+/public/models/world/blumenthal-ct_face.png
+/public/models/world/blumenthal-ct_far.glb
+/public/models/world/brown-oh.glb
+/public/models/world/brown-oh_bobble.glb
+/public/models/world/brown-oh_face.png
+/public/models/world/brown-oh_far.glb
 /public/models/world/chuck.glb
+/public/models/world/cortezmasto-nv.glb
+/public/models/world/cortezmasto-nv_bobble.glb
+/public/models/world/cortezmasto-nv_face.png
+/public/models/world/cortezmasto-nv_far.glb
+/public/models/world/fetterman-pa.glb
+/public/models/world/fetterman-pa_bobble.glb
+/public/models/world/fetterman-pa_face.png
+/public/models/world/fetterman-pa_far.glb
 /public/models/world/hakeem.glb
+/public/models/world/kelly-az.glb
+/public/models/world/kelly-az_bobble.glb
+/public/models/world/kelly-az_face.png
+/public/models/world/kelly-az_far.glb
+/public/models/world/schatz-hi.glb
+/public/models/world/schatz-hi_bobble.glb
+/public/models/world/schatz-hi_face.png
+/public/models/world/schatz-hi_far.glb
 /public/og.jpg
 # <<< assets.mjs <<<

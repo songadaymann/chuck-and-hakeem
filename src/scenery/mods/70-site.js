@@ -1,16 +1,18 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CFG } from '../../config.js';
 import { model } from '../../assets.js';
 import { ps1ify, canvasTex, snap, FONT } from '../../ps1.js';
-import { ROADS, CIRCLES, lineDist, nearMound } from '../plan.js';
+import { ROADS, CIRCLES, HUB_SLOTS, lineDist, nearMound } from '../plan.js';
 import * as K from '../kit.js';
 
-// The things standing around: the two dig sites' fences, cones, trailers and signs, the volunteers' corner by the
-// spawn, and the street furniture (lamps, signals, name signs, a bus shelter, bikes, parked TV and food trucks).
+// The things standing around: the fences, cones and signs round the two vote-pile notches (Senate floor and House
+// floor), the contractor's compound on the Senate side, the volunteers' corner by the spawn, and the street furniture
+// (lamps, signals, name signs, a bus shelter, bikes, parked TV and food trucks). The House side's front lawn is left
+// clear for the commons (src/sites/hub-extras.js, laid out in plan.js COMMONS).
 // Draw calls: seven merged painted chunks, one mesh for everything that carries the sign atlas (signs and the orange
-// mesh fence), one for the flags (they wave in the vertex shader), one of unlit lamp glass, one of traffic lights and
-// one of Christmas lights (each swapped between a few prebuilt meshes), and two parked machines baked from the tool models.
+// mesh fence), one for the flags (they wave in the vertex shader), one of everything unlit (lamp glass, the traffic
+// lights and the Christmas lights, swapped between eight prebuilt meshes, one for each signal phase and twinkle), and
+// two parked machines baked from the tool models.
 const ORANGE = 0xf2701c, WHITE = 0xf1eee4, STEEL = 0x9aa0a6, DARK = 0x2c3036, YEL = 0xf0bd22, BLUE = 0x2f6fd0, WOOD = 0xa9763f, DIRT = 0x6f5334,
   RED = 0xcc2a1e, IRON = 0x1f2d27, GLASS = 0x27323d, TYRE = 0x1d1d20, STONE = 0xcfc9ba, SIGNGREEN = 0x14532d;
 const FAR = 450;                 // no street furniture farther than this from the dome: it would be a dot in the fog
@@ -49,8 +51,9 @@ function atlas() {
       say('WELCOME, DIGGERS', w / 2, 14, 17, '#3a2413', w - 12, FONT.big, '');
       fill('#3a2413', 8, 27, w - 16, 2); fill('#3a2413', w / 2 - 1, 34, 2, h - 42);
       const arrow = (c, cx, dir) => { g.fillStyle = c; g.beginPath(); g.moveTo(cx + dir * 30, 44); g.lineTo(cx + dir * 12, 33); g.lineTo(cx + dir * 12, 40); g.lineTo(cx - dir * 28, 40); g.lineTo(cx - dir * 28, 48); g.lineTo(cx + dir * 12, 48); g.lineTo(cx + dir * 12, 55); g.fill(); };
-      arrow('#1f4fb0', 40, -1); say('CHUCK', 40, 68, 22, '#1f4fb0', 70, FONT.big, ''); say('SENATE SIDE', 40, 86, 8, '#3a2413', 72);
-      arrow('#bf3020', 120, 1); say('HAKEEM', 120, 68, 22, '#bf3020', 70, FONT.big, ''); say('HOUSE SIDE', 120, 86, 8, '#3a2413', 72);
+      // OWNER: the welcome board's wording now the notches hold vote piles and the House side is the commons.
+      arrow('#1f4fb0', 40, -1); say('SENATE', 40, 68, 22, '#1f4fb0', 70, FONT.big, ''); say('FLOOR VOTES', 40, 86, 8, '#3a2413', 72);
+      arrow('#bf3020', 120, 1); say('HOUSE', 120, 68, 22, '#bf3020', 70, FONT.big, ''); say('VOTES · COMMONS', 120, 86, 8, '#3a2413', 72);
     });
     tile('project', 128, 80, (w, h) => {
       fill('#f4f1e6', 0, 0, w, h); fill('#1d3f8f', 0, 0, w, 16); say('PROJECT:', w / 2, 8, 12, '#fff', w - 10);
@@ -80,6 +83,8 @@ function atlas() {
     plate('check', 96, 32, '#f4f1e6', '#141414', [['CHECKPOINT', 13], ['SHOVELS OK', 9, '#1f7a3d']]);
     plate('water', 128, 32, '#f4f1e6', '#1b4fa8', [['FREE WATER', 15], ['FOR DIGGERS', 10]]);
     plate('skip', 64, 24, '#f6c81f', '#141414', [['OLD TALKING', 8], ['POINTS ONLY', 8]]);
+    plate('sfloor', 128, 24, '#1f4fb0', '#fff', [['SENATE FLOOR', 15]], '#f4f1e6');   // OWNER: wording
+    plate('hfloor', 128, 24, '#bf3020', '#fff', [['HOUSE FLOOR', 15]], '#f4f1e6');
     plate('cloak', 96, 20, '#1b4fa8', '#fff', [['CLOAKROOM', 12]], '#1b4fa8');
     plate('caucus', 96, 20, '#1b4fa8', '#fff', [['CAUCUS ROOM', 12]], '#1b4fa8');
     plate('bike', 32, 48, '#c8201a', '#fff', [['BIKE', 9], ['SHARE', 8]], '#c8201a');
@@ -99,7 +104,7 @@ function atlas() {
 
 export async function build(game) {
   // The few things too big to walk through: the site offices, the four trucks, the guard booth.
-  for (const x of [-65, 65]) game.solids.push({ x0: x - 4.3, x1: x + 4.3, z0: 59.7, z1: 62.3 });
+  game.solids.push({ x0: -65 - 4.3, x1: -65 + 4.3, z0: 59.7, z1: 62.3 });   // the site office (Senate side only)
   for (const x of TRUCKS) game.solids.push({ x0: x - 3.4, x1: x + 3.6, z0: 107.5, z1: 109.7 });
   game.solids.push({ x0: 17.4, x1: 19.4, z0: 102.2, z1: 104.2 });
   await Promise.race([Promise.all(['16px "Rubik Dirt"', '16px Silkscreen', 'bold 16px Silkscreen'].map((f) => document.fonts.load(f))).catch(() => {}), new Promise((r) => setTimeout(r, 3000))]);
@@ -191,14 +196,15 @@ export async function build(game) {
     sign('skip', 2.5, { y: 0.35, z: 0.98 }, true, 0.1);
   });
 
-  // ---- the two dig sites ----
-  // Fences, signs and plant stand outside the pile's square, clear of the way in from the centre walk and the lawn walk.
+  // ---- the two vote-pile notches (by slot: 0 Senate floor, north; 1 House floor, south) ----
+  // Fences, signs and plant stand outside the square of a standard pile (L 1), clear of the way in from the centre
+  // walk and the lawn walk. The House side's compound gave way to the commons, so only its fences and lights remain.
   function site(gi) {
-    const gx = CFG.giants[gi].x, s = Math.sign(gx), X = (a) => s * a, gz = CFG.giants[gi].z;
+    const gx = HUB_SLOTS[gi].x, s = Math.sign(gx), X = (a) => s * a, gz = HUB_SLOTS[gi].z;
     const out = s < 0 ? -Math.PI / 2 : Math.PI / 2;               // facing away from the pile, on its far flank
     L = gi ? P.south : P.north;
-    // west front: a hoarding at the open end, then fence either side of the lawn walk
-    at({ x: X(61), z: 49.5, ry: face(X(61), 49.5, 0, 100) }, () => board('dig', 7.4, 1.3));
+    // west front: a hoarding at the open end, the floor's name over it, then fence either side of the lawn walk
+    at({ x: X(61), z: 49.5, ry: face(X(61), 49.5, 0, 100) }, () => { board('dig', 7.4, 1.3); box(7.7, 1.85, 0.12, 0x555a5f, { y: 5.1 }); sign(gi ? 'hfloor' : 'sfloor', 7.4, { y: 5.2 }, true); });
     fence(X(65.5), 47.6, X(69), 47.6); fence(X(77), 47.6, X(87.5), 47.6);
     at({ x: X(82.3), z: 47.9 }, () => board('danger', 4.4, 1.5, true, DARK));
     for (const [a, z] of [[69.8, 48.6], [76.2, 48.6], [54.3, 55], [52.6, 57.3], [48.9, 62.3], [47.3, 64.6]]) tcone(X(a), z);
@@ -211,13 +217,16 @@ export async function build(game) {
     barrier(X(88.6), 30.6, 0.5, 0); barrier(X(90.2), 29, s * 1.2, 1); barrier(X(88.4), 22.3, -0.4, 0);
     for (const [a, z] of [[88, 27.5], [88, 24.6], [87.5, -1.5], [87.5, -4.5]]) tcone(X(a), z);
     flood(X(89.6), 49.6, face(X(89.6), 49.6, gx, gz)); flood(X(89.4), -23.4, face(X(89.4), -23.4, gx, gz)); flood(X(58.6), 55.6, face(X(58.6), 55.6, gx, gz));
-    // the compound beside the way in
-    trailer(X(65), 61, -s);
-    at({ x: X(76.6), z: 66.4 }, () => { for (const i of [-1.4, 0, 1.4]) loo(i); box(4.2, 0.12, 0.12, DARK, { y: 2.62, z: 0.6 }); box(4.2, 0.95, 0.1, DARK, { y: 2.7, z: 0.6 }); sign(gi ? 'caucus' : 'cloak', 4.1, { y: 2.75, z: 0.6 }, true); });
-    at({ x: X(51.5), z: 68, ry: face(X(51.5), 68, 0, 100) }, () => board('project', 7.6, 1.4));
-    barrow(X(62.6), 65.6, 0.7); barrow(X(55.6), 61, -1.2 * s);
-    if (gi) { tipper(X(60.5), 69.5, s > 0 ? 0.35 : Math.PI - 0.35); pallet(X(70), 70.5, 0.3, 0xc9c5ba, 2); }
-    else { pallet(X(58.2), 64.4, 0.2, 0xc9c5ba, 2); pallet(X(59.9), 65.2, 0.5, 0x3f6fb8); pallet(X(57.3), 66.3, -0.3, 0xd9d2bc, 2); barrow(X(72), 70, 2.2); }
+    // the compound beside the way in (Senate side; on the House side this lawn is the commons)
+    if (!gi) {
+      trailer(X(65), 61, -s);
+      at({ x: X(76.6), z: 66.4 }, () => { for (const i of [-1.4, 0, 1.4]) loo(i); box(4.2, 0.12, 0.12, DARK, { y: 2.62, z: 0.6 }); box(4.2, 0.95, 0.1, DARK, { y: 2.7, z: 0.6 }); sign('cloak', 4.1, { y: 2.75, z: 0.6 }, true); });
+      at({ x: X(51.5), z: 68, ry: face(X(51.5), 68, 0, 100) }, () => board('project', 7.6, 1.4));
+      barrow(X(62.6), 65.6, 0.7); barrow(X(55.6), 61, -1.2 * s);
+      pallet(X(58.2), 64.4, 0.2, 0xc9c5ba, 2); pallet(X(59.9), 65.2, 0.5, 0x3f6fb8); pallet(X(57.3), 66.3, -0.3, 0xd9d2bc, 2); barrow(X(72), 70, 2.2);
+    } else {   // the House side keeps its portable toilets, moved back against the far-flank fence
+      at({ x: X(83.4), z: 56, ry: out }, () => { for (const i of [-1.4, 0, 1.4]) loo(i); box(4.2, 0.95, 0.1, DARK, { y: 2.7, z: 0.6 }); sign('caucus', 4.1, { y: 2.75, z: 0.6 }, true); });
+    }
     // the yard on the far flank (the trees module keeps x = 86..112, z = -24..50 clear for it, inside its hedges): spoil, a skip, pipes
     heap(X(97), -6, 4.6, 2.7); heap(X(104), 1, 3.2, 1.9); heap(X(95.5), 38.5, 3.6, 2.1); barrow(X(92.4), -1.5, 1.9 * s);
     skip(X(94), 5, Math.PI / 2 + 0.1);
@@ -428,7 +437,6 @@ export async function build(game) {
   const merged = (list) => { const g = mergeGeometries(list, false); g.computeBoundingSphere(); return g; };
   const still = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.matrixAutoUpdate = false; m.updateMatrix(); game.scene.add(m); return m; };
   still(merged(signs), ps1ify(new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.22 })));
-  still(K.merge(glass), K.glow);
   const wind = { value: 0 }, cloth = new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide });
   cloth.onBeforeCompile = (sh) => {
     sh.uniforms.uSnap = snap; sh.uniforms.uWind = wind;
@@ -437,8 +445,8 @@ export async function build(game) {
       .replace('#include <project_vertex>', '#include <project_vertex>\n vec2 sp = gl_Position.xy / gl_Position.w; sp = floor(sp * uSnap + 0.5) / uSnap; gl_Position.xy = sp * gl_Position.w;');
   };
   still(merged(flags), cloth);
-  const lights = sig.map((l, i) => { const m = still(K.merge(l), K.glow); m.visible = !i; return m; });
-  const twinkle = bulbs.map((l, i) => { const m = still(K.merge(l), K.glow); m.visible = !i; return m; });
+  // Everything unlit in one draw call: lamp glass + one signal phase + one twinkle, prebuilt for each of the 4 x 2 cases.
+  const unlit = []; for (let ph = 0; ph < 4; ph++) for (let b = 0; b < 2; b++) { const m = still(K.merge([...glass.map((g) => g.clone()), ...sig[ph].map((g) => g.clone()), ...bulbs[b].map((g) => g.clone())]), K.glow); m.visible = !ph && !b; unlit.push(m); }
 
   // Parked machines: a tool model flattened into one mesh, so an idle excavator costs one draw call, not thirteen.
   async function park(file, x, z, ry) {
@@ -451,11 +459,11 @@ export async function build(game) {
   }
   await Promise.all([park('excavator', -100, 16, Math.PI / 2 - 0.25), park('bulldozer', 99.5, 15, -Math.PI / 2 + 0.3)]);
 
-  let phase = 0, blink = 0;
+  let shown = 0;
   return { update(dt, g) {
     wind.value = g.time;
-    const t = g.time % CYCLE, ph = t < GO ? 0 : t < GO + AMBER ? 1 : t < CYCLE - AMBER ? 2 : 3, b = Math.floor(g.time * 1.7) & 1;
-    if (ph !== phase) { lights[phase].visible = false; lights[phase = ph].visible = true; }
-    if (b !== blink) { twinkle[blink].visible = false; twinkle[blink = b].visible = true; }
+    const t = g.time % CYCLE, ph = t < GO ? 0 : t < GO + AMBER ? 1 : t < CYCLE - AMBER ? 2 : 3, k = ph * 2 + (Math.floor(g.time * 1.7) & 1);
+    if (k !== shown) { unlit[shown].visible = false; unlit[shown = k].visible = true; }
+    g.hub?.update?.(dt);   // the hub's commons and map (src/sites/hub-extras.js): spots and lettering, ticked here so it needs no loop of its own
   } };
 }

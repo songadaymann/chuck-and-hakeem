@@ -1,0 +1,4 @@
+{
+ "note": "Committee ids whose Schedule B gifts are not business money although the PAC self-reports a business sponsor type (C/T/V/W). Value is the reason: conduit, union, party or other. Conduits, unions and party committees are also caught by name at fetch time (tools/fec_money.mjs EXCLUDE); add an id here when one slips through. Ids only, never names.",
+ "ids": {}
+}

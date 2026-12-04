@@ -1,0 +1,70 @@
+{
+  "id": "capitol",
+  "postcard": {
+    "text": "GREETINGS FROM THE CAPITOL DIG",
+    "ok": {
+      "by": "jonathan",
+      "at": "2026-12-03"
+    }
+  },
+  "palette": {
+    "ground": "#6b8f4e",
+    "stone": "#e8e2d4",
+    "sky": "#9cc3e6",
+    "accent": "#c9a227"
+  },
+  "finds": [
+    {
+      "ok": {
+        "by": "live",
+        "at": "2026-11-14",
+        "ref": "src/plugins/juice.js@90df100"
+      },
+      "note": "THE 42 FINDS OF THE FIRST GAME, COPIED VERBATIM.",
+      "set": [
+        "A 1998 PAGER",
+        "UNOPENED CONSTITUENT MAIL",
+        "A DONOR ROLODEX",
+        "FOSSILISED TALKING POINT",
+        "A STRONGLY WORDED LETTER, UNSENT",
+        "THE PUBLIC OPTION",
+        "A TERM LIMIT (EXPIRED)",
+        "40 YEARS OF FUNDRAISING EMAILS",
+        "POLITICAL COURAGE, STILL IN THE WRAPPER",
+        "A FAX MACHINE (WARM)",
+        "A \"DEEPLY CONCERNED\" RUBBER STAMP",
+        "ONE (1) BOLD IDEA, UNOPENED",
+        "A BLACKBERRY, STILL BUZZING",
+        "THE 2009 SUPERMAJORITY",
+        "A FRAMEWORK FOR A FRAMEWORK",
+        "A COMMITTEE TO STUDY THE HOLE",
+        "SEVENTEEN LANYARDS",
+        "A CABLE NEWS GREEN ROOM PASS",
+        "A FOCUS-GROUPED SLOGAN",
+        "THE YOUTH VOTE (MISPLACED)",
+        "A \"NOW IS NOT THE TIME\" DESK SIGN",
+        "A SUPER PAC BUSINESS CARD",
+        "A LOBBYIST'S EXPENSE REPORT",
+        "AN UNUSED SUBPOENA",
+        "A GAVEL (CEREMONIAL)",
+        "A CONCESSION SPEECH (BLANK)",
+        "A RETIREMENT PARTY INVITATION, NEVER SENT",
+        "A SUCCESSION PLAN (ONE PAGE, EMPTY)",
+        "A PARKING SPOT, RESERVED SINCE 1999",
+        "A TOWN HALL SIGN-IN SHEET (EMPTY)",
+        "A CONTINUING RESOLUTION",
+        "A MOTION TO TABLE THE SHOVEL",
+        "A CAMPAIGN PROMISE, LIGHTLY USED",
+        "A GALA TABLE FOR TEN ($50,000)",
+        "A PRESS RELEASE ABOUT A LETTER ABOUT A MEETING",
+        "THE MOMENT (UNMET)",
+        "A FLIP PHONE WITH 9,000 VOICEMAILS",
+        "DRY POWDER, KEPT DRY",
+        "A FUNDRAISING TEXT MARKED \"FINAL NOTICE (1 OF 400)\"",
+        "A NORM",
+        "A POLL FROM 2006",
+        "A BOX OF \"FIGHT\" SIGNS, NEVER OPENED"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,187 @@
+{
+ "id": "blumenthal-ct",
+ "name": "blumenthal-ct",
+ "variant": null,
+ "node": "Blumenthal",
+ "about": "Written by tools/models/busts.py from tools/models/heads/blumenthal-ct.json. glTF axes, metres: x = his left, y = up from the ground he stands on (the game adds CFG.giant.baseY), z = toward his front.",
+ "built": {
+  "blender": "5.2.3 LTS",
+  "script": "tools/models/busts.py",
+  "tex": 256
+ },
+ "glb": {
+  "file": "blumenthal-ct.glb",
+  "sha256": "1b00dd7799faedce828f5dd8710dfef3a0d8d386d19aef2dee0cdb119bcb6af8",
+  "rev": "1b00dd77",
+  "bytes": 164348,
+  "tris": 4306,
+  "nodes": {
+   "Blumenthal": {
+    "tris": 1368,
+    "verts": 1259
+   },
+   "Head": {
+    "tris": 2682,
+    "verts": 1457
+   },
+   "Arm_L": {
+    "tris": 128,
+    "verts": 177
+   },
+   "Arm_R": {
+    "tris": 128,
+    "verts": 177
+   }
+  }
+ },
+ "box": {
+  "min": [
+   -11.241,
+   0.0,
+   -6.745
+  ],
+  "max": [
+   10.998,
+   36.0,
+   11.6
+  ]
+ },
+ "head": {
+  "pivot": [
+   0.0,
+   25.073,
+   -0.0
+  ],
+  "width": 9.82,
+  "crown": 36.0,
+  "nod": [
+   -0.55,
+   0.3
+  ],
+  "turn": 1.05
+ },
+ "face": {
+  "jaw": 23.79,
+  "nose": 27.44,
+  "noseFwd": 6.87,
+  "eye": 30.87,
+  "eyeIs": "estimate: 40% of the way from the nose tip to the crown"
+ },
+ "shoulders": {
+  "width": 22.24,
+  "ridge": 24.5
+ },
+ "standing": {
+  "head": {
+   "mean": -1.11,
+   "lowest": -14.46
+  },
+  "shoulders": {
+   "mean": -1.6,
+   "lowest": -24.0,
+   "highest": 7.41
+  },
+  "spots": 148,
+  "uncovered": 1,
+  "map": [
+   "      ooooooooooo       ",
+   "    ooooooooooooooo     ",
+   "   oo.+++a----a..--o    ",
+   "  o..++1b-....-a.--ab   ",
+   "  ..++++a-....-a----abo ",
+   " b.++++7-.....--5aaabbb ",
+   " b......-.....--3bbbbbc ",
+   "  ...-----....-bddcccc  ",
+   "   -abccn-...--feeedd   ",
+   "     d#eeb-.--e4ggi     ",
+   "          ooooo         ",
+   "           ooo          "
+  ]
+ },
+ "neck": {
+  "outside": 0,
+  "checks": [
+   [
+    0,
+    0,
+    0,
+    0.0
+   ],
+   [
+    0,
+    -0.55,
+    0,
+    0.0
+   ],
+   [
+    0,
+    0.3,
+    0,
+    0.0
+   ],
+   [
+    1.1,
+    0,
+    0,
+    0.0
+   ],
+   [
+    -1.1,
+    0,
+    0,
+    0.0
+   ],
+   [
+    1.1,
+    -0.55,
+    0,
+    0.0
+   ],
+   [
+    -1.1,
+    -0.55,
+    0,
+    0.0
+   ],
+   [
+    1.1,
+    0.3,
+    0,
+    0.0
+   ],
+   [
+    -1.1,
+    0.3,
+    0,
+    0.0
+   ]
+  ],
+  "note": "[turn, nod, points of the funnel outside the body, how far]; 0 outside is the bar for a new head"
+ },
+ "atlas": {
+  "cover": 0.737,
+  "colours": 256
+ },
+ "far": {
+  "file": "blumenthal-ct_far.glb",
+  "tris": 440,
+  "bytes": 24304,
+  "tex": 64
+ },
+ "bobble": {
+  "file": "blumenthal-ct_bobble.glb",
+  "tris": 4114,
+  "bytes": 153220,
+  "height": 24.66,
+  "pivot": [
+   0.0,
+   12.537,
+   -0.0
+  ]
+ },
+ "facePng": {
+  "file": "blumenthal-ct_face.png",
+  "size": 96
+ },
+ "matchesShipped": null
+}

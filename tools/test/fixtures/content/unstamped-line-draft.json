@@ -1,0 +1,2 @@
+{ "why": "new lines added as a draft (ok null): lines go in only once stamped", "expect": "lines\\[0\\]: unstamped line block",
+  "ops": [{ "file": "people/kelly-az.json", "path": ["lines"], "push": { "ok": null, "set": { "idle": ["I AM NOT LEAVING. I AM ORBITING."] } } }] }
